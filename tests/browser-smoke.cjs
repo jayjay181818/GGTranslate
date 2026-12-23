@@ -158,6 +158,28 @@ async function check(name) {
     await chat.getByText('(Result 보류)', { exact: true }).waitFor();
     assert.equal(sent.filter((s) => s === '보류').length, 1);
 
+    // An offline outage should create one temporary notice. Repairing the
+    // route should recover the most recent failures without a Twitch reload.
+    await worker.evaluate(() => chrome.storage.sync.set({ priority1: 'none' }));
+    await chat.evaluate((rows) => {
+      window.notices = 0;
+      new MutationObserver((records) => {
+        for (const r of records) for (const child of r.addedNodes) {
+          if (child.classList?.contains('ggtranslate-notice')) window.notices++;
+        }
+      }).observe(document.body, { childList: true });
+      document.querySelector('main').insertAdjacentHTML('beforeend', rows);
+    }, live('対象一') + live('対象二') + live('対象三'));
+    await chat.locator('.ggtranslate-notice').waitFor();
+    await chat.evaluate((row) => document.querySelector('main').insertAdjacentHTML('beforeend', row), live('対象四'));
+    await chat.waitForFunction(() => document.querySelector('.ggtranslate-notice')?.textContent.includes('Local only'));
+    await screenshot(chat, 'notice');
+    await worker.evaluate(() => chrome.storage.sync.set({ priority1: 'local' }));
+    await chat.getByText('(Result 対象四)', { exact: true }).waitFor();
+    assert.equal(await chat.locator('.translation-failure, .ggtranslate-notice').count(), 0);
+    assert.equal(sent.filter((s) => s.startsWith('対象')).length, 4);
+    assert.equal(await chat.evaluate(() => window.notices), 1);
+
     const replace = (html, pathname) => chat.evaluate(({ html, pathname }) => {
       if (pathname) history.pushState({}, '', pathname);
       document.body.innerHTML = html;
@@ -166,6 +188,9 @@ async function check(name) {
     await chat.locator('.seventv-chat-message-body .pink-translation').waitFor();
     await chat.evaluate(() => { document.querySelectorAll('.text-token')[1].textContent = 'おはよう'; });
     await chat.getByText('(Result おはよう)', { exact: true }).waitFor();
+    await chat.evaluate(() => document.querySelector('.seventv-chat-message-body .pink-translation').remove());
+    await chat.getByText('(Result こんばんは)', { exact: true }).waitFor();
+    assert.equal(sent.filter((s) => s === 'こんばんは').length, 1);
     assert.ok(sent.includes('こんばんは') && sent.includes('おはよう'));
     assert.ok(!sent.some((s) => s.includes('broadcaster') || s.includes('LOL')));
     await screenshot(chat, '7tv');

@@ -11,8 +11,20 @@
   font-weight: 500;
 }
 
-.translation-failure {
-  color: #ff0000 !important;
-  font-weight: bold !important;
-  margin-left: 5px;
+.ggtranslate-notice {
+  position: fixed;
+  top: 64px;
+  right: 12px;
+  max-width: min(315px, calc(100vw - 24px));
+  box-sizing: border-box;
+  z-index: 2147483646;
+  pointer-events: none;
+  padding: 10px 14px;
+  border: 1px solid #514454;
+  border-left: 3px solid #ff83b8;
+  border-radius: 8px;
+  color: #faf6fc;
+  background: #201c26;
+  box-shadow: 0 3px 16px #0004;
+  font: 500 13px/1.45 system-ui, sans-serif;
 }

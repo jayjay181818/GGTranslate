@@ -246,6 +246,7 @@ async function preparePack() {
     }
     if (id !== packCheck || controller.signal.aborted) return;
     localStorage.setItem(key, 'ready');
+    chrome.runtime.sendMessage({ type: 'pack_ready' }).catch(() => {});
     packDownload = undefined;
     await checkPack();
   } catch {
@@ -328,6 +329,7 @@ function makeDiagnostics() {
 }
 
 function updateTestButtons() {
+  byId('save-first').hidden = !dirty;
   for (const btn of all('#diagnostics button')) {
     btn.disabled = dirty || btn.dataset.ready !== 'true' || btn.dataset.busy === 'true';
     btn.title = dirty ? 'Save changes before testing' : '';
@@ -338,9 +340,8 @@ async function refreshDiagnostics() {
   try {
     const [status] = await Promise.all([chrome.runtime.sendMessage({ type: 'engine_status' }), updateUsage()]);
     if (!status || status.error) throw new Error();
-    for (const engine of order) {
-      const row = byId('test-' + engine);
-      if (!row) continue;
+    for (const row of all('#diagnostics .row[id]')) {
+      const engine = row.id.slice(5);
       const { last, paused, problem } = status[engine];
       const error = engine === 'browser' && !browserCapable ? 'Not available in this browser' : problem;
       const summary = row.querySelector('.check');

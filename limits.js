@@ -2,17 +2,20 @@
 function limitProblem(engine, chars) {
   const counts = currentUsage(usage);
   const off = { reason: 'turned off', notSetUp: true };
+  const dailyCap = () => ({ reason: 'daily limit reached', retryAt: new Date().setHours(24, 0, 0, 0) });
   if (engine === 'gtx') {
     if (settings.gtxDailyLimit <= 0 || settings.gtxHourlyLimit <= 0) return off;
-    if (counts.gtxDaily >= settings.gtxDailyLimit) return { reason: 'daily limit reached' };
-    if (counts.gtxTimestamps.length >= settings.gtxHourlyLimit) return { reason: 'hourly limit reached' };
+    if (counts.gtxDaily >= settings.gtxDailyLimit) return dailyCap();
+    if (counts.gtxTimestamps.length >= settings.gtxHourlyLimit) {
+      return { reason: 'hourly limit reached', retryAt: counts.gtxTimestamps.at(-settings.gtxHourlyLimit) + ONE_HOUR_MS };
+    }
   }
   if (engine === 'official' || engine === 'azure') {
     const daily = settings[`${engine}DailyLimit`];
     const monthly = settings[`${engine}MonthlyLimit`];
     if (!Number.isSafeInteger(daily) || !Number.isSafeInteger(monthly) || daily <= 0 || monthly <= 0) return off;
     if (counts[`${engine}MonthlyChars`] + chars > monthly) return { reason: 'monthly limit reached' };
-    if (counts[`${engine}DailyChars`] + chars > daily) return { reason: 'daily limit reached' };
+    if (counts[`${engine}DailyChars`] + chars > daily) return dailyCap();
   }
   if (engine === 'deepl') {
     if (!Number.isSafeInteger(settings.deeplTotalLimit) || settings.deeplTotalLimit <= 0) return off;

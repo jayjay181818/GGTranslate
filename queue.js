@@ -100,7 +100,12 @@ function dictionaryResponse(job, respond) {
 function reportProblem(job) {
   const shown = job.problems.find((problem) => !problem.notSetUp) || job.problems[0];
   const message = shown ? `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` : 'No translation engine selected';
-  finish(job, { success: false, error: message });
+  const engine = shown?.engine;
+  const pauseEnd = pausedUntil[engine] > Date.now() ? pausedUntil[engine] : undefined;
+  // A countdown changes on every minute tick, but represents the same outage.
+  const retryAt = shown?.retryAt || pauseEnd;
+  const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.reason) : 'setup';
+  finish(job, { success: false, error: message, issue, retryAt, routeToken });
 }
 
 function nextEngine(job) {
@@ -160,7 +165,18 @@ function deliver(job, raw, engine, ms) {
   const translation = result.toLowerCase() === job.text.toLowerCase() ? '' : result;
   const response = { success: true, translation, engine, ms };
   if (!job.test) remember(job.key, response);
-  finish(job, response);
+  finish(job, { ...response, waitMs: Math.max(0, Date.now() - job.queuedAt - ms) });
+}
+
+function takeNext() {
+  const first = requestQueue[0];
+  // In a sustained Free Google backlog, spend the next slot on current chat.
+  // Keep short queues, paid batches, manual tests and fallback order intact.
+  if (requestQueue.length >= 4 && !first.retry && !first.test &&
+      engineOrder(settings)[0] === 'gtx' && !findProblem('gtx', 1) && usage.gtxTimestamps?.length) {
+    return requestQueue.pop();
+  }
+  return requestQueue.shift();
 }
 
 async function dispatch(engine, signal) {
@@ -203,7 +219,7 @@ async function processQueue() {
       await saveUsage().catch(() => console.warn('Could not save clock correction'));
     }
     while (requestQueue.length) {
-      const first = requestQueue.shift();
+      const first = takeNext();
       activeJobs = [first];
       try {
         const engine = nextEngine(first);

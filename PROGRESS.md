@@ -1,6 +1,6 @@
 # Project Progress: GGTranslate
 
-## Status: v0.3.0 (2026-12-23)
+## Status: v0.3.1 (2026-12-23)
 
 The current implementation is documented in [Summary.md](Summary.md). [README.md](README.md) covers Helium, Chrome and provider setup.
 

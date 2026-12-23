@@ -7,7 +7,8 @@ const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${inde
 const DEVICE_ENGINES = new Set(['browser', 'local']);
 const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
 const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled'];
-const DEFAULT_PROMPT = 'You are a professional translator. Translate the following text to English. Return only the translated text, no explanations.';
+const DEFAULT_PROMPT = 'You are a professional translator. Translate the following text to {target}. Return only the translated text, no explanations.';
+const LEGACY_PROMPT = DEFAULT_PROMPT.replace('{target}', 'English');
 
 function engineOrder(settings) {
   return [...new Set(ENGINE_SLOTS.map((slot) => settings[slot]))].filter((engine) => Object.hasOwn(ENGINE_NAMES, engine));
@@ -57,7 +58,9 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 // Keep that choice on this device only, until an explicit order is saved.
 function resolveSettings(saved, legacyLocalFallback, offlineOnly = false) {
   // The privacy switch is device-only. A sync update must never lift it.
-  return { ...DEFAULTS, ...(legacyLocalFallback && { priority3: 'local' }), ...saved, offlineOnly };
+  const resolved = { ...DEFAULTS, ...(legacyLocalFallback && { priority3: 'local' }), ...saved, offlineOnly };
+  if (resolved.localPrompt === LEGACY_PROMPT) resolved.localPrompt = DEFAULT_PROMPT;
+  return resolved;
 }
 
 // Free Google and the daily Google Cloud limit reset at local midnight.

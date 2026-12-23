@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-23
+
+### Fixed
+- Repeated errors now produce one temporary chat notice per outage, with a retry time for pauses and hourly or daily limits. Recent failed lines can recover after changing the engine setup.
+- Busy Free Google queues favour recent chat. Removed or replaced rows cancel their own pending work without affecting another viewer of the same text. Hover over a translation to see time spent waiting.
+- Known skipped languages, commands and mentions no longer crowd useful messages out of live bursts. Chat redraws restore successful translations and separated text tokens keep their word boundaries.
+- Improved Japanese and mixed-language hints, short chat phrases and text-face filtering. Longer strings of shared Chinese and Japanese characters no longer imply Chinese by length alone.
+- Local prompts follow the selected target even after adding instructions to the old default. Unsaved engine changes now explain why tests are disabled.
+
+### Upgrading
+- Replace files in the same unpacked folder, reload the extension once and refresh Twitch. Existing engine order, usage and limits stay in place. Busy queues do not automatically send overflow to a paid service.
+
 ## [0.3.0] - 2026-12-23
 
 ### Upgrading

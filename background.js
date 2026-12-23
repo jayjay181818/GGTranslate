@@ -102,9 +102,26 @@ async function migrateFromV010() {
   }
 }
 
+let recoveryTimer;
+let routeToken = crypto.randomUUID();
+function scheduleRecovery() {
+  // A save can change both sync and device storage. Send a single signal after
+  // they settle. No URLs, keys, preferences or chat data cross this boundary.
+  routeToken = crypto.randomUUID();
+  if (!chrome.tabs.query) return;
+  clearTimeout(recoveryTimer);
+  recoveryTimer = setTimeout(async () => {
+    const tabs = await chrome.tabs.query({}).catch(() => []);
+    for (const { id } of tabs) {
+      if (id >= 0) chrome.tabs.sendMessage(id, { type: 'routes_changed', routeToken }).catch(() => {});
+    }
+  }, 150);
+}
+
 function invalidate() {
   translationCache.clear();
   cancelJobs(() => true);
+  scheduleRecovery();
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -177,11 +194,18 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ skipped: 'invalid' });
       return;
     }
-    enqueue({ text, source }, { tabId: sender.tab.id, channel: request.channel, sendResponse });
+    enqueue({ text, source }, { tabId: sender.tab.id, documentId: sender.documentId,
+      rowId: request.id, channel: request.channel, sendResponse });
     return true;
   }
-  if (request.type === 'cancel' && sender.tab) {
-    cancelJobs((waiter) => waiter.tabId === sender.tab.id);
+  if (sender.tab && (request.type === 'cancel' || (request.type === 'cancel_row' && Number.isSafeInteger(request.id)))) {
+    cancelJobs((waiter) => waiter.tabId === sender.tab.id && waiter.documentId === sender.documentId &&
+      (request.type === 'cancel' || request.id === waiter.rowId));
+    return;
+  }
+  if (request.type === 'pack_ready' && sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL('popup.html')) {
+    scheduleRecovery();
+    sendResponse(true);
     return;
   }
   // Only our standalone settings page can ask for diagnostics or send a test.

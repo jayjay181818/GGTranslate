@@ -10,7 +10,7 @@ function classifier({ targetLanguage = 'en', detectLatin = true, prediction = 'e
   } };
   const run = loadContent({ LanguageDetector: detector });
   run(`settings = ${JSON.stringify({ targetLanguage, detectLatin })}`);
-  const classify = run('(i18n) => { chrome.i18n = i18n; return (text) => messageLanguage(text, settings, detectLocally); }')(api);
+  const classify = run('(i18n) => { chrome.i18n = i18n; return (text) => resolveLanguage(planLanguage(text, settings), detectLocally); }')(api);
   return { classify, calls: () => calls };
 }
 

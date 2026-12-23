@@ -70,7 +70,8 @@ function languageHint(text) {
     // Chinese and Japanese share ideographs. Let a detector or engine decide
     // short ambiguous strings instead of filtering them as definitely Chinese.
     if (/你好|谢谢|謝謝|加油|再见|再見|大家好|什么|这是/u.test(text)) return 'zh';
-    return (text.match(/\p{Script=Han}/gu) || []).length > 3 ? 'zh' : '';
+    if (/初見歓迎|配信開始|優勝確定|完全勝利/u.test(text)) return 'ja';
+    return '';
   }
   if (/\p{Script=Thai}/u.test(text)) return 'th';
   if (/\p{Script=Hebrew}/u.test(text)) return 'he';
@@ -82,10 +83,14 @@ function languageHint(text) {
   const line = text.toLowerCase();
   if (/\b(hola|gracias|buen[ao]s (dias|días|noches|tardes)|que tal|como estas|muy bien)\b/u.test(line) || /^sí$/u.test(line)) return 'es';
   if (/\b(bonjour|bonsoir|merci|salut tout le monde|bonne nuit)\b/.test(line)) return 'fr';
-  if (/\b(guten (tag|morgen|abend)|danke|vielen dank|gute nacht|hallo zusammen)\b/.test(line)) return 'de';
+  if (/\b(guten (tag|morgen|abend)|danke|vielen dank|gute nacht|hallo (welt|zusammen))\b/.test(line)) return 'de';
   if (/\b(obrigad[oa]|bom dia|boa noite|boa tarde|tudo bem)\b/.test(line)) return 'pt';
   if (/\b(buongiorno|buonasera|buonanotte|grazie|ciao a tutti)\b/.test(line)) return 'it';
-  if (!FOREIGN_LETTER.test(text) && /\b(hello|thanks|thank you|good (morning|evening|night)|nice play|hey everyone)\b/.test(line)) return 'en';
+  if (/\b(por el|que pasa|muchas gracias|vamos amigos)\b/.test(line)) return 'es';
+  if (/^(trop fort|salut|merci beaucoup)\W*$/u.test(line)) return 'fr';
+  if (/^(vamos|muy bueno)\W*$/u.test(line)) return 'es';
+  if (/^muito bom\W*$/u.test(line)) return 'pt';
+  if (/^(hello( everyone| friends)?|thanks( everyone)?|thank you|good (morning|evening|night|luck)|nice (play|shot)|hey everyone|no way|how are you|so good|have fun)[!?. ]*$/u.test(line)) return 'en';
   return '';
 }
 
@@ -116,11 +121,21 @@ async function detectLocally(sample) {
   return chrome.i18n.detectLanguage(sample);
 }
 
-// Caller checks the local dictionary first, so number-only entries like 8888 work.
-// Return null to leave the line alone, '' to let a capable engine auto-detect.
-function messageLanguage(text, settings, detect) {
+// Strip non-message text before either the live burst cap or language detection.
+function chatSample(text) {
   const sample = text.normalize('NFC').replace(/(?:https?:\/\/|www\.|@)\S+/giu, ' ').trim();
-  if (!/\p{L}/u.test(sample) || /^![\w-]+(?:\s|$)/.test(sample)) return null;
+  if (!/\p{L}/u.test(sample) || /^![\w-]+(?:\s|$)/.test(sample)) return '';
+  // A single Japanese letter can be a real message. Only reject whole faces.
+  if (/^[ಠಥ눈]_+[ಠಥ눈]$/u.test(sample) ||
+      /^[¯\\_\/]*\((?:ツ|ノ[ಠಥ]益[ಠಥ]|[´｀・ω\x60]+|\s*͡°\s*͜ʖ\s*͡°\s*)\)[¯\\_\/ノ彡┻━┳]*$/u.test(sample)) return '';
+  return sample;
+}
+
+// Only start detector work for rows that survive the live burst cap.
+// Null means skip, an empty string leaves detection to the engine.
+function planLanguage(text, settings) {
+  const sample = chatSample(text);
+  if (!sample) return null;
   const foreign = FOREIGN_LETTER.test(sample);
   if (!foreign && settings.targetLanguage === 'en' && !settings.detectLatin) return null;
   const hint = languageHint(sample);
@@ -131,6 +146,14 @@ function messageLanguage(text, settings, detect) {
   // Most short Latin chat is slang. Only send uncertain Latin sentences when
   // translating from likely English to another target, never automatically to English.
   const fallback = foreign || settings.targetLanguage !== 'en' ? '' : null;
+  return (detect) => detectSample(sample, foreign, fallback, detect);
+}
+
+function resolveLanguage(plan, detect) {
+  return typeof plan === 'function' ? plan(detect) : plan;
+}
+
+function detectSample(sample, foreign, fallback, detect) {
   if (!detect) return fallback;
   return detect(sample).then(({ isReliable, languages }) => {
     const best = languages?.[0];

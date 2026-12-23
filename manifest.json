@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GGTranslate",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Translate Twitch chat and replays into your language. Choose on-device or online engines, skip languages and filter channels.",
   "minimum_chrome_version": "103",
   "icons": {

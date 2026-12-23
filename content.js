@@ -20,6 +20,12 @@ let path = '';
 let observer, chatCheck, chatContainer, adapter;
 let seen = new WeakMap();
 const pending = new Map();
+let failed = new WeakMap();
+let noticeRoute;
+let rendered = new WeakMap();
+let sequence = 0;
+let notice, noticeTimer;
+const outages = new Map();
 
 function parseIgnoredUsers(list) {
   return parseNames(list);
@@ -45,6 +51,10 @@ function getChannel() {
 
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (request.type === 'get_channel') reply({ channel: getChannel() });
+  if (request.type === 'routes_changed') {
+    if (request.routeToken !== noticeRoute) clearNotices();
+    recoverRows(request.routeToken);
+  }
 });
 
 function isFromIgnoredUser(node) {
@@ -65,56 +75,97 @@ function messageText(node) {
   const body = lineBody(node);
   return [...body.querySelectorAll(adapter.text)]
     .filter((part) => !part.closest?.(REJECTED_TEXT) && !part.querySelector?.(adapter.text))
-    .map((part) => part.textContent).join('').trim().normalize('NFC');
+    .map((part) => part.textContent).join(' ').replace(/\s+/g, ' ').trim().normalize('NFC');
 }
 
-function shouldTranslate(text) {
-  if (dictionary.has(text.trim().toLowerCase()) || FOREIGN_LETTER.test(text.normalize('NFC'))) return true;
-  if (!settings.detectLatin && settings.targetLanguage === 'en') return false;
-  const hint = languageHint(text);
-  if (hint) return !skipLanguage(settings, hint);
-  const words = text.match(/[a-z]+/gi) || [];
-  return words.length >= 2 && words.join('').length >= 10;
+function rowLanguage(text) {
+  const source = dictionary.has(text.trim().toLowerCase()) ? languageHint(text) : planLanguage(text, settings);
+  return typeof source === 'string' && skipLanguage(settings, source) ? null : source;
 }
 
 function active() {
   return settings.enabled && !document.hidden && allowedChannel(settings, channel);
 }
 
-function append(node, text, error, response) {
+function clearNotices() {
+  outages.clear();
+  notice?.remove();
+  if (noticeTimer) clearTimeout(noticeTimer);
+  notice = noticeTimer = undefined;
+}
+
+function showProblem(response) {
+  const error = response?.error || 'Translation failed';
+  const key = response?.issue || error;
+  const now = Date.now();
+  if (outages.get(key) > now) return;
+  const retry = response?.retryAt;
+  outages.set(key, retry || Infinity);
+  noticeRoute = response?.routeToken;
+  if (!document.body) return;
+  notice?.remove();
+  if (noticeTimer) clearTimeout(noticeTimer);
+  notice = document.createElement('div');
+  notice.className = 'ggtranslate-notice';
+  notice.setAttribute('role', 'status');
+  const time = retry && new Date(retry).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  notice.textContent = 'GGTranslate · ' + error + (time ? ' · Retry at ' + time : ' · Check settings');
+  document.body.appendChild(notice);
+  noticeTimer = setTimeout(() => notice?.remove(), 8000);
+}
+
+function append(node, text, response) {
   if (!node.isConnected) return;
   const span = document.createElement('span');
-  span.className = error ? 'translation-failure' : 'pink-translation';
+  span.className = 'pink-translation';
   span.textContent = ` (${text})`;
-  if (!error) {
-    span.style.color = settings.color;
-    if (response.engine) {
-      const name = { official: 'Google Cloud', gtx: 'Free Google', local: 'Local LLM', browser: 'On-device',
-        azure: 'Azure', deepl: 'DeepL', dictionary: 'Dictionary' }[response.engine];
-      span.title = `${name} · ${response.cached ? 'cached' : response.ms + ' ms'}`;
-      span.dataset.ggEngine = name;
-      span.classList.toggle('gg-show-engine', settings.showEngine);
-    }
+  span.style.color = settings.color;
+  if (response.engine) {
+    const name = { official: 'Google Cloud', gtx: 'Free Google', local: 'Local LLM', browser: 'On-device',
+      azure: 'Azure', deepl: 'DeepL', dictionary: 'Dictionary' }[response.engine];
+    span.title = `${name} · ${response.cached ? 'cached' : response.ms + ' ms'}`;
+    if (response.waitMs > 0) span.title += ` · waited ${response.waitMs} ms`;
+    span.dataset.ggEngine = name;
+    span.classList.toggle('gg-show-engine', settings.showEngine);
   }
+  rendered.set(node, span);
   lineBody(node).appendChild(span);
+}
+
+function cancelRow(node) {
+  const ticket = pending.get(node);
+  if (!ticket) return;
+  pending.delete(node);
+  seen.delete(node);
+  if (ticket.sent && chrome.runtime?.id) {
+    chrome.runtime.sendMessage({ type: 'cancel_row', id: ticket.id }, () => void chrome.runtime.lastError);
+  }
 }
 
 function prepareRow(node) {
   if (!active() || !node.isConnected) return;
   const text = isFromIgnoredUser(node) ? '' : messageText(node);
-  if (seen.get(node) === text) return;
+  if (seen.get(node) === text) {
+    const span = rendered.get(node);
+    if (span?.isConnected === false) lineBody(node).appendChild(span);
+    return;
+  }
   // VOD seeks and virtualised lists may reuse a row or fill it after insertion.
-  pending.delete(node);
+  cancelRow(node);
+  rendered.delete(node);
+  failed.delete(node);
   node.querySelector(OUTPUT)?.remove();
   seen.set(node, text);
-  if (!text || !shouldTranslate(text)) return;
-  return { node, text };
+  if (!text) return;
+  const plan = rowLanguage(text);
+  if (plan === null) return;
+  return { node, text, plan };
 }
 
-function processMessageNode({ node, text }) {
+function processMessageNode({ node, text, plan }) {
   if (!chrome.runtime?.id) return stop();
 
-  const ticket = Symbol();
+  const ticket = { id: ++sequence, sent: false };
   pending.set(node, ticket);
   const valid = () => pending.get(node) === ticket && node.isConnected && active() &&
     path === (globalThis.location?.pathname || '') && text === messageText(node) && !isFromIgnoredUser(node);
@@ -125,23 +176,28 @@ function processMessageNode({ node, text }) {
       return;
     }
     if (!chrome.runtime?.id) return stop();
-    chrome.runtime.sendMessage({ type: 'translate', text, channel, source }, (response) => {
+    ticket.sent = true;
+    chrome.runtime.sendMessage({ type: 'translate', id: ticket.id, text, channel, source }, (response) => {
       const error = chrome.runtime.lastError;
       if (pending.get(node) !== ticket) return;
       const current = valid();
       pending.delete(node);
       if (!current) return;
-      if (error) append(node, 'Extension error', true);
-      else if (response?.success) {
-        if (response.translation) append(node, response.translation, false, response);
+      if (!error && response?.success) {
+        if (response.engine && !response.cached) {
+          for (const key of outages.keys()) if (key.startsWith(response.engine + ':')) outages.delete(key);
+        }
+        if (response.translation) append(node, response.translation, response);
       } else if (response?.skipped) {
         if (response.skipped === 'cancelled') seen.delete(node);
-      } else append(node, response?.error || 'Translation failed', true);
+      } else {
+        failed.set(node, response?.routeToken);
+        showProblem(error ? { error: 'Extension error' } : response);
+      }
     });
   };
-  if (dictionary.has(text.toLowerCase())) return dispatch(languageHint(text));
   const detector = chrome.i18n?.detectLanguage ? detectLocally : null;
-  const source = messageLanguage(text, settings, detector);
+  const source = resolveLanguage(plan, detector);
   if (source?.then) source.then(dispatch);
   else dispatch(source);
 }
@@ -164,8 +220,23 @@ function catchUp() {
   if (chatContainer && active()) scan(chatContainer.querySelectorAll(adapter.line), true);
 }
 
+function recoverRows(token) {
+  if (!chatContainer) return;
+  const rows = [...new Set([...chatContainer.querySelectorAll(adapter.line)].map(canonical))].slice(-CATCH_UP);
+  for (const node of rows) {
+    // Avoid retrying a fresh failure that arrived during the save debounce.
+    if (failed.has(node) && failed.get(node) !== token) seen.delete(node);
+  }
+  if (active()) scan(rows);
+}
+
 function handleMutations(mutations) {
   if (!active() || path !== globalThis.location.pathname) return;
+  if (mutations.some((m) => m.removedNodes?.length)) {
+    for (const node of pending.keys()) {
+      if (!node.isConnected || !chatContainer.contains(node)) cancelRow(node);
+    }
+  }
   const rows = new Set();
   for (const { target, addedNodes } of mutations) {
     const owner = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
@@ -203,6 +274,7 @@ function watchChat() {
   if (found === chatContainer && path === nextPath && channel === nextChannel) return;
   observer?.disconnect();
   if (chatContainer) cancelPending();
+  clearNotices();
   channel = nextChannel;
   path = nextPath;
   adapter = nextAdapter;
@@ -214,6 +286,7 @@ function watchChat() {
 }
 
 function stop() {
+  clearNotices();
   observer?.disconnect();
   clearInterval(chatCheck);
   pending.clear();
@@ -234,8 +307,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
   ignoredUsers = parseIgnoredUsers(settings.ignoredUsers);
   dictionary = dictionaryEntries(settings);
   cancelPending();
+  clearNotices();
   if (changed.some((key) => !['enabled', 'channels', 'channelMode', 'color', 'showEngine'].includes(key))) {
     seen = new WeakMap();
+    rendered = new WeakMap();
+    failed = new WeakMap();
     chatContainer?.querySelectorAll(OUTPUT).forEach((node) => node.remove());
   }
   catchUp();

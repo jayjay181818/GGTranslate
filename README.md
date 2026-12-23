@@ -4,7 +4,7 @@ GGTranslate adds translations next to messages in Twitch live chat, 7TV chat and
 
 ## Install or upgrade
 
-1. Download **GGTranslate-0.3.0.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.3.0) and extract it.
+1. Download **GGTranslate-0.3.1.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.3.1) and extract it.
 2. In Helium or Chrome, open `chrome://extensions` and enable **Developer mode**.
 3. For a new installation, choose **Load unpacked** and select the **GGTranslate** folder containing `manifest.json`. For an update, close old settings, replace the files in your existing folder and click the extension’s reload icon **once**. Keeping the same folder preserves the extension ID and device settings.
 4. Refresh Twitch tabs. Click the GGTranslate toolbar icon on any page to open the standalone settings tab. **Save changes** or Ctrl+S applies your choices.
@@ -84,14 +84,15 @@ Google Cloud, Azure and DeepL can group up to ten waiting messages and 5,000 cha
 - **Language detection.** English targets retain the existing filter by default. A letter outside plain A–Z, including an accented letter or a single character such as `草`, qualifies. Turn on **Detect plain Latin text** for phrases like `hola amigos`. Other targets also check English. The extension uses local script and phrase rules, Chromium’s detector and an installed browser detector where available. Short and mixed messages can be ambiguous. **Languages I read** skips recognised languages, and the target language is skipped automatically.
 - **Channels & chat.** Open the toolbar button from Twitch to toggle that channel, or use **All except listed** or **Only listed** with comma- or line-separated logins. With a nonempty list, unknown channels wait for identification. Only listed with an empty list translates no channels. Add ignored logins or display names with optional `@` prefixes.
 - **Chat dictionary.** Enable matching for a chosen target language. Enter one `phrase = translation` per line, for example `8888 = applause`. The whole message must match, ignoring case. Dictionary matches avoid network requests.
-- **Visibility.** Joining or returning to a chat checks the ten most recent rows. Hidden tabs cancel pending work. Repeats share requests and up to 500 answers are kept in worker memory. The queue keeps ten fresh messages and stops starting attempts after one minute.
-- **Display.** Choose a translation colour and whether to show engine names. Hover over a translation to see the engine and timing or cache status.
+- **Visibility.** Joining or returning to a chat checks the ten most recent rows. Hidden tabs cancel pending work. Repeats share requests and up to 500 answers are kept in worker memory. The queue keeps ten fresh messages and stops starting attempts after one minute. When Free Google is first and four or more lines are waiting, it favours recent chat. Excess messages can be dropped. No extra provider is used just because chat is busy.
+- **Display.** Choose a translation colour and whether to show engine names. Hover over a translation to see the engine, response time and wait before the successful attempt, or cache status.
+- **Interruptions.** A temporary notice explains a provider failure, including when a pause or hourly or daily limit clears. Save a corrected engine setup to retry recent failed lines. Rows that disappear or change release their pending requests. Work that has already reached a provider may still count.
 
 ## Privacy and development
 
 Synced preferences include the engine order, language rules, channel and ignore lists, dictionary, local address, model and prompt. Keep secrets out of these fields. Google Cloud and Azure keys, the Local only switch, relay permission and usage counts stay in local extension storage. This is not a password vault. Session diagnostics contain counts, timings and error categories. GGTranslate does not persist a transcript of chat.
 
-In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.3.0), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.3.0/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
+In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.3.1), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.3.1/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
 
 ## License
 

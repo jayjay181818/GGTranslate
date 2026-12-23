@@ -6,7 +6,7 @@ const { loadContent, read, root } = require('./helpers');
 
 test('only messages with foreign letters are translated', () => {
   const run = loadContent();
-  const check = (text) => run(`shouldTranslate(${JSON.stringify(text)})`);
+  const check = (text) => run('rowLanguage')(text) !== null;
   for (const text of ['안녕하세요', 'привет', 'こんにちは', 'très élégant', 'مرحبا', 'สวัสดี', 'hello 안녕',
     '草', 'я', 'sí', 'cafe\u0301', 'año', '你好！', 'gg ㅋ']) {
     assert.equal(check(text), true, text);
