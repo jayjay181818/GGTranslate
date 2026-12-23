@@ -75,6 +75,7 @@
         <div class="panel">
           <div class="rank" id="ranks"></div>
           <div class="add-engine row"><select id="add-choice" aria-label="Choose engine to add"></select><button id="add-engine">Add engine</button></div>
+          <label class="row"><span><strong>Busy chat backup</strong><small id="busy-help"></small></span><select id="busyEngine" aria-describedby="busy-help"></select></label>
         </div>
         <h2>Engine settings</h2>
         <div class="panel providers">
@@ -109,6 +110,9 @@
           <details class="row" id="config-local">
             <summary><strong>Local LLM</strong><span class="muted">OpenAI-compatible</span></summary>
             <p>Use a server you trust on this computer. GGTranslate can’t control whether the server itself connects to the internet.</p>
+            <div class="buttons presets">
+              <button id="lm-studio">Use LM Studio</button><button id="ollama">Use Ollama</button>
+            </div>
             <label>Chat completions URL<input id="localUrl" spellcheck="false" placeholder="http://localhost:1234/v1/chat/completions"></label>
             <small id="local-url-warning" class="warning" hidden>Saving will remove the blocked legacy address unless you replace it with a loopback URL.</small>
             <div class="grid">
@@ -117,6 +121,11 @@
             </div>
             <label id="prompt-field">System prompt<textarea id="localPrompt" rows="3"></textarea><small>Use {target} for the selected language.</small></label>
             <small id="gemma-help" hidden>Use a loaded TranslateGemma model with Ollama’s chat endpoint. This preset needs a recognised source language.</small>
+            <div class="inline">
+              <button id="list-models">Check server</button>
+              <label id="model-choice" hidden>Available models<select id="local-models"></select></label>
+            </div>
+            <small id="model-result" role="status">Checks the local model list without sending a message.</small>
           </details>
           <details class="row" id="config-deepl">
             <summary><strong>DeepL</strong><span class="muted">Local helper required</span></summary>
@@ -154,6 +163,16 @@
       </section>
 
       <section id="usage" hidden>
+        <div class="panel">
+          <details class="row" id="why">
+            <summary><strong>Would this message translate?</strong></summary>
+            <p>Check your language filters and dictionary on this device. No text is saved or sent to an engine.</p>
+            <label>Example message<input id="sample-text" maxlength="2000" placeholder="Hola amigos" autocomplete="off" spellcheck="false"></label>
+            <button id="check-sample">Check filters</button>
+            <p id="sample-feedback" role="status"></p>
+          </details>
+        </div>
+        <h2>Engine tests</h2>
         <p class="intro">Test one saved engine with a sample greeting. Each test uses the normal limits and never falls back. Response times and request totals cover this browser session.</p>
         <p id="save-first" class="warning" hidden>Save changes to test the updated engine order. These results use your saved settings.</p>
         <div class="panel">

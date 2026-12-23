@@ -26,7 +26,8 @@ test('the ignore list accepts commas, CRLF, newlines, spaces, capitals and @', (
 test('the manifest version matches the changelog, and its files exist', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.equal(read('CHANGELOG.md').match(/^## \[(\d+\.\d+\.\d+)\]/m)[1], manifest.version);
-  const files = [manifest.background.service_worker, ...manifest.content_scripts[0].js, ...manifest.content_scripts[0].css, ...Object.values(manifest.icons)];
+  const files = [manifest.action.default_popup, manifest.options_page, manifest.background.service_worker,
+    ...manifest.content_scripts[0].js, ...manifest.content_scripts[0].css, ...Object.values(manifest.icons)];
   for (const file of files) assert.ok(fs.existsSync(path.join(root, file)), file);
 });
 

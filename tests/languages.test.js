@@ -83,6 +83,30 @@ test('channel rules cover normal, moderator, popout, embedded and replay URLs wi
   assert.equal(allowed({ channelMode: 'include', channels: '' }, 'unknown'), false);
 });
 
+test('channel hints only fill uncertain sources and respect existing filters', async () => {
+  const run = loadContent();
+  const classify = run('(t,h) => resolveLanguage(planLanguage(t, CONTENT_DEFAULTS, h))');
+  const hint = run('channelSource');
+  assert.equal(hint({ foo: 'ja' }, 'bar'), '');
+  assert.equal(hint({ foo: 'invalid' }, 'foo'), '');
+  assert.equal(classify('初見', hint({ foo: 'ja' }, 'foo')), 'ja');
+  assert.equal(classify('안녕하세요', 'ja'), 'ko');
+  assert.equal(classify('!song 神回', 'ja'), null);
+  assert.equal(classify('normal english line', 'ja'), null);
+  assert.equal(await run("resolveLanguage(planLanguage('初見', CONTENT_DEFAULTS, 'ja'), async () => ({isReliable:true,languages:[{language:'zh',percentage:100}]}))"), 'zh');
+});
+
+test('toolbar changes preserve other channel rules in both modes', () => {
+  const toggle = loadContent()('channelRule');
+  for (const channelMode of ['exclude', 'include']) {
+    const settings = { channelMode, channels: 'other' };
+    const enabled = channelMode === 'include';
+    settings.channels = toggle(settings, 'fixture', enabled);
+    assert.equal(settings.channels, 'other, fixture');
+    assert.equal(toggle(settings, 'fixture', !enabled), 'other');
+  }
+});
+
 test('a disabled or differently targeted dictionary never substitutes a translation', () => {
   const entries = loadContent()('dictionaryEntries');
   const options = { slangEnabled: true, slangTarget: 'en', targetLanguage: 'en', slangDictionary: ' hola = hi\n GG = Good Game\nx = y = 1' };

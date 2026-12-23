@@ -54,9 +54,13 @@ function findProblem(engine, chars, source) {
   return null;
 }
 
-function waitForGtxTurn(signal) {
+function gtxDelay() {
   const last = currentUsage(usage).gtxTimestamps.at(-1) || 0;
-  const delay = last + 60000 / Math.max(1, Math.min(settings.gtxRpm, 120)) - Date.now();
+  return last + 60000 / Math.max(1, Math.min(settings.gtxRpm, 120)) - Date.now();
+}
+
+function waitForGtxTurn(signal) {
+  const delay = gtxDelay();
   if (delay > 0) return new Promise((resolve) => {
     function done() {
       clearTimeout(timer);

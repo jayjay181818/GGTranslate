@@ -4,12 +4,18 @@ GGTranslate adds translations next to messages in Twitch live chat, 7TV chat and
 
 ## Install or upgrade
 
-1. Download **GGTranslate-0.3.1.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.3.1) and extract it.
+1. Download **GGTranslate-0.4.0.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.4.0) and extract it.
 2. In Helium or Chrome, open `chrome://extensions` and enable **Developer mode**.
 3. For a new installation, choose **Load unpacked** and select the **GGTranslate** folder containing `manifest.json`. For an update, close old settings, replace the files in your existing folder and click the extension’s reload icon **once**. Keeping the same folder preserves the extension ID and device settings.
-4. Refresh Twitch tabs. Click the GGTranslate toolbar icon on any page to open the standalone settings tab. **Save changes** or Ctrl+S applies your choices.
+4. Refresh Twitch tabs. Click the GGTranslate toolbar icon on any page and select **All settings** to open the standalone settings tab. **Save changes** or Ctrl+S applies your choices.
 
 Upgrades retain the existing order, keys, usage and limits. The old default third engine, Local LLM, remains active on devices upgraded from 0.1.0 or 0.2.0 unless you removed it. An old synced Google key moves to this profile only. See the [changelog](CHANGELOG.md) for migration details.
+
+## Quick controls
+
+On a Twitch channel or replay, click the toolbar icon. **Translate #channel** changes that channel’s rule immediately, preserving the rest of your allow or exclude list. The global translation switch still takes precedence. Select **Auto-detect** to remove a language hint.
+
+A channel hint supplies a source language for otherwise ambiguous text, such as short Japanese messages. It does not override a confident detection, language exclusions or the plain Latin switch. It is most useful with the on-device translator or TranslateGemma. An online engine can still detect the source independently.
 
 ## Choose where chat goes
 
@@ -18,6 +24,8 @@ On a fresh install, **Free Google** is first, **Google Cloud** is second and req
 - **Helium.** The tested Helium 159 build supports the local language filter. Its on-device Translator API was unavailable. Use Free Google for a quick start, Azure or Google Cloud for busy chats, or a local LLM for offline use.
 - **Chrome.** For browser translation, add **On-device translator**, prepare your language pairs, move it to the top and save. A missing pack can trigger your next configured engine.
 - **Local only.** This switch is specific to this device. It blocks Google, Azure and the DeepL helper, including their test buttons. It leaves installed browser packs, the local dictionary and your configured loopback LLM available. Prepare packs first and use a server you trust. GGTranslate cannot control whether another program forwards text online.
+- **Busy chat backup.** Off by default. Under **Engines**, put Free Google first and choose one of your other selected engines as the backup. While waiting for the next Free Google time slot, GGTranslate can send eligible text to that engine. This can send messages online and increase paid usage. The choice stays on this device. Limits, Local only and the usual order on failures still apply. Set it to **Off** to return to normal spacing.
+- **Check filters.** In **Usage & tests**, expand **Would this message translate?** to try an example against the current filters, dictionary and any current channel hint. This check does not save the text or contact a translation provider. It cannot guarantee a working engine or remaining quota.
 - **Usage & tests.** Save changes, choose a test language and press **Test**. A fixed sample greeting goes only to that engine and counts towards its limits. A paused engine can be retried here, except during a Free Google block. Last response times and attempts cover the current browser session.
 
 Disabling translation, changing a route or switching on Local only cancels pending work. Already dispatched requests may still count. Counters apply to this browser profile. Other apps and profiles can share your provider allowance. Set provider-side budgets or quotas as well.
@@ -47,7 +55,7 @@ Enter a Cloud Translation Basic key. Defaults are 50,000 characters per local da
 ### Local LLM and TranslateGemma
 
 1. Start an OpenAI-compatible chat completions server. For LM Studio the usual URL is `http://127.0.0.1:1234/v1/chat/completions`. For Ollama use `http://127.0.0.1:11434/v1/chat/completions`. Only HTTP on `localhost` or `127.0.0.1` is accepted. Redirects are rejected.
-2. Add **Local LLM**, enter the server URL and replace `local-model` with the actual model identifier. If Ollama rejects the browser origin, [allow your extension’s origin](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama).
+2. Add **Local LLM** and choose **Use LM Studio** or **Use Ollama**, or enter a custom address. **Check server** reads only the server’s /v1/models endpoint. Select an available chat model or type its identifier. A listed model may still need to load. If Ollama rejects the browser origin, [allow your extension’s origin](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama).
 3. For general models use **Chat completions**. A custom system prompt may use `{target}`. For a compatible [Ollama TranslateGemma](https://ollama.com/library/translategemma) model choose **TranslateGemma** and use its identifier, such as `translategemma:4b`. This preset uses a single user message and requires a recognised source language.
 4. Move the engine into place, save and test. Use **Local only** if you want to block online fallbacks.
 
@@ -84,15 +92,15 @@ Google Cloud, Azure and DeepL can group up to ten waiting messages and 5,000 cha
 - **Language detection.** English targets retain the existing filter by default. A letter outside plain A–Z, including an accented letter or a single character such as `草`, qualifies. Turn on **Detect plain Latin text** for phrases like `hola amigos`. Other targets also check English. The extension uses local script and phrase rules, Chromium’s detector and an installed browser detector where available. Short and mixed messages can be ambiguous. **Languages I read** skips recognised languages, and the target language is skipped automatically.
 - **Channels & chat.** Open the toolbar button from Twitch to toggle that channel, or use **All except listed** or **Only listed** with comma- or line-separated logins. With a nonempty list, unknown channels wait for identification. Only listed with an empty list translates no channels. Add ignored logins or display names with optional `@` prefixes.
 - **Chat dictionary.** Enable matching for a chosen target language. Enter one `phrase = translation` per line, for example `8888 = applause`. The whole message must match, ignoring case. Dictionary matches avoid network requests.
-- **Visibility.** Joining or returning to a chat checks the ten most recent rows. Hidden tabs cancel pending work. Repeats share requests and up to 500 answers are kept in worker memory. The queue keeps ten fresh messages and stops starting attempts after one minute. When Free Google is first and four or more lines are waiting, it favours recent chat. Excess messages can be dropped. No extra provider is used just because chat is busy.
+- **Visibility.** Joining or returning to a chat checks the ten most recent rows. Hidden tabs cancel pending work. Repeats share requests and up to 500 answers are kept in worker memory. The queue keeps ten fresh messages and stops starting attempts after one minute. When Free Google is first and four or more lines are waiting, it favours recent chat. Excess messages can be dropped. Busy chat backup requires explicit selection.
 - **Display.** Choose a translation colour and whether to show engine names. Hover over a translation to see the engine, response time and wait before the successful attempt, or cache status.
 - **Interruptions.** A temporary notice explains a provider failure, including when a pause or hourly or daily limit clears. Save a corrected engine setup to retry recent failed lines. Rows that disappear or change release their pending requests. Work that has already reached a provider may still count.
 
 ## Privacy and development
 
-Synced preferences include the engine order, language rules, channel and ignore lists, dictionary, local address, model and prompt. Keep secrets out of these fields. Google Cloud and Azure keys, the Local only switch, relay permission and usage counts stay in local extension storage. This is not a password vault. Session diagnostics contain counts, timings and error categories. GGTranslate does not persist a transcript of chat.
+Synced preferences include the engine order, language rules, channel rules, language hints, ignored chatters, dictionary, local address, model and prompt. Keep secrets out of these fields. Google Cloud and Azure keys, the Local only switch, busy chat backup, relay permission and usage counts stay in local extension storage. This is not a password vault. Session diagnostics contain counts, timings and error categories. GGTranslate does not persist a transcript of chat.
 
-In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.3.1), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.3.1/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
+In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.4.0), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.4.0/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
 
 ## License
 

@@ -64,6 +64,7 @@ async function upgrade(browser, previous) {
       version: chrome.runtime.getManifest().version,
       selected: [...document.querySelectorAll('#ranks .name button')].map((node) => node.textContent),
       local: await chrome.storage.local.get(['usage', 'pausedUntil', 'googleApiKey']),
+      backup: document.querySelector('#busyEngine').value,
       synced: await chrome.storage.sync.get(['googleApiKey', 'gtxStats', 'ignoredUsers', 'gtxRpm', 'officialMonthlyLimit']),
       enabled: document.querySelector('#enabled').checked,
       color: document.querySelector('#color').value,
@@ -71,6 +72,7 @@ async function upgrade(browser, previous) {
     }));
     assert.equal(state.version, JSON.parse(fs.readFileSync(path.join(next, 'manifest.json'), 'utf8')).version);
     assert.equal(state.enabled, false);
+    assert.equal(state.backup, '');
     assert.equal(state.color, '#113355');
     assert.equal(state.detector, false);
     assert.equal(state.local.googleApiKey, 'synthetic-fixture-key-only');
@@ -95,6 +97,6 @@ async function upgrade(browser, previous) {
 
 (async () => {
   for (const browser of process.argv.slice(2)) {
-    for (const tag of ['v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of ['v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

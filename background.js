@@ -136,6 +136,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   // Treat those as unchanged. A malformed privacy guard still fails closed.
   const deviceValue = (key, value) => {
     if (value !== undefined) return value;
+    if (key === 'busyEngine') return '';
     return Object.values(SECRET_KEYS).includes(key) ? '' : false;
   };
   const different = area === 'sync' ? [] : changed.filter((key) =>
@@ -152,7 +153,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (different.some((key) => ['azureApiKey', 'azureRegion'].includes(key))) resume('azure');
   if (different.some((key) => ['localUrl', 'localModel', 'localPrompt', 'localPreset'].includes(key))) resume('local');
   if (different.includes('relayEnabled')) resume('deepl');
-  if (different.some((key) => !['showEngine', 'color', 'legacyLocalFallback'].includes(key))) invalidate();
+  if (different.some((key) => !['showEngine', 'color', 'legacyLocalFallback', 'channels', 'channelMode'].includes(key))) {
+    invalidate();
+  } else if (different.some((key) => ['channels', 'channelMode'].includes(key))) {
+    cancelJobs((waiter) => waiter.channel !== undefined && !allowedChannel(settings, waiter.channel));
+  }
 });
 
 function permissionChanged({ origins }, allowed) {
@@ -195,7 +200,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       return;
     }
     enqueue({ text, source }, { tabId: sender.tab.id, documentId: sender.documentId,
-      rowId: request.id, channel: request.channel, sendResponse });
+      rowId: request.id, channel: request.channel || '', sendResponse });
     return true;
   }
   if (sender.tab && (request.type === 'cancel' || (request.type === 'cancel_row' && Number.isSafeInteger(request.id)))) {
@@ -226,9 +231,3 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => cancelJobs((waiter) => waiter.tabId === tabId));
-chrome.action.onClicked.addListener(async (tab) => {
-  // A content script can identify a VOD's owner without broad tabs access.
-  const reply = await chrome.tabs.sendMessage(tab.id, { type: 'get_channel' }).catch(() => null);
-  await chrome.storage.session.set({ currentChannel: reply?.channel || '' }).catch(() => {});
-  await chrome.runtime.openOptionsPage();
-});

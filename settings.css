@@ -161,3 +161,14 @@ progress.high::-webkit-progress-value { background:#ffbb72 }
   .notice { top:90px }
 }
 @media(prefers-reduced-motion:reduce){*{transition:none !important}}
+.quick { display:block; width:330px; padding:18px; background:var(--panel) }
+.quick .brand { padding:0 0 15px; font-size:1.2rem; border-bottom:1px solid var(--line) }
+.quick #login { overflow-wrap:anywhere }
+.quick select, .quick .primary { width:100% }
+.quick #feedback { margin:0 0 14px; font-size:.92rem }
+.quick #controls[hidden] + #feedback { margin-top:15px }
+.presets { display:flex; margin:16px 0 }
+#check-sample { margin-top:12px }
+#model-choice { min-width:0 }
+#model-result { margin-top:12px }
+#busyEngine { max-width:100% }

@@ -1,5 +1,6 @@
 // Map the form to storage without ever copying credentials into sync.
 const byId = (id) => document.getElementById(id);
+let savedBackup = '';
 const NUMBER_FIELDS = {
   gtxHourlyLimit: 'Hourly requests', gtxDailyLimit: 'Daily requests', gtxRpm: 'Requests per minute',
   officialDailyLimit: 'Google daily limit', officialMonthlyLimit: 'Google monthly limit',
@@ -23,6 +24,7 @@ async function loadForm() {
   byId('apiKey').value = local.googleApiKey || '';
   byId('azureApiKey').value = local.azureApiKey || '';
   byId('relayEnabled').checked = local.relayEnabled === true;
+  savedBackup = local.busyEngine || '';
   byId('offlineOnly').checked = local.offlineOnly !== undefined && local.offlineOnly !== false;
   return engineOrder(settings);
 }
@@ -46,6 +48,7 @@ function readForm(order) {
   ENGINE_SLOTS.forEach((slot, i) => { settings[slot] = order[i] || 'none'; });
   const local = {
     offlineOnly: byId('offlineOnly').checked,
+    busyEngine: order[0] === 'gtx' && order.indexOf(byId('busyEngine').value) > 0 ? byId('busyEngine').value : '',
     googleApiKey: byId('apiKey').value.trim(),
     azureApiKey: byId('azureApiKey').value.trim(),
     relayEnabled: byId('relayEnabled').checked,
@@ -76,9 +79,14 @@ async function storeForm({ settings, local }) {
       await chrome.storage.local.set({ offlineOnly: true });
       guardSaved = true;
     }
+    if (savedBackup && savedBackup !== local.busyEngine) {
+      await chrome.storage.local.set({ busyEngine: '' });
+      savedBackup = '';
+    }
     await chrome.storage.sync.set(settings);
     syncSaved = true;
     await chrome.storage.local.set(local);
+    savedBackup = local.busyEngine;
   } catch (error) {
     if (syncSaved) throw new Error('Preferences saved, but device settings failed. Check Local only and your API keys, then retry.');
     const reason = /quota_?bytes/i.test(error.message) ? 'A list or prompt is too long.' : 'Could not write settings. Try again.';

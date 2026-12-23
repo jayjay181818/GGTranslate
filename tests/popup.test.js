@@ -39,6 +39,17 @@ async function openSettings({ sync = {}, local = {}, ready = true, failWrite } =
   return { fields, sync, local, writes, order, save: async () => context.storeForm(context.readForm(order)) };
 }
 
+test('busy routing stays on this device and clears if the primary engine changes', async () => {
+  const { fields, sync, local, save, order } = await openSettings();
+  fields.busyEngine.value = 'official';
+  await save();
+  assert.equal(local.busyEngine, 'official');
+  assert.equal(sync.busyEngine, undefined);
+  order.reverse();
+  await save();
+  assert.equal(local.busyEngine, '');
+});
+
 test('a standalone settings page stays locked if migration or account storage failed', async () => {
   await assert.rejects(openSettings({ ready: false }), /Storage unavailable/);
   const manifest = JSON.parse(read('manifest.json'));

@@ -44,6 +44,18 @@ function allowedChannel(settings, channel) {
   return settings.channelMode === 'include' ? listed : !listed;
 }
 
+function channelRule(settings, channel, enabled) {
+  const channels = parseNames(settings.channels);
+  if ((settings.channelMode === 'include') === enabled) channels.add(channel);
+  else channels.delete(channel);
+  return [...channels].join(', ');
+}
+
+function channelSource(hints, channel) {
+  const source = hints?.[channel];
+  return Object.hasOwn(LANGUAGES, source) ? source : '';
+}
+
 function skipLanguage(settings, source) {
   return Boolean(source) && (source === settings.targetLanguage || parseNames(settings.skippedLanguages).has(source));
 }
@@ -133,7 +145,7 @@ function chatSample(text) {
 
 // Only start detector work for rows that survive the live burst cap.
 // Null means skip, an empty string leaves detection to the engine.
-function planLanguage(text, settings) {
+function planLanguage(text, settings, hintSource = '') {
   const sample = chatSample(text);
   if (!sample) return null;
   const foreign = FOREIGN_LETTER.test(sample);
@@ -142,10 +154,10 @@ function planLanguage(text, settings) {
   if (hint) return hint;
   const words = sample.match(/\p{L}+/gu) || [];
   const looksLikeSentence = words.length >= 2 && words.join('').length >= 10;
-  if (!foreign && !looksLikeSentence) return null;
+  if (!foreign && !looksLikeSentence) return hintSource && words.join('').length >= 5 && words.length >= 2 ? hintSource : null;
   // Most short Latin chat is slang. Only send uncertain Latin sentences when
   // translating from likely English to another target, never automatically to English.
-  const fallback = foreign || settings.targetLanguage !== 'en' ? '' : null;
+  const fallback = hintSource || (foreign || settings.targetLanguage !== 'en' ? '' : null);
   return (detect) => detectSample(sample, foreign, fallback, detect);
 }
 

@@ -24,6 +24,10 @@ const style = `<style>body{font:16px/2.2 system-ui;background:#18181b;color:#eee
 async function check(name) {
   const sent = [];
   const server = createServer(async (request, response) => {
+    if (request.method === 'GET' && request.url === '/v1/models') {
+      return response.writeHead(200, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ data: [{ id: 'fixture' }, { id: 'translategemma:fixture' }] }));
+    }
     if (request.method !== 'POST') return response.writeHead(405).end();
     let input = '';
     for await (const chunk of request) input += chunk;
@@ -68,11 +72,35 @@ async function check(name) {
     await page.click('[data-go=engines]');
     await page.selectOption('#add-choice', 'local');
     await page.click('#add-engine');
+    await page.selectOption('#busyEngine', 'local');
+    await page.click('#lm-studio');
+    assert.equal(await page.inputValue('#localUrl'), 'http://127.0.0.1:1234/v1/chat/completions');
+    await page.click('#ollama');
+    assert.equal(await page.inputValue('#localUrl'), 'http://127.0.0.1:11434/v1/chat/completions');
     await page.fill('#localUrl', local);
-    await page.fill('#localModel', 'fixture');
+    await page.click('#list-models');
+    await page.waitForSelector('#local-models:visible');
+    await page.selectOption('#local-models', 'translategemma:fixture');
+    assert.equal(await page.inputValue('#localPreset'), 'translategemma');
+    await page.selectOption('#local-models', 'fixture');
+    assert.equal(await page.inputValue('#localModel'), 'fixture');
+    assert.equal(await page.inputValue('#localPreset'), 'chat');
+    await save();
+    const backup = await page.evaluate(async () => ({
+      local: (await chrome.storage.local.get('busyEngine')).busyEngine,
+      sync: (await chrome.storage.sync.get('busyEngine')).busyEngine
+    }));
+    assert.equal(backup.local, 'local');
+    assert.equal(backup.sync, undefined);
+    await page.reload();
+    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    await tab('engines');
+    assert.equal(await page.inputValue('#busyEngine'), 'local');
+    await page.locator('#config-local summary').click();
     await page.getByRole('button', { name: 'Move Local LLM up' }).click();
     await page.getByRole('button', { name: 'Move Local LLM up' }).click();
     await screenshot(page, 'order');
+    assert.equal(await page.inputValue('#busyEngine'), '');
     await tab('chat');
     await page.fill('#channels', 'blocked');
     await page.fill('#ignoredUsers', '@nightbot');
@@ -87,6 +115,13 @@ async function check(name) {
     await page.waitForFunction(() => !document.getElementById('save').disabled);
     assert.ok(await page.isChecked('#offlineOnly'));
     await tab('usage');
+    await page.locator('#why summary').click();
+    for (const [example, label] of [['bonjour', 'Languages I read'], ['!song こんにちは', 'command'], ['8888', 'applause'], ['Hallo Welt', 'German']]) {
+      await page.fill('#sample-text', example);
+      await page.click('#check-sample');
+      await page.waitForFunction((value) => document.querySelector('#sample-feedback').textContent.includes(value), label);
+    }
+    assert.deepEqual(sent, []);
     await page.click('#test-local button');
     await page.waitForFunction(() => document.querySelector('#test-local .result').textContent.includes('Result'));
     assert.equal(await page.isDisabled('#test-gtx button'), true);
@@ -143,6 +178,28 @@ async function check(name) {
       return chrome.tabs.sendMessage(twitch.id, { type: 'get_channel' });
     });
     assert.equal(channel.channel, 'fixture');
+    await chat.bringToFront();
+    await worker.evaluate(() => chrome.action.openPopup());
+    assert.ok(await worker.evaluate(async () => (await chrome.runtime.getContexts({contextTypes: ['POPUP']}))
+      .some((c) => c.documentUrl === chrome.runtime.getURL('quick.html'))));
+    // The headless toolbar surface is not a Playwright page. Load the same
+    // document in an inactive tab while the synthetic Twitch tab stays active.
+    const quick = await context.newPage();
+    await quick.setViewportSize({ width: 330, height: 440 });
+    await chat.bringToFront();
+    await quick.goto(url.replace('popup.html', 'quick.html'));
+    await quick.waitForSelector('#controls:visible', { timeout: 5000 });
+    assert.equal(await quick.textContent('#login'), 'Translate #fixture');
+    await quick.uncheck('#channel');
+    await page.waitForFunction(() => document.querySelector('#channels').value.includes('fixture'));
+    await quick.check('#channel');
+    await page.waitForFunction(() => !document.querySelector('#channels').value.includes('fixture'));
+    await quick.selectOption('#source', 'ja');
+    await quick.waitForFunction(async () => (await chrome.storage.sync.get('sourceHints')).sourceHints?.fixture === 'ja');
+    await quick.locator('body').screenshot({ path: path.join(output, name + '-toolbar.png'), animations: 'disabled' });
+    await quick.selectOption('#source', '');
+    await quick.waitForFunction(async () => !(await chrome.storage.sync.get('sourceHints')).sourceHints?.fixture);
+    await quick.close();
     await page.evaluate((hint) => chrome.storage.session.set({ currentChannel: hint.channel }), channel);
     await tab('chat');
     await page.waitForSelector('#current-channel:visible');
@@ -216,7 +273,6 @@ async function check(name) {
       await chat.getByText('(Result 長い)', { exact: true }).waitFor({ timeout: 50000 });
       console.log(name, '40s local model check passed');
     }
-    await chat.close();
     await page.bringToFront();
 
     if (process.env.GGT_RELAY_TEST === '1') {
@@ -260,7 +316,18 @@ async function check(name) {
     // Escape closes the tab on keydown, before a keyup can be delivered.
     await page.keyboard.down('Escape').catch((error) => { if (!page.isClosed()) throw error; });
     await closed;
-    console.log(name, 'settings, local server, filters, priority, 7TV, VOD, reused rows, layout and Escape passed');
+    const launcher = await context.newPage();
+    await chat.bringToFront();
+    await launcher.goto(url.replace('popup.html', 'quick.html'));
+    await launcher.waitForSelector('#controls:visible', { timeout: 5000 });
+    const opened = context.waitForEvent('page', { timeout: 5000 });
+    await launcher.click('#open').catch((error) => { if (!launcher.isClosed()) throw error; });
+    const options = await opened;
+    await options.waitForURL(url, { timeout: 5000 });
+    await options.waitForFunction(() => document.querySelector('#current-login')?.textContent === 'Translate #fixture',
+      null, { timeout: 5000 });
+    assert.deepEqual(errors, []);
+    console.log(name, 'toolbar, settings, local server, filters, priority, 7TV, VOD, reused rows, layout and Escape passed');
   } catch (error) {
     if (fixture) {
       console.error(name, fixture.errors.slice(-3), 'stub calls', sent.slice(-10));

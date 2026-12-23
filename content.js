@@ -16,6 +16,7 @@ let settings = { ...CONTENT_DEFAULTS, enabled: false };
 let ignoredUsers = new Set();
 let dictionary = new Map();
 let channel = '';
+let sourceHints = {};
 let path = '';
 let observer, chatCheck, chatContainer, adapter;
 let seen = new WeakMap();
@@ -79,7 +80,8 @@ function messageText(node) {
 }
 
 function rowLanguage(text) {
-  const source = dictionary.has(text.trim().toLowerCase()) ? languageHint(text) : planLanguage(text, settings);
+  const source = dictionary.has(text.trim().toLowerCase()) ? languageHint(text) :
+    planLanguage(text, settings, channelSource(sourceHints, channel));
   return typeof source === 'string' && skipLanguage(settings, source) ? null : source;
 }
 
@@ -294,16 +296,28 @@ function stop() {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync') return;
+  const wasAllowed = allowedChannel(settings, channel);
   const changed = Object.keys(CONTENT_DEFAULTS).filter((key) =>
     changes[key] && settings[key] !== (changes[key].newValue ?? CONTENT_DEFAULTS[key]));
   for (const key of changed) settings[key] = changes[key].newValue ?? CONTENT_DEFAULTS[key];
+  if (changes.sourceHints) {
+    const old = channelSource(sourceHints, channel);
+    sourceHints = changes.sourceHints.newValue || {};
+    if (channelSource(sourceHints, channel) !== old && !changed.length) {
+      // Keep successful translations and avoid resending already billed text.
+      clearNotices();
+      recoverRows(null);
+      return;
+    }
+  }
   if (changed.includes('color') || changed.includes('showEngine')) {
     document.querySelectorAll('.pink-translation').forEach((span) => {
       span.style.color = settings.color;
       span.classList.toggle('gg-show-engine', settings.showEngine);
     });
   }
-  if (!changed.some((key) => key !== 'color' && key !== 'showEngine')) return;
+  if (wasAllowed === allowedChannel(settings, channel) &&
+      changed.every((key) => ['color', 'showEngine', 'channels', 'channelMode'].includes(key))) return;
   ignoredUsers = parseIgnoredUsers(settings.ignoredUsers);
   dictionary = dictionaryEntries(settings);
   cancelPending();
@@ -327,11 +341,12 @@ document.addEventListener('visibilitychange', () => {
 
 function startWatching() {
   if (!chrome.runtime?.id) return;
-  chrome.storage.sync.get(CONTENT_DEFAULTS, (stored) => {
+  chrome.storage.sync.get({ ...CONTENT_DEFAULTS, sourceHints: {} }, (stored) => {
     if (chrome.runtime.lastError || !stored) {
       setTimeout(startWatching, 5000);
       return;
     }
+    sourceHints = stored.sourceHints;
     settings = stored;
     ignoredUsers = parseIgnoredUsers(settings.ignoredUsers);
     dictionary = dictionaryEntries(settings);

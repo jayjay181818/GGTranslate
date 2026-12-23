@@ -2,6 +2,75 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createWorld, startBackground } = require('./helpers');
 
+test('a toolbar channel exclusion releases only matching waiters and retains other tabs', async () => {
+  const { worker, world, requests } = setup(['gtx']);
+  const first = worker.translate('공유', 1, { channel: 'alice' });
+  const other = worker.translate('공유', 2, { channel: 'bob' });
+  const queued = worker.translate('다른', 2, { channel: 'bob' });
+  await world.run(25);
+  await worker.set({ channels: 'alice' });
+  await world.run();
+  assert.equal((await first).skipped, 'cancelled');
+  assert.ok((await other).success && (await queued).success);
+  assert.equal(requests.length, 2);
+  assert.equal((await worker.translate('공유', 1, { channel: 'alice' })).skipped, 'filtered');
+});
+
+test('busy backup requires explicit device consent and a selected engine after Free Google', async () => {
+  for (const [sync, local, order] of [
+    [{}, {}, ['gtx', 'azure']],
+    [{ busyEngine: 'azure' }, {}, ['gtx', 'azure']],
+    [{}, { busyEngine: 'azure' }, ['gtx', 'official']],
+    [{ azureDailyLimit: 0 }, { busyEngine: 'azure' }, ['gtx', 'azure']],
+    [{}, { busyEngine: 'unknown' }, ['gtx', 'azure']]
+  ]) {
+    const { send, requests } = setup(order, { sync, local });
+    await send('a');
+    await send('b');
+    assert.deepEqual(requests.map((r) => r.engine), ['gtx', 'gtx']);
+    assert.equal(requests[1].at - requests[0].at, 5000);
+  }
+});
+
+test('busy mode batches on the selected backup, respects caps and returns to Free Google', async () => {
+  const { send, requests, world, worker } = setup(['gtx', 'official', 'azure'], {
+    sync: { azureDailyLimit: 4 }, local: { busyEngine: 'azure' }
+  });
+  await send('first');
+  const results = await send('ab', 'cd', 'ef');
+  assert.deepEqual(results.map((r) => r.engine), ['azure', 'azure', 'gtx']);
+  assert.deepEqual(requests[1].text, ['ab', 'cd']);
+  assert.equal(world.local.providerUsage.azureDailyChars, 4);
+  await world.run(5500);
+  await send('next');
+  assert.equal(requests.at(-1).engine, 'gtx');
+  await worker.setLocal({ offlineOnly: true });
+  assert.equal((await send('offline'))[0].success, false);
+  assert.equal(requests.length, 4);
+});
+
+test('a long batch cannot commit a waiting line to paid backup after a free slot opens', async () => {
+  const { send, requests } = setup(['gtx', 'azure'], {
+    local: { busyEngine: 'azure' }, respond: ({ engine }) => ({ delay: engine === 'azure' ? 6000 : 100 })
+  });
+  await send('start');
+  const results = await send('a'.repeat(2000), 'b'.repeat(2000), 'c'.repeat(2000));
+  assert.deepEqual(results.map((r) => r.engine), ['azure', 'azure', 'gtx']);
+  assert.deepEqual(requests.map((r) => r.engine), ['gtx', 'azure', 'gtx']);
+});
+
+test('busy backup never changes diagnostic destinations or sends a failed backup twice', async () => {
+  const { worker, send, world, requests } = setup(['gtx', 'official'], {
+    local: { busyEngine: 'official' }, respond: ({ engine }) => engine === 'official' ? { status: 500 } : {}
+  });
+  await send('first');
+  const test = worker.send({ type: 'engine_test', engine: 'gtx', source: 'ko' });
+  await world.run();
+  assert.equal((await test).engine, 'gtx');
+  await send('next');
+  assert.deepEqual(requests.map((r) => r.engine), ['gtx', 'gtx', 'official', 'gtx']);
+});
+
 function setup(order, { sync, local, respond = () => ({}), prepare, ...options } = {}) {
   const slots = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`priority${i+1}`, order[i] || 'none']));
   const world = createWorld({

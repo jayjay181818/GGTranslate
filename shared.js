@@ -6,7 +6,7 @@ const ENGINE_NAMES = {
 const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${index + 1}`);
 const DEVICE_ENGINES = new Set(['browser', 'local']);
 const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
-const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled'];
+const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine'];
 const DEFAULT_PROMPT = 'You are a professional translator. Translate the following text to {target}. Return only the translated text, no explanations.';
 const LEGACY_PROMPT = DEFAULT_PROMPT.replace('{target}', 'English');
 

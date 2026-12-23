@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-23
+
+### Added
+- Use the toolbar to turn translation on or off for the current Twitch channel. Optionally choose a source-language hint for ambiguous messages. The toolbar saves these changes immediately. Choose **All settings** to open the full extension page.
+- **Busy chat backup** is off by default. With Free Google first, you can choose a specific additional engine on this device to handle messages between Free Google requests. Online backups send text to that provider and can incur charges. Existing limits, Local only and normal failure handling still apply.
+- **Local LLM** has LM Studio and Ollama address presets and a manual model-list check. Select an available model, save and test it with a sample greeting.
+- **Usage & tests** can explain language filtering and dictionary matches without sending your example to a translation engine.
+
+### Upgrading
+- Extract **GGTranslate-0.4.0.zip**. Replace files in the same unpacked folder, reload GGTranslate once and refresh Twitch. Existing engine order and usage are preserved. New installations can load the extracted GGTranslate folder from the browser’s extensions page with Developer mode enabled.
+
 ## [0.3.1] - 2026-12-23
 
 ### Fixed

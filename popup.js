@@ -13,6 +13,8 @@ let activePage = 'translation';
 let diagnosticTimer;
 let packCheck = 0;
 let packDownload;
+let channelSnapshot = {};
+let sampleRevision = 0;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -37,6 +39,8 @@ function showStatus(text, kind = '') {
 
 function changed() {
   dirty = true;
+  sampleRevision++;
+  byId('sample-feedback').textContent = '';
   showStatus('Unsaved changes');
   preview();
   updateTestButtons();
@@ -73,7 +77,7 @@ function moveEngine(index, delta) {
   byId('ranks').children[focused].querySelector('.name button').focus();
 }
 
-function renderOrder() {
+function renderOrder(backup = byId('busyEngine').value) {
   const ranks = byId('ranks');
   ranks.replaceChildren();
   if (!order.length) ranks.append(element('div', 'Choose an engine below to start translating.', 'row muted'));
@@ -104,6 +108,8 @@ function renderOrder() {
     ranks.append(row);
   });
   const available = Object.keys(ENGINE_NAMES).filter((engine) => !order.includes(engine));
+  const providers = document.querySelector('.providers');
+  for (const engine of [...order, ...available]) providers.append(byId('config-' + engine));
   const select = byId('add-choice');
   select.replaceChildren();
   for (const engine of available) {
@@ -116,13 +122,28 @@ function renderOrder() {
   }
   if (!available.length) select.add(new Option('All engines selected', ''));
   byId('add-engine').disabled = !select.value || select.selectedOptions[0]?.disabled;
+  const busy = byId('busyEngine');
+  busy.replaceChildren(new Option('Off', ''));
+  if (order[0] === 'gtx') {
+    for (const engine of order.slice(1)) {
+      if (engine !== 'browser' || browserCapable) busy.add(new Option(ENGINE_NAMES[engine], engine));
+    }
+  }
+  busy.disabled = busy.options.length === 1;
+  busy.value = [...busy.options].some((opt) => opt.value === backup) ? backup : '';
+  byId('busy-help').textContent = busy.disabled ?
+    'Put Free Google first and add another engine to use this option.' :
+    'On this device, send messages to the chosen engine between Free Google requests. This can use paid quota. Local only and limits still apply.';
 }
 
 function preview() {
   const target = byId('targetLanguage').value;
   const offline = byId('offlineOnly').checked;
   const route = order.filter((e) => (!offline || DEVICE_ENGINES.has(e)) && (e !== 'browser' || browserCapable));
-  byId('route').textContent = route.map((e) => ENGINE_NAMES[e]).join(' → ') || 'No available engine selected';
+  byId('route').textContent = route.map((e) => {
+    const key = { official: 'apiKey', azure: 'azureApiKey' }[e];
+    return ENGINE_NAMES[e] + (key && !byId(key).value.trim() ? ' (needs key)' : '');
+  }).join(' → ') || 'No available engine selected';
   const missing = byId('offline-warning');
   missing.hidden = route.length > 0 || !byId('enabled').checked;
   missing.textContent = offline ? 'Local only will block every selected engine here. Add a supported on-device translator or Local LLM.' : 'Add a supported engine to translate messages.';
@@ -174,11 +195,107 @@ async function channelHint() {
 }
 
 function setCurrentChannel() {
-  const channels = parseNames(byId('channels').value);
-  const include = byId('channelMode').value === 'include';
-  if (include === byId('channel-toggle').checked) channels.add(currentChannel);
-  else channels.delete(currentChannel);
-  byId('channels').value = [...channels].join(', ');
+  byId('channels').value = channelRule({ channelMode: byId('channelMode').value, channels: byId('channels').value },
+    currentChannel, byId('channel-toggle').checked);
+}
+
+function rememberChannels() {
+  channelSnapshot = { channels: byId('channels').value, channelMode: byId('channelMode').value };
+}
+
+function channelsEdited() {
+  return Object.keys(channelSnapshot).some((key) => byId(key).value !== channelSnapshot[key]);
+}
+
+async function checkSample() {
+  const id = ++sampleRevision;
+  const show = (text) => {
+    if (id === sampleRevision) byId('sample-feedback').textContent = text;
+  };
+  const text = byId('sample-text').value.trim().normalize('NFC').replace(/\s+/g, ' ');
+  if (!text) return show('Enter a message first.');
+  const prefs = Object.fromEntries(Object.entries(CONTENT_DEFAULTS).map(([key, value]) =>
+    [key, typeof value === 'boolean' ? byId(key).checked : byId(key).value]));
+  if (!prefs.enabled) return show('Translation is switched off.');
+  if (currentChannel && !allowedChannel(prefs, currentChannel)) return show('This channel is excluded.');
+  const entry = dictionaryEntries(prefs).get(text.toLowerCase());
+  const { sourceHints } = await chrome.storage.sync.get('sourceHints');
+  const hint = channelSource(sourceHints, currentChannel);
+  const plan = entry ? languageHint(text) : planLanguage(text, prefs, hint);
+  if (plan === null) {
+    if (!chatSample(text)) return show('Skipped as a command, link, mention, face or line without words.');
+    if (prefs.targetLanguage === 'en' && !prefs.detectLatin && !FOREIGN_LETTER.test(chatSample(text))) {
+      return show('Skipped because Detect plain Latin text is off.');
+    }
+    return show('Skipped because the phrase is too short to identify confidently.');
+  }
+  const source = await resolveLanguage(plan, detectLocally);
+  if (source === null) return show('Skipped because the language is uncertain.');
+  const label = LANGUAGES[source] || source || 'Unknown source';
+  if (source === prefs.targetLanguage) return show(label + ' is the target language.');
+  if (skipLanguage(prefs, source)) return show(label + ' is in Languages I read.');
+  if (entry) return show('Local dictionary → ' + entry);
+  const engines = order.filter((key) => (!byId('offlineOnly').checked || DEVICE_ENGINES.has(key)) &&
+    (key !== 'browser' || (browserCapable && source)) &&
+    (key !== 'local' || byId('localPreset').value !== 'translategemma' || LANGUAGES[source]));
+  show(label + (engines.length ? ' · Passes filters. Engine availability and limits still apply.' :
+    ' · Passes filters, but no selected engine can handle this source here.'));
+}
+
+let modelCheck;
+function resetModels() {
+  modelCheck?.abort();
+  modelCheck = undefined;
+  byId('list-models').disabled = false;
+  byId('model-choice').hidden = true;
+  byId('local-models').replaceChildren();
+  byId('model-result').textContent = 'Checks the local model list without sending a message.';
+}
+
+function useLocalServer(port) {
+  resetModels();
+  byId('localUrl').value = `http://127.0.0.1:${port}/v1/chat/completions`;
+  byId('localModel').value = '';
+  byId('localPreset').value = 'chat';
+  byId('model-result').textContent = 'Check the server to choose a model or enter its identifier above.';
+  changed();
+}
+
+async function listModels() {
+  const url = byId('localUrl').value.trim();
+  const result = byId('model-result');
+  resetModels();
+  if (!isAllowedLocalUrl(url)) {
+    result.textContent = 'Use a local HTTP address first.';
+    return;
+  }
+  const controller = modelCheck = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  result.textContent = 'Checking local server…';
+  byId('list-models').disabled = true;
+  try {
+    const response = await fetch(new URL('/v1/models', url), {
+      signal: controller.signal, redirect: 'error', cache: 'no-store', credentials: 'omit'
+    });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (controller !== modelCheck) return;
+    const models = data.data.map((row) => row?.id).filter((id) => typeof id === 'string' && id.trim());
+    if (!models.length) {
+      result.textContent = 'Connected. No models were listed.';
+      return;
+    }
+    const select = byId('local-models');
+    select.add(new Option('Choose a model', ''));
+    for (const model of new Set(models)) select.add(new Option(model, model));
+    byId('model-choice').hidden = false;
+    result.textContent = 'Connected. Choose a chat model, save and use the greeting test to verify translation.';
+  } catch {
+    if (controller === modelCheck) result.textContent = 'Could not read /v1/models. Check the server or enter a model identifier manually.';
+  } finally {
+    clearTimeout(timer);
+    if (controller === modelCheck) byId('list-models').disabled = false;
+  }
 }
 
 const pair = () => ({ sourceLanguage: byId('pack-source').value, targetLanguage: byId('targetLanguage').value });
@@ -348,7 +465,7 @@ async function refreshDiagnostics() {
       summary.textContent = error || (engine === 'browser' ? 'Requires a prepared pair' : 'Configured');
       summary.className = error ? 'check warning' : 'check good';
       row.querySelector('.history').textContent = !last ? '' :
-        `${last.requests} attempts · ${last.ms} ms last response · ${last.error || 'OK'}`;
+        `${last.requests} ${last.requests === 1 ? 'attempt' : 'attempts'} · ${last.ms} ms last response · ${last.error || 'OK'}`;
       const btn = row.querySelector('button');
       btn.textContent = paused && engine !== 'gtx' ? 'Retry' : 'Test';
       btn.dataset.ready = String(!error || (paused && engine !== 'gtx' && error.startsWith('paused')));
@@ -385,7 +502,13 @@ async function saveOptions() {
   byId('options').disabled = true;
   try {
     const form = readForm(order);
+    const current = await chrome.storage.sync.get({ channels: '', channelMode: 'exclude' });
+    if (Object.keys(channelSnapshot).some((key) => current[key] !== channelSnapshot[key])) {
+      if (channelsEdited()) throw new Error('Channel rules changed elsewhere. Reopen settings to review the current list.');
+      Object.assign(form.settings, current);
+    }
     await storeForm(form);
+    rememberChannels();
     savedOffline = form.local.offlineOnly;
     dirty = false;
     byId('local-url-warning').hidden = true;
@@ -415,11 +538,12 @@ async function restoreOptions() {
     byId('extension-id').textContent = chrome.runtime.id;
     fillLanguages();
     order = await loadForm();
+    rememberChannels();
     savedOffline = byId('offlineOnly').checked;
     const skipped = parseNames(byId('skippedLanguages').value);
     for (const input of all('.checks input')) input.checked = skipped.has(input.value);
     await Promise.all([channelHint(), azurePermission(), updateUsage()]);
-    renderOrder();
+    renderOrder(savedBackup);
     makeDiagnostics();
     await checkPack();
     byId('save').disabled = false;
@@ -444,12 +568,30 @@ byId('add-engine').addEventListener('click', () => {
   detail.querySelector('summary').focus({ preventScroll: true });
 });
 byId('options').addEventListener('input', ({ target }) => {
-  if (['add-choice', 'pack-source', 'test-source'].includes(target.id)) return;
+  if (target.id === 'sample-text') {
+    sampleRevision++;
+    byId('sample-feedback').textContent = '';
+    return;
+  }
+  if (target.id === 'localUrl') resetModels();
+  if (['add-choice', 'pack-source', 'test-source', 'local-models'].includes(target.id)) return;
   if (target.closest('.checks')) byId('skippedLanguages').value = all('.checks input:checked').map((check) => check.value).join(',');
   if (target.id === 'channel-toggle') setCurrentChannel();
   if (target.id === 'offlineOnly') renderOrder();
   changed();
   if (['offlineOnly', 'targetLanguage'].includes(target.id)) checkPack();
+});
+byId('check-sample').addEventListener('click', () => checkSample().catch(() => {
+  byId('sample-feedback').textContent = 'Could not check filters. Try again.';
+}));
+byId('lm-studio').addEventListener('click', () => useLocalServer(1234));
+byId('ollama').addEventListener('click', () => useLocalServer(11434));
+byId('list-models').addEventListener('click', listModels);
+byId('local-models').addEventListener('change', ({ target }) => {
+  if (!target.value) return;
+  byId('localModel').value = target.value;
+  byId('localPreset').value = /^translategemma(?:[:/]|$)/i.test(target.value) ? 'translategemma' : 'chat';
+  changed();
 });
 byId('pack-source').addEventListener('change', checkPack);
 byId('prepare').addEventListener('click', preparePack);
@@ -471,6 +613,13 @@ window.addEventListener('beforeunload', (event) => {
   }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && (changes.channels || changes.channelMode) && !channelsEdited()) {
+    for (const key of ['channels', 'channelMode']) {
+      if (changes[key]) byId(key).value = changes[key].newValue ?? CONTENT_DEFAULTS[key];
+    }
+    rememberChannels();
+    preview();
+  }
   if (area === 'session' && changes.currentChannel) channelHint();
   if (area === 'local' && (changes.usage || changes.providerUsage) && activePage === 'usage') {
     updateUsage().catch(() => showStatus('Could not update usage.', 'error'));

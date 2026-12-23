@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GGTranslate",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Translate Twitch chat and replays into your language. Choose on-device or online engines, skip languages and filter channels.",
   "minimum_chrome_version": "103",
   "icons": {
@@ -24,7 +24,8 @@
     "https://api.cognitive.microsofttranslator.com/*"
   ],
   "action": {
-    "default_title": "GGTranslate settings",
+    "default_title": "GGTranslate",
+    "default_popup": "quick.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

@@ -108,6 +108,15 @@ function reportProblem(job) {
   finish(job, { success: false, error: message, issue, retryAt, routeToken });
 }
 
+// This opt-in only covers the spacing between Free Google requests. Quotas,
+// missing keys, Local only and failed requests still follow normal priority.
+function busyBackup(job, order) {
+  const backup = device.busyEngine;
+  return !job.test && order[0] === 'gtx' && order.indexOf(backup) > 0 &&
+    gtxDelay() > 0 && !findProblem('gtx', job.text.length) &&
+    !findProblem(backup, job.text.length, job.source) ? backup : null;
+}
+
 function nextEngine(job) {
   // Time spent in a provider can exceed the queue age limit. In that case
   // report the actual failure without starting a stale fallback request.
@@ -123,6 +132,8 @@ function nextEngine(job) {
     }
     if (!job.test && dictionaryResponse(job, (result) => finish(job, result))) return;
     job.remaining = job.test ? [job.test] : engineOrder(settings);
+    const backup = busyBackup(job, job.remaining);
+    if (backup) job.remaining = [backup, ...job.remaining.filter((e) => e !== backup)];
   }
   while (job.remaining.length) {
     const engine = job.remaining[0];
@@ -146,7 +157,15 @@ function collect(engine, first) {
     const next = nextEngine(other);
     if (next) {
       const total = chars + other.text.length;
-      if (engine !== next || total > MAX_BATCH_CHARS || limitProblem(engine, total)) continue;
+      if (engine !== next || total > MAX_BATCH_CHARS || limitProblem(engine, total)) {
+        // A batch may outlast the spacing timer. Reconsider untouched jobs
+        // when their turn arrives, before spending a backup's allowance.
+        if (!other.retry && device.busyEngine) {
+          other.remaining = undefined;
+          other.problems = [];
+        }
+        continue;
+      }
       chars = total;
       jobs.push(other);
     }
@@ -170,10 +189,12 @@ function deliver(job, raw, engine, ms) {
 
 function takeNext() {
   const first = requestQueue[0];
+  const order = engineOrder(settings);
   // In a sustained Free Google backlog, spend the next slot on current chat.
   // Keep short queues, paid batches, manual tests and fallback order intact.
   if (requestQueue.length >= 4 && !first.retry && !first.test &&
-      engineOrder(settings)[0] === 'gtx' && !findProblem('gtx', 1) && usage.gtxTimestamps?.length) {
+      order[0] === 'gtx' && !busyBackup(first, order) &&
+      !findProblem('gtx', 1) && usage.gtxTimestamps?.length) {
     return requestQueue.pop();
   }
   return requestQueue.shift();
