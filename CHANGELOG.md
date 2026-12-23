@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-23
+
+### Upgrading
+- Close the old settings overlay, replace the files in the same folder, reload GGTranslate once in Helium or Chrome and refresh Twitch. Existing engine choices, limits, keys and counts are preserved. The three new priority slots start empty.
+- Open the toolbar button on any tab to reach settings. On Twitch, you can also change the current channel's rule there.
+- On-device packs, Azure, the DeepL helper, Latin-script detection and the editable slang dictionary are optional. Choose the engines you trust and save. **Local only** is specific to this device and blocks all online translation routes, including the DeepL helper.
+
+### Added
+- Six ordered engines, including Chrome's on-device translator with manual language preparation, Azure Translator and an optional DeepL helper. A TranslateGemma preset works with compatible local servers.
+- Target and skipped languages, local language detection with short-message rules, channel allow or exclude lists, and editable exact-match translations for chat slang.
+- Live chat, 7TV and replay layouts, with protection against reused message rows and replay seek bursts.
+- Per-engine status, fixed-sample tests, usage indicators, timing and optional engine names in chat.
+
+### Changed
+- Google Cloud, Azure and DeepL group waiting messages into separate array entries. Responses must have the right number of entries. Cancelled lines are removed before dispatch and billed work remains counted.
+- Settings open in their own extension tab. Twitch no longer embeds the form. The new Azure host permission is requested only on demand.
+
 ## [0.2.1] - 2026-12-23
 
 ### Upgrading

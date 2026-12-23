@@ -1,532 +1,169 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>GGTranslate Settings</title>
-  <style>
-    /* Dark Mode & Modern Reset */
-    :root {
-      --bg-color: #18181b;
-      --card-bg: #1f1f23;
-      --text-color: #efeff1;
-      --text-muted: #adadb8;
-      --accent-color: #9146FF;
-      --accent-hover: #772ce8;
-      --input-bg: #0e0e10;
-      --input-border: #3a3a3d;
-      --border-radius: 6px;
-      --danger-color: #e91916;
-      --success-color: #00f593;
-    }
-
-    [hidden] {
-      display: none !important;
-    }
-
-    html {
-      scroll-padding-block: 70px;
-    }
-
-    body {
-      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-      padding: 0;
-      margin: 0;
-      width: 100%;
-      height: 100%;
-      background-color: var(--bg-color);
-      color: var(--text-color);
-      font-size: 13px;
-      overflow-y: auto;
-    }
-
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-      width: 8px;
-    }
-    ::-webkit-scrollbar-track {
-      background: var(--bg-color);
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #3a3a3d;
-      border-radius: 4px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #5a5a5d;
-    }
-
-    /* Header */
-    .header {
-      position: sticky;
-      top: 0;
-      background-color: var(--card-bg);
-      padding: 15px 20px;
-      border-bottom: 1px solid #000;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 100;
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-    }
-
-    h1 {
-      font-size: 16px;
-      font-weight: 600;
-      margin: 0;
-      color: var(--text-color);
-    }
-
-    .close-btn {
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      font-size: 20px;
-      cursor: pointer;
-      width: 28px;
-      height: 28px;
-      padding: 0;
-      line-height: 1;
-      transition: color 0.2s;
-    }
-    .close-btn:hover {
-      color: var(--text-color);
-    }
-
-    /* Content */
-    .content {
-      padding: 20px;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 20px;
-      align-items: start;
-    }
-
-    /* Sections */
-    .section {
-      background-color: var(--card-bg);
-      border-radius: var(--border-radius);
-      padding: 20px;
-      margin-bottom: 0; /* Handled by grid gap */
-      border: 1px solid #2d2d31;
-    }
-    
-    .column {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-    }
-
-    h2 {
-      font-size: 14px;
-      font-weight: 600;
-      margin: 0 0 15px 0;
-      color: var(--text-color);
-      border-bottom: 1px solid var(--input-border);
-      padding-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* Form Elements */
-    .setting-item {
-      margin-bottom: 15px;
-    }
-    .setting-item:last-child {
-      margin-bottom: 0;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 6px;
-      font-weight: 500;
-      color: var(--text-muted);
-      font-size: 12px;
-    }
-
-    .row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    input[type="text"], 
-    input[type="number"], 
-    input[type="password"], 
-    select, 
-    textarea {
-      width: 100%;
-      padding: 8px 10px;
-      box-sizing: border-box;
-      background-color: var(--input-bg);
-      border: 1px solid var(--input-border);
-      border-radius: var(--border-radius);
-      color: var(--text-color);
-      font-family: inherit;
-      font-size: 13px;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    input:focus, select:focus, textarea:focus {
-      outline: none;
-      border-color: var(--accent-color);
-      box-shadow: 0 0 0 2px rgba(145, 70, 255, 0.2);
-    }
-
-    input[type="checkbox"] {
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      background: var(--input-bg);
-      border: 1px solid var(--input-border);
-      border-radius: 4px;
-      cursor: pointer;
-      position: relative;
-    }
-    input[type="checkbox"]:checked {
-      background-color: var(--accent-color);
-      border-color: var(--accent-color);
-    }
-    input[type="checkbox"]:checked::after {
-      content: '\2714';
-      font-size: 12px;
-      color: white;
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-    }
-
-    input[type="color"] {
-      cursor: pointer;
-      height: 32px;
-      width: 60px;
-      padding: 2px;
-      background: var(--input-bg);
-      border: 1px solid var(--input-border);
-      border-radius: var(--border-radius);
-    }
-
-    textarea {
-      resize: vertical;
-      min-height: 80px;
-      line-height: 1.4;
-    }
-
-    /* Buttons */
-    .action-btn {
-      background-color: var(--accent-color);
-      color: white;
-      border: none;
-      padding: 10px 16px;
-      border-radius: var(--border-radius);
-      cursor: pointer;
-      width: 100%;
-      font-weight: 600;
-      font-size: 14px;
-      transition: background-color 0.2s;
-    }
-    .action-btn:hover {
-      background-color: var(--accent-hover);
-    }
-    .action-btn:disabled {
-      opacity: 0.55;
-      cursor: default;
-    }
-
-    /* Helper Text */
-    small {
-      color: var(--text-muted);
-      font-size: 12px;
-      display: block;
-      margin-top: 4px;
-      line-height: 1.3;
-    }
-
-    /* Specific Layouts */
-    .priority-row {
-      display: flex;
-      align-items: center;
-      margin-bottom: 10px;
-      gap: 10px;
-    }
-    .priority-label {
-      width: 30px;
-      font-weight: 600;
-      color: var(--text-muted);
-      font-size: 12px;
-    }
-    .priority-row select {
-      flex: 1;
-    }
-
-    /* Progress Bars */
-    .usage-container {
-      background-color: var(--input-bg);
-      border-radius: 4px;
-      padding: 10px;
-      margin-top: 10px;
-    }
-    .usage-row + .usage-row {
-      margin-top: 12px;
-    }
-    .usage-title {
-      display: block;
-      margin-bottom: 4px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-muted);
-    }
-    .warning {
-      color: #ff9800;
-    }
-    .progress-track {
-      background: #3a3a3d;
-      height: 8px;
-      border-radius: 4px;
-      overflow: hidden;
-      margin-bottom: 4px;
-    }
-    .progress-bar {
-      height: 100%;
-      border-radius: 4px;
-      transition: width 0.3s ease;
-    }
-    .progress-text {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 4px;
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    /* Status Message */
-    #status {
-      flex: 1;
-      font-size: 13px;
-      font-weight: 500;
-    }
-    
-    /* Footer */
-    .footer {
-      position: sticky;
-      bottom: 0;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 12px 20px;
-      background: var(--card-bg);
-      border-top: 1px solid var(--input-border);
-    }
-    .footer button {
-      width: auto;
-      min-width: 146px;
-    }
-    @media (max-width: 700px) {
-      .content {
-        grid-template-columns: minmax(0, 1fr);
-        padding: 12px;
-      }
-      .section, .header, .footer {
-        padding: 12px;
-      }
-      .priority-row select {
-        min-width: 0;
-      }
-    }
-
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GGTranslate settings</title>
+  <link rel="icon" href="icons/icon48.png">
+  <link rel="stylesheet" href="settings.css">
+  <script defer src="languages.js"></script>
+  <script defer src="shared.js"></script>
+  <script defer src="form.js"></script>
+  <script defer src="popup.js"></script>
 </head>
 <body>
-  
-  <div class="header">
-      <h1>GGTranslate</h1>
-      <button id="closeBtn" class="close-btn" title="Close" aria-label="Close">&times;</button>
-    </div>
+  <aside>
+    <div class="brand"><img width="36" height="36" src="icons/icon48.png" alt="">GGTranslate</div>
+    <nav aria-label="Settings">
+      <button data-page="translation" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 5h12M9 3v2M6 8c2 4 4 6 7 8M13 5c-1 5-4 10-10 13m10 3 4-11 4 11m-6-4h4"/></svg>Translation</button>
+      <button data-page="engines"><svg viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Engines</button>
+      <button data-page="chat"><svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2zm3 5h8m-8 4h5"/></svg>Channels &amp; chat</button>
+      <button data-page="usage"><svg viewBox="0 0 24 24"><path d="M3 19h18M6 15V9m6 6V4m6 11v-3"/></svg>Usage &amp; tests</button>
+    </nav>
+    <div class="version"><span id="version"></span><button id="closeBtn">Close settings</button></div>
+  </aside>
 
-  <div class="content">
-    
-    <!-- LEFT COLUMN -->
-    <div class="column">
-        <!-- General Settings -->
-        <div class="section">
-          <h2>General</h2>
-          <div class="setting-item row">
-            <label for="enabled" style="margin:0; font-size: 14px; color: var(--text-color);">Enable Translation</label>
-            <input type="checkbox" id="enabled">
-          </div>
-          
-          <div class="setting-item row">
-            <label for="color" style="margin:0; font-size: 14px; color: var(--text-color);">Translation Color</label>
-            <input type="color" id="color">
-          </div>
+  <main>
+    <header>
+      <h1 id="heading">Translation</h1>
+      <div class="save-area"><span id="status" role="status"></span><button class="primary" id="save" disabled>Save changes</button></div>
+    </header>
+    <div id="notice" class="notice" role="alert" hidden></div>
+    <fieldset id="options" disabled>
+      <section id="translation">
+        <div class="panel">
+          <label class="row switch">
+            <span><strong>Translate Twitch chat</strong><small>Show translations in live chat, 7TV and video replays.</small></span>
+            <input id="enabled" type="checkbox" role="switch">
+          </label>
+          <label class="row switch">
+            <span><strong>Local only</strong><small>Block online translation on this device, including the DeepL helper. Use prepared packs or a trusted local model.</small></span>
+            <input id="offlineOnly" type="checkbox" role="switch">
+          </label>
+          <div class="row route"><span><strong>Engine order</strong><small id="route"></small></span><button data-go="engines">Edit order</button></div>
+          <p class="warning" id="offline-warning" hidden></p>
         </div>
 
-        <!-- Priority Section -->
-        <div class="section">
-          <h2>Engine Priority</h2>
-          <div class="setting-item">
-            <div class="priority-row">
-              <span class="priority-label">1st</span>
-              <select id="priority1" aria-label="Engine 1">
-                <option value="gtx">Google Translate (Free)</option>
-                <option value="official">Google Cloud (Official)</option>
-                <option value="local">Local LLM (LM Studio)</option>
-                <option value="none">None</option>
-              </select>
-            </div>
-            <div class="priority-row">
-              <span class="priority-label">2nd</span>
-              <select id="priority2" aria-label="Engine 2">
-                <option value="gtx">Google Translate (Free)</option>
-                <option value="official">Google Cloud (Official)</option>
-                <option value="local">Local LLM (LM Studio)</option>
-                <option value="none">None</option>
-              </select>
-            </div>
-            <div class="priority-row">
-              <span class="priority-label">3rd</span>
-              <select id="priority3" aria-label="Engine 3">
-                <option value="gtx">Google Translate (Free)</option>
-                <option value="official">Google Cloud (Official)</option>
-                <option value="local">Local LLM (LM Studio)</option>
-                <option value="none">None</option>
-              </select>
-            </div>
-            <small>Engines run in order. Select Local LLM to send chat to a server on this computer. Choose None to leave a slot empty.</small>
-          </div>
-        </div>
-        
-        <!-- Ignored Users Section -->
-        <div class="section">
-          <h2>Ignored Users</h2>
-          <div class="setting-item">
-            <label for="ignoredUsers">Ignored usernames (commas or new lines)</label>
-            <textarea id="ignoredUsers" placeholder="nightbot, streamelements, testuser"></textarea>
-            <small>Login or display names. Messages from these users will not be translated.</small>
-          </div>
-        </div>
-    </div>
-
-    <!-- RIGHT COLUMN -->
-    <div class="column">
-        <!-- Local LLM Section -->
-        <div class="section">
-          <h2>Local LLM (LM Studio)</h2>
-          <div class="setting-item">
-            <label for="localUrl">Server URL</label>
-            <input type="text" id="localUrl" placeholder="http://localhost:1234/v1/chat/completions" aria-describedby="local-url-help local-url-warning">
-            <small id="local-url-help">Must be on this computer (localhost or 127.0.0.1).</small>
-            <small class="warning" id="local-url-warning" hidden>The old address is blocked. Saving will clear it unless you enter a local address.</small>
-          </div>
-          <div class="setting-item">
-            <label for="localModel">Model Name</label>
-            <input type="text" id="localModel" placeholder="local-model">
-          </div>
-          <div class="setting-item">
-            <label for="localPrompt">System Prompt</label>
-            <textarea id="localPrompt" placeholder="You are a professional translator..."></textarea>
-          </div>
+        <h2>Languages</h2>
+        <div class="panel">
+          <label class="row"><strong>Translate into</strong><select id="targetLanguage"></select></label>
+          <details class="row" id="skip-details">
+            <summary><strong>Languages I read</strong><span id="skip-summary" class="muted"></span></summary>
+            <small>Skip messages recognised as these languages. Short or mixed messages can be misidentified.</small>
+            <div id="language-list" class="checks"></div>
+            <input id="skippedLanguages" type="hidden">
+          </details>
+          <label class="row switch">
+            <span><strong>Detect plain Latin text</strong><small id="latin-help">Include phrases like “hola amigos”. Uncertain short messages are skipped to conserve requests.</small></span>
+            <input id="detectLatin" type="checkbox" role="switch">
+          </label>
         </div>
 
-        <!-- GTX Section -->
-        <div class="section">
-          <h2>Google Translate (Free)</h2>
-          <div class="setting-item">
-            <label for="gtxHourlyLimit">Hourly Limit (Requests)</label>
-            <input type="number" id="gtxHourlyLimit" placeholder="99" min="0">
-            <small>Going higher makes it more likely that Google blocks you for a while.</small>
+        <h2>Chat preview</h2>
+        <div class="panel preview">
+          <div class="sample" aria-label="Example Twitch chat">
+            <p><b>MoonlitFox</b><span>こんにちは！</span> <strong id="preview-result">(Hello!)</strong></p>
+            <p><b>RioPlays</b><span>gg wp</span></p>
           </div>
-
-          <div class="setting-item">
-            <label for="gtxDailyLimit">Daily Limit (Requests)</label>
-            <input type="number" id="gtxDailyLimit" placeholder="1000" min="0">
-          </div>
-
-          <div class="setting-item">
-            <label for="gtxRpm">Max Speed (Requests/Min)</label>
-            <input type="number" id="gtxRpm" placeholder="12" min="1" max="120">
-            <small>Controls delay between translations to prevent blocking.</small>
-          </div>
-
-          <div class="usage-container">
-            <div class="usage-row">
-              <span class="usage-title">Usage This Hour</span>
-              <div class="progress-track">
-                <div id="gtx-hourly-bar" class="progress-bar" style="background: #2196F3; width: 0%;"></div>
-              </div>
-              <div class="progress-text">
-                <span id="gtx-hourly-text"></span>
-                <span>Last 60 minutes</span>
-              </div>
-            </div>
-            <div class="usage-row">
-              <span class="usage-title">Daily Usage</span>
-              <div class="progress-track">
-                <div id="gtx-daily-bar" class="progress-bar" style="background: #2196F3; width: 0%;"></div>
-              </div>
-              <div class="progress-text">
-                <span id="gtx-daily-text"></span>
-                <span>Resets: Midnight</span>
-              </div>
-            </div>
-          </div>
+          <label class="row"><strong>Translation colour</strong><span class="color-control"><span id="color-value"></span><input type="color" id="color" aria-label="Translation colour"></span></label>
+          <label class="row switch"><span><strong>Show engine names</strong><small>Hover over any translation to see the engine and response time.</small></span><input id="showEngine" type="checkbox" role="switch"></label>
         </div>
+      </section>
 
-        <!-- Official API Section -->
-        <div class="section">
-          <h2>Google Cloud (Official)</h2>
-          <div class="setting-item">
-            <label for="apiKey">API Key</label>
-            <input type="password" id="apiKey" placeholder="Paste API Key here" autocomplete="off">
-            <small>Stored on this computer only.</small>
-          </div>
-
-          <div class="setting-item">
-            <label for="officialDailyLimit">Daily Character Limit</label>
-            <input type="number" id="officialDailyLimit" placeholder="50000" min="0">
-          </div>
-
-          <div class="setting-item">
-            <label for="officialMonthlyLimit">Monthly Character Limit</label>
-            <input type="number" id="officialMonthlyLimit" placeholder="495000" min="0">
-            <small>Google's free tier is 500,000 a month. Set 0 to never use this engine.</small>
-            <small id="cost-warning" class="warning" hidden>Google charges for characters above 500,000 a month.</small>
-          </div>
-
-          <div class="usage-container">
-            <div class="usage-row">
-              <span class="usage-title">Daily Usage</span>
-              <div class="progress-track">
-                <div id="official-daily-bar" class="progress-bar" style="background: #9c27b0; width: 0%;"></div>
-              </div>
-              <div class="progress-text">
-                <span id="official-daily-text"></span>
-                <span>Resets: Midnight</span>
-              </div>
-            </div>
-            <div class="usage-row">
-              <span class="usage-title">Monthly Usage</span>
-              <div class="progress-track">
-                <div id="official-monthly-bar" class="progress-bar" style="background: #4caf50; width: 0%;"></div>
-              </div>
-              <div class="progress-text">
-                <span id="official-monthly-text"></span>
-                <span>Resets: 1st of Month</span>
-              </div>
-            </div>
-          </div>
+      <section id="engines" hidden>
+        <p class="intro">Use the first available engine. If it fails or reaches a limit, the same message may be sent to the next one. Remove any services you don’t want to use.</p>
+        <div class="panel">
+          <div class="rank" id="ranks"></div>
+          <div class="add-engine row"><select id="add-choice" aria-label="Choose engine to add"></select><button id="add-engine">Add engine</button></div>
         </div>
-    </div>
+        <h2>Engine settings</h2>
+        <div class="panel providers">
+          <details class="row" id="config-browser">
+            <summary><strong>On-device translator</strong><span class="muted" id="browser-state"></span></summary>
+            <p>Prepare each language pair here before translating. This can download a browser language pack. Chat never starts a download.</p>
+            <div class="inline"><label>Translate from<select id="pack-source"></select></label><span class="pair-target"></span><button id="prepare" disabled>Prepare pack</button><button id="cancel-pack" hidden>Cancel</button></div>
+            <p id="pack-status" role="status"></p>
+            <small id="pack-list"></small>
+          </details>
+          <details class="row" id="config-azure">
+            <summary><strong>Azure Translator</strong><span class="muted">API key</span></summary>
+            <p>Enable access to Microsoft’s Translator endpoint on this device. Keys stay in this browser profile. Leave the region blank for a global single-service resource.</p>
+            <div class="grid">
+              <label>API key<input type="password" autocomplete="off" id="azureApiKey"></label>
+              <label>Resource region<input id="azureRegion" placeholder="e.g. uksouth" spellcheck="false"></label>
+              <label>Daily characters<input type="number" min="0" id="azureDailyLimit"></label>
+              <label>Monthly characters · UTC<input type="number" min="0" id="azureMonthlyLimit"></label>
+            </div>
+            <div class="row"><span id="azure-access" role="status"></span><button id="allow-azure">Allow Azure</button></div>
+          </details>
+          <details class="row" id="config-official">
+            <summary><strong>Google Cloud</strong><span class="muted">API key</span></summary>
+            <label>Cloud Translation API key<input type="password" autocomplete="off" id="apiKey"></label>
+            <small>Stored only in this browser profile. Other apps and devices may use the same allowance.</small>
+            <div class="grid">
+              <label>Daily characters<input type="number" min="0" id="officialDailyLimit"></label>
+              <label>Monthly characters · Pacific time<input type="number" min="0" id="officialMonthlyLimit"></label>
+            </div>
+            <p id="cost-warning" class="warning" hidden>Your monthly cap exceeds 500,000 characters. Google may charge for additional usage.</p>
+          </details>
+          <details class="row" id="config-local">
+            <summary><strong>Local LLM</strong><span class="muted">OpenAI-compatible</span></summary>
+            <p>Use a server you trust on this computer. GGTranslate can’t control whether the server itself connects to the internet.</p>
+            <label>Chat completions URL<input id="localUrl" spellcheck="false" placeholder="http://localhost:1234/v1/chat/completions"></label>
+            <small id="local-url-warning" class="warning" hidden>Saving will remove the blocked legacy address unless you replace it with a loopback URL.</small>
+            <div class="grid">
+              <label>Model identifier<input id="localModel" spellcheck="false"></label>
+              <label>Prompt format<select id="localPreset"><option value="chat">Chat completions</option><option value="translategemma">TranslateGemma · Ollama</option></select></label>
+            </div>
+            <label id="prompt-field">System prompt<textarea id="localPrompt" rows="3"></textarea><small>Use {target} for the selected language.</small></label>
+            <small id="gemma-help" hidden>Use a loaded TranslateGemma model with Ollama’s chat endpoint. This preset needs a recognised source language.</small>
+          </details>
+          <details class="row" id="config-deepl">
+            <summary><strong>DeepL</strong><span class="muted">Local helper required</span></summary>
+            <p>The helper sends messages to DeepL. Run the bundled helper with a suitable paid API account. Keep the key in the helper. Check your plan’s data terms before using it for chat.</p>
+            <label class="switch row"><strong>Allow the DeepL helper on this device</strong><input type="checkbox" role="switch" id="relayEnabled"></label>
+            <label>Total characters on this device<input type="number" min="0" id="deeplTotalLimit"></label>
+            <small>The cap never resets automatically. Follow the README to connect the helper using this extension ID.</small><code id="extension-id"></code>
+          </details>
+          <details class="row" id="config-gtx">
+            <summary><strong>Free Google</strong><span class="muted">No key</span></summary>
+            <p>This unofficial endpoint may stop working. Requests are spaced evenly and pause for 15 minutes if Google blocks them.</p>
+            <div class="grid three">
+              <label>Hourly requests<input id="gtxHourlyLimit" type="number" min="0"></label>
+              <label>Daily requests<input id="gtxDailyLimit" type="number" min="0"></label>
+              <label>Requests per minute<input id="gtxRpm" type="number" min="1" max="120"></label>
+            </div>
+          </details>
+        </div>
+        <p>Set a daily, hourly, monthly or total cap to zero to disable that engine. Counters apply to this browser profile only.</p>
+      </section>
 
-  </div>
+      <section id="chat" hidden>
+        <div class="panel">
+          <label class="row switch" id="current-channel" hidden><span><strong id="current-login"></strong><small>Change the rule for the Twitch channel you opened settings from.</small></span><input id="channel-toggle" type="checkbox" role="switch"></label>
+          <label class="row"><strong>Channel rules</strong><select id="channelMode"><option value="exclude">All except listed</option><option value="include">Only listed</option></select></label>
+          <label class="block row">Channel logins<textarea id="channels" rows="3" placeholder="channel_one, channel_two"></textarea><small>Separate logins with commas or line breaks. With a channel list, translation waits until the channel is known.</small></label>
+          <label class="block row">Ignored chatters<textarea id="ignoredUsers" rows="3" placeholder="Nightbot, StreamElements"></textarea><small>Enter display names or logins, one per line or separated by commas.</small></label>
+        </div>
+        <h2>Chat dictionary</h2>
+        <div class="panel">
+          <label class="row switch"><span><strong>Translate matching messages locally</strong><small>Match the whole message, ignoring case. Entries take priority over engines and don’t use a request.</small></span><input type="checkbox" id="slangEnabled" role="switch"></label>
+          <label class="row"><strong>Dictionary language</strong><select id="slangTarget"></select></label>
+          <label class="block row">Custom translations<textarea rows="6" id="slangDictionary" spellcheck="false"></textarea><small id="dictionary-help">Write one phrase = translation per line.</small></label>
+        </div>
+      </section>
 
-  <div class="footer">
-    <div id="status" role="status"></div>
-    <button id="save" class="action-btn" disabled>Save Settings</button>
-  </div>
-
-  <script src="shared.js"></script>
-  <script src="popup.js"></script>
+      <section id="usage" hidden>
+        <p class="intro">Test one saved engine with a sample greeting. Each test uses the normal limits and never falls back. Response times and request totals cover this browser session.</p>
+        <div class="panel">
+          <label class="row"><strong>Test language</strong><select id="test-source"></select></label>
+          <div id="diagnostics"></div>
+        </div>
+        <h2>Usage on this device</h2>
+        <div class="panel" id="meters"></div>
+        <p>Daily counters use local time. Monthly caps use Pacific time for Google Cloud and UTC for Azure. The DeepL cap is cumulative. Other apps and browsers can share your account’s allowance.</p>
+      </section>
+    </fieldset>
+  </main>
 </body>
 </html>

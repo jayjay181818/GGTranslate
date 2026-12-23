@@ -9,7 +9,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 
 function createWorld({ sync = {}, local = {}, start = Date.UTC(2026, 0, 15, 20) } = {}) {
   const timers = [];
-  const world = { now: start, sync, local, failLocalWrites: false };
+  const world = { now: start, sync, local, session: {}, failLocalWrites: false };
   world.setTimeout = (fn, ms) => {
     const timer = { at: world.now + ms, fn };
     timers.push(timer);
@@ -82,18 +82,26 @@ function startBackground(world, respond) {
   }
 
   const requests = [];
+  const extension = 'chrome-extension://fixture/';
+  const page = { id: 'fixture', url: extension + 'popup.html', tab: { id: 100 } };
+  const send = (message, sender = page) => new Promise((resolve) => {
+    if (listeners.message(message, sender, resolve) !== true) resolve();
+  });
   const context = vm.createContext({
     Date: FakeDate,
     setTimeout: world.setTimeout,
     clearTimeout: world.clearTimeout,
     URL,
+    crypto: require('node:crypto').webcrypto,
     AbortController,
     console: { log() {}, warn() {}, error() {} },
     importScripts: (file) => vm.runInContext(read(file), context),
     async fetch(url, options) {
-      const engine = url.includes('translate.googleapis.com') ? 'gtx' : url.includes('translation.googleapis.com') ? 'official' : 'local';
+      const engine = url.includes('translate.googleapis.com') ? 'gtx' : url.includes('translation.googleapis.com') ? 'official' :
+        url.includes('microsofttranslator.com') ? 'azure' : url.includes('127.0.0.1:17863') ? 'deepl' : 'local';
       const body = options.body && JSON.parse(options.body);
-      const text = engine === 'gtx' ? new URL(url).searchParams.get('q') : engine === 'official' ? body.q : body.messages[1].content;
+      const text = engine === 'gtx' ? new URL(url).searchParams.get('q') : engine === 'official' ? body.q :
+        engine === 'azure' ? body.map((row) => row.Text) : engine === 'deepl' ? body.text : body.messages.at(-1).content;
       const request = { engine, url, options, text, at: world.now };
       requests.push(request);
       const { status = 200, delay = 100, bodyDelay = 0, type, contentType, json, networkError } = respond(request) || {};
@@ -101,7 +109,9 @@ function startBackground(world, respond) {
       if (networkError) throw new TypeError('Failed to fetch');
       const answers = {
         gtx: [[[`EN ${text}`, text]], null, 'ko'],
-        official: { data: { translations: [{ translatedText: `EN ${text}` }] } },
+        official: { data: { translations: [text].flat().map((item) => ({ translatedText: `EN ${item}` })) } },
+        azure: [text].flat().map((item) => ({ translations: [{ text: `EN ${item}` }] })),
+        deepl: { translations: [text].flat().map((item) => ({ text: `EN ${item}` })) },
         local: { choices: [{ message: { content: `EN ${text}` } }] }
       };
       const answer = json ?? answers[engine];
@@ -115,8 +125,18 @@ function startBackground(world, respond) {
       };
     },
     chrome: {
-      storage: { sync: area('sync'), local: area('local'), onChanged: event('storage') },
-      runtime: { onMessage: event('message'), onInstalled: event('installed') },
+      storage: { sync: area('sync'), local: area('local'), session: area('session'), onChanged: event('storage') },
+      permissions: {
+        contains: async () => !!world.azureAllowed,
+        onAdded: event('allowed'), onRemoved: event('revoked')
+      },
+      offscreen: world.model && { createDocument: async () => { world.documents = (world.documents || 0) + 1; } },
+      runtime: {
+        id: 'fixture', getURL: (file) => extension + file,
+        onMessage: event('message'), onInstalled: event('installed'),
+        getContexts: async () => world.documents ? [{}] : [],
+        sendMessage: async (message) => world.model(message)
+      },
       action: { onClicked: event('click') },
       tabs: { onRemoved: event('tabRemoved'), sendMessage() {} }
     }
@@ -125,6 +145,11 @@ function startBackground(world, respond) {
 
   return {
     requests,
+    send,
+    permitAzure(allowed) {
+      world.azureAllowed = allowed;
+      listeners[allowed ? 'allowed' : 'revoked']({ origins: ['https://api.cognitive.microsofttranslator.com/*'] });
+    },
     set: (items) => context.chrome.storage.sync.set(items),
     setLocal: (items) => context.chrome.storage.local.set(items),
     install: (previousVersion) => listeners.installed({ reason: previousVersion ? 'update' : 'install', previousVersion }),
@@ -132,9 +157,9 @@ function startBackground(world, respond) {
     closeTab: (tabId) => listeners.tabRemoved(tabId),
     cancel: (tabId = 1) => listeners.message({ type: 'cancel' }, { tab: { id: tabId } }, () => {}),
     // Resolves to the response, with the time it took
-    translate: (text, tabId = 1) => new Promise((resolve) => {
+    translate: (text, tabId = 1, extra = {}) => new Promise((resolve) => {
       const sent = world.now;
-      listeners.message({ type: 'translate', text }, { tab: { id: tabId } }, (response) => resolve({ ...clone(response), took: world.now - sent }));
+      listeners.message({ type: 'translate', text, ...extra }, { tab: { id: tabId } }, (response) => resolve({ ...clone(response), took: world.now - sent }));
     })
   };
 }
@@ -148,6 +173,7 @@ function loadContent(overrides = {}) {
     chrome: { storage: { onChanged: event, sync: { get() {} } }, runtime: { onMessage: event } },
     ...overrides
   });
+  vm.runInContext(read('languages.js'), context);
   vm.runInContext(read('content.js'), context);
   return (code) => vm.runInContext(code, context);
 }

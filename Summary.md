@@ -1,51 +1,35 @@
-# GGTranslate - Functionality Summary
+# How GGTranslate 0.3.0 works
 
-## 1. Overview
-GGTranslate is a Chrome Extension (Manifest V3) designed to automatically translate non-English Twitch chat messages into English in real-time. It focuses on efficiency, cost-safety, and seamless integration, utilizing a "Smart Filter" system to only translate relevant messages and a "Hybrid Engine" architecture to balance free and paid translation resources.
+## Twitch and the queue
 
-## 2. Core Features
+1. `content.js` watches visible Twitch chat, replay and 7TV containers. It extracts text fragments, checks the channel and author, and issues a ticket for the current row contents. Late translations cannot overwrite a different message in a reused row.
+2. `languages.js` handles channel lists, exact dictionary matches, language codes, common greetings, distinctive scripts and confidence checks. Browser detection stays on the device. Uncertain plain Latin lines are normally skipped when translating to English.
+3. `background.js` loads settings, migrates older versions and enforces device-level decisions. Only the standalone extension settings page can request engine status or a fixed test. The toolbar action asks Twitch for the current channel and opens the options tab.
+4. `queue.js` checks the dictionary and in-memory cache, merges duplicate waiters and serialises dispatch. Paid providers get arrays when possible. Each item tracks its own next engine. The waiting queue is separate from the batch already being processed.
+5. `limits.js` checks configuration, access, cooldowns and available budget. It reserves usage before sending, rebooks across calendar boundaries, and removes any line cancelled before dispatch. After dispatch, cancelling one waiter leaves other items and their charges intact.
+6. `providers.js` owns the network adapters. Each one builds its own headers and payload. No engine handles an unknown provider by default. Redirects are rejected. A missing or malformed batch cannot associate translations with the wrong rows.
+7. `browser-engine.js` sends on-device work to `models.html` and `models.js` in the extension origin. A prepared pair must still be available before a session can be created. The document caches at most three sessions, releases them after two idle minutes and closes itself. This also supports browser versions that only expose Translator in a document.
+8. `popup.html`, `settings.css`, `form.js` and `popup.js` implement the standalone settings page. `shared.js` defines synced defaults and usage periods. `tools/deepl-helper.cjs` is a separate, optional process. No browser script runs it automatically.
 
-### A. Smart Filtering (The "Brain")
-To minimize API usage and visual clutter, the extension analyzes every chat message before attempting translation:
-*   A single letter outside plain A–Z qualifies, including an accented letter. Emoji and symbols alone do not count.
-*   The ignore list accepts logins and display names separated by commas or line breaks.
-*   **Visibility Optimization**: Uses the Page Visibility API to pause when the Twitch tab is in the background. Waiting messages are cancelled, and the last 10 are translated when you return.
-*   Matching messages share a pending request. The worker caches up to 500 answers in memory and clears them when engine settings change.
+## Verification
 
-### B. Hybrid Translation Engine
-The three priority slots can contain any engine or **None**. A fresh installation uses free Google first and Google Cloud second if configured. The third slot starts empty. Upgrades preserve the previous order.
-1.  **Engine 1: GTX (Google Translate X)**
-    *   Uses a specialized endpoint for free translations.
-    *   **Limits**: Rate-limited to prevent IP bans (configurable RPM, Hourly and Daily Limits).
-2.  **Engine 2: Google Cloud Official API (Fallback)**
-    *   Uses the official paid Google Translate API.
-    *   **Safety**: Daily and Monthly character limits, counted on each computer. The default of 495,000 a month stays within Google's free tier.
-3.  **Engine 3: Local LLM (Optional)**
-    *   Connects to a local OpenAI-compatible endpoint (e.g., LM Studio, Ollama).
-    *   Requires a local server. The worker rejects remote addresses and redirects and pauses for one minute after connection failures.
+The extension has no runtime dependencies. The test project uses Node.js 22 or later. From the source checkout, run the offline tests with:
 
-### C. Modern Overlay UI
-*   **Centralized Settings**: Replaces the standard extension popup with a large overlay injected directly into the Twitch page.
-*   **Dark Mode**: Fully themed to match Twitch's native dark aesthetic.
-*   **Visual Feedback**:
-    *   Real-time usage bars for Daily/Monthly quotas.
-    *   Color-coded status indicators for API limits.
-*   **Customization**: Users can change the translation text color (Default: Hot Pink `#ff69b4`).
+```sh
+node --test "tests/*.test.js"
+```
 
-## 3. Technical Architecture
+Browser checks use Playwright Core, installed separately from the extension. On Windows, set `HELIUM_PATH` and `CHROME_PATH` if your executables are outside their usual locations. Point `NODE_PATH` at a directory containing `playwright-core` if it is installed outside Node's module search path.
 
-### Content Script (`content.js`)
-*   **Observer**: Uses `MutationObserver` to watch the Twitch chat container for new nodes.
-*   **Injector**: Appends translations directly into the message line as a `<span>` element.
-*   **Bridge**: Communicates with the background script via Chrome Runtime messaging.
-*   **UI Manager**: Injects the settings iframe when the extension icon is clicked.
+```sh
+node tests/browser-smoke.cjs helium chrome
+node tests/browser-upgrades.cjs helium chrome
+```
 
-### Background Service Worker (`background.js`)
-*   The worker holds up to ten distinct waiting messages. Each tab can cancel its own copy. Switching off or changing engines also stops active work and prevents further fallback.
-*   **Rate Limiter**: Enforces strict timing between requests (Debounce/RPM) to avoid HTTP 429 errors.
-*   **Quota Accountant**: Counts free requests and Google Cloud characters before they are sent, and saves them to `chrome.storage.local`.
-*   **Failover Logic**: If the Primary engine fails or hits a limit, it automatically attempts the next engine in the priority list.
+These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the v0.1.0, v0.2.0 and v0.2.1 Git tags. Optional environment variables:
 
-### Storage & Persistence
-*   Uses `chrome.storage.sync` for preferences and the ignored user list, shared across devices.
-*   Uses `chrome.storage.local` for the API key and usage counts. These stay on one computer, and the content script can't read them.
+- `GGT_EXTENSION` selects an extracted package instead of the source tree.
+- `GGT_LONG_TEST=1` includes a 40-second simulated local model response.
+- `GGT_RELAY_TEST=1` exercises the helper on port 17863 with a simulated DeepL response. Stop any existing helper first or omit this option.
+
+Screenshots go to `output/playwright/`, which is ignored by Git. The checks do not install GGTranslate into personal profiles. For a live test use **Usage & tests** and select only a service you intend to contact. Tests use normal limits.

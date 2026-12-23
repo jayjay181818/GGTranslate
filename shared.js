@@ -1,15 +1,32 @@
-// shared.js - Settings and usage helpers used by both background.js and popup.js
+// Shared by the settings page and worker. The order also defines the choices in the UI.
+const ENGINE_NAMES = {
+  browser: 'On-device translator', azure: 'Azure Translator', official: 'Google Cloud',
+  local: 'Local LLM', deepl: 'DeepL', gtx: 'Free Google'
+};
+const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${index + 1}`);
+const DEVICE_ENGINES = new Set(['browser', 'local']);
+const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
+const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled'];
+const DEFAULT_PROMPT = 'You are a professional translator. Translate the following text to English. Return only the translated text, no explanations.';
+
+function engineOrder(settings) {
+  return [...new Set(ENGINE_SLOTS.map((slot) => settings[slot]))].filter((engine) => Object.hasOwn(ENGINE_NAMES, engine));
+}
+
+const AZURE_ORIGIN = 'https://api.cognitive.microsofttranslator.com';
+const AZURE_PERMISSION = { origins: [AZURE_ORIGIN + '/*'] };
 
 // Synced between the user's browsers. The content script can read these, so no secrets here.
 const DEFAULTS = {
-  enabled: true,
-  color: '#ff69b4', // Hot Pink
-  ignoredUsers: '',
+  ...CONTENT_DEFAULTS,
 
   // Engine order. 'none' leaves a slot empty.
   priority1: 'gtx',
   priority2: 'official',
   priority3: 'none',
+  priority4: 'none',
+  priority5: 'none',
+  priority6: 'none',
 
   // Free Google Translate (counted in requests). A limit of 0 turns the engine off.
   gtxHourlyLimit: 99,
@@ -20,10 +37,17 @@ const DEFAULTS = {
   officialDailyLimit: 50000,
   officialMonthlyLimit: 495000, // Google's free 500,000 minus a 5,000 safety margin
 
+  // Azure has a monthly budget. The DeepL relay has a cumulative local cap.
+  azureRegion: '',
+  azureDailyLimit: 100000,
+  azureMonthlyLimit: 1990000,
+  deeplTotalLimit: 100000,
+
   // Local LLM
   localUrl: 'http://localhost:1234/v1/chat/completions',
   localModel: 'local-model',
-  localPrompt: 'You are a professional translator. Translate the following text to English. Return only the translated text, no explanations.'
+  localPrompt: DEFAULT_PROMPT,
+  localPreset: 'chat'
 };
 
 const FREE_TIER_CHARS = 500000;
@@ -31,8 +55,9 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 
 // An upgrade may have used the old third slot without ever saving the form.
 // Keep that choice on this device only, until an explicit order is saved.
-function resolveSettings(saved, legacyLocalFallback) {
-  return { ...DEFAULTS, ...(legacyLocalFallback && { priority3: 'local' }), ...saved };
+function resolveSettings(saved, legacyLocalFallback, offlineOnly = false) {
+  // The privacy switch is device-only. A sync update must never lift it.
+  return { ...DEFAULTS, ...(legacyLocalFallback && { priority3: 'local' }), ...saved, offlineOnly };
 }
 
 // Free Google and the daily Google Cloud limit reset at local midnight.
@@ -62,6 +87,8 @@ function currentUsage(stored, date = new Date()) {
   const gtxDay = Date.parse(usage.gtxDay) > Date.parse(today) ? usage.gtxDay : today;
   const officialDay = Date.parse(usage.officialDay) > Date.parse(today) ? usage.officialDay : today;
   const officialMonth = monthIndex(usage.officialMonth) > monthIndex(month) ? usage.officialMonth : month;
+  const azureDay = Date.parse(usage.azureDay) > Date.parse(today) ? usage.azureDay : today;
+  const azureMonth = Math.max(usage.azureMonth || 0, utcMonth(date));
   const now = date.getTime();
   return {
     // Keep counting future attempts without adding hours to the rate-limit wait.
@@ -71,8 +98,17 @@ function currentUsage(stored, date = new Date()) {
     officialDay,
     officialDailyChars: usage.officialDay === officialDay ? usage.officialDailyChars || 0 : 0,
     officialMonth,
-    officialMonthlyChars: usage.officialMonth === officialMonth ? usage.officialMonthlyChars || 0 : 0
+    officialMonthlyChars: usage.officialMonth === officialMonth ? usage.officialMonthlyChars || 0 : 0,
+    azureDay,
+    azureDailyChars: usage.azureDay === azureDay ? usage.azureDailyChars || 0 : 0,
+    azureMonth,
+    azureMonthlyChars: usage.azureMonth === azureMonth ? usage.azureMonthlyChars || 0 : 0,
+    deeplTotalChars: usage.deeplTotalChars || 0
   };
+}
+
+function utcMonth(date = new Date()) {
+  return date.getUTCFullYear() * 12 + date.getUTCMonth();
 }
 
 // The manifest only grants access to these two hosts.

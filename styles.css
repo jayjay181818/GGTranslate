@@ -1,8 +1,14 @@
 .pink-translation {
   /* Default color fallback, but JS will override inline */
-  color: #ff69b4; 
+  color: #ff69b4;
   font-weight: bold !important;
   margin-left: 5px;
+}
+
+.pink-translation.gg-show-engine[data-gg-engine]::after {
+  content: " · " attr(data-gg-engine);
+  font-size: 0.88em;
+  font-weight: 500;
 }
 
 .translation-failure {

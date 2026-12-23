@@ -1,0 +1,47 @@
+// Optional integration harness. Launch only temporary browser profiles, with
+// a synthetic Twitch page and no access to remote providers.
+const { chromium } = require('playwright-core');
+const path = require('node:path');
+const fs = require('node:fs');
+const root = path.resolve(__dirname, '..');
+const output = path.join(root, 'output', 'playwright');
+fs.mkdirSync(output, { recursive: true });
+
+async function launch(name, extension = root, options = {}) {
+  const binaries = {
+    helium: process.env.HELIUM_PATH || path.join(process.env.LOCALAPPDATA || '', 'imput/Helium/Application/chrome.exe'),
+    chrome: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    chromium: process.env.CHROMIUM_PATH
+  };
+  const branded = name === 'chrome';
+  const context = await chromium.launchPersistentContext('', {
+    executablePath: binaries[name], headless: true,
+    args: ['--no-first-run',
+      ...(!options.downloads ? ['--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : []),
+      ...(branded ? ['--enable-unsafe-extension-debugging'] : ['--disable-extensions-except=' + extension, '--load-extension=' + extension])],
+    ignoreDefaultArgs: ['--disable-extensions', ...(options.downloads ? ['--disable-background-networking', '--disable-component-update'] : [])],
+    viewport: { width: 1240, height: 910 }
+  });
+  try {
+    if (branded) {
+      const session = await context.browser().newBrowserCDPSession();
+      await session.send('Extensions.loadUnpacked', { path: extension });
+      await session.detach();
+    }
+    const isExtension = (w) => w.url().endsWith('/background.js');
+    const worker = context.serviceWorkers().find(isExtension) ||
+      await context.waitForEvent('serviceworker', { predicate: isExtension, timeout: 12000 });
+    const url = worker.url().replace('background.js', 'popup.html');
+    const page = context.pages()[0];
+    const errors = [];
+    page.setDefaultTimeout(5000);
+    context.on('weberror', ({ error }) => errors.push(String(error)));
+    page.on('pageerror', (e) => errors.push(e.message));
+    return { page, url, context, worker, errors };
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
+
+module.exports = { launch, output, root };

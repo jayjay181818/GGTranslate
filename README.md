@@ -1,52 +1,97 @@
 # GGTranslate
 
-GGTranslate adds English translations to Twitch chat in Chrome. It checks for letters outside plain A–Z, so even `草` or `sí` qualifies. Emoji, punctuation and invisible characters alone are skipped. This simple filter misses languages written entirely with plain A–Z and can pick up English words such as `café`.
+GGTranslate adds translations next to messages in Twitch live chat, 7TV chat and video replays. Choose the target language, which channels to translate and where each message may go. The extension uses plain JavaScript and Manifest V3.
 
-## Install or update
+## Install or upgrade
 
-1. Download the GGTranslate ZIP from the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest) and unzip it.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. For a new installation, choose **Load unpacked** and select the folder containing `manifest.json`. For an update, close GGTranslate settings, replace the files in your existing folder and click GGTranslate’s reload icon once.
-4. Refresh your Twitch tabs. Click the GGTranslate toolbar icon on Twitch to open settings.
+1. Download **GGTranslate-0.3.0.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.3.0) and extract it.
+2. In Helium or Chrome, open `chrome://extensions` and enable **Developer mode**.
+3. For a new installation, choose **Load unpacked** and select the **GGTranslate** folder containing `manifest.json`. For an update, close old settings, replace the files in your existing folder and click the extension’s reload icon **once**. Keeping the same folder preserves the extension ID and device settings.
+4. Refresh Twitch tabs. Click the GGTranslate toolbar icon on any page to open the standalone settings tab. **Save changes** or Ctrl+S applies your choices.
 
-Upgrading from 0.1.0 moves your Google Cloud key to this computer. Enter it separately on other computers. See the [changelog](CHANGELOG.md) for details.
+Upgrades retain the existing order, keys, usage and limits. The old default third engine, Local LLM, remains active on devices upgraded from 0.1.0 or 0.2.0 unless you removed it. An old synced Google key moves to this profile only. See the [changelog](CHANGELOG.md) for migration details.
 
-## Choose where messages go
+## Choose where chat goes
 
-Under **Engine Priority**, select up to three engines in order. If one is unavailable, fails or reaches its limit, GGTranslate can send the message to the next one. **None** leaves a slot empty. Click **Save Settings** to apply changes.
+On a fresh install, **Free Google** is first, **Google Cloud** is second and requires a key, and the target is English. A new engine is added at the end. Under **Engines**, use the up and down arrows to move it, or **Remove** to exclude it. An unavailable engine, a failed request or a limit can send the same text to the next configured engine. A successful translation ends the process.
 
-- **Fresh installations** try free Google first, then Google Cloud if a key is configured. The third slot is empty.
-- **Existing installations** keep their engine order. If you used the defaults in 0.1.0 or 0.2.0, Local LLM stays third on that installation. Set that slot to **None** to remove it.
-- **For local translation only**, select **Local LLM**, **None**, **None**. Engine choices sync across browsers. Check the address and model on each computer.
+- **Helium.** The tested Helium 159 build supports the local language filter. Its on-device Translator API was unavailable. Use Free Google for a quick start, Azure or Google Cloud for busy chats, or a local LLM for offline use.
+- **Chrome.** For browser translation, add **On-device translator**, prepare your language pairs, move it to the top and save. A missing pack can trigger your next configured engine.
+- **Local only.** This switch is specific to this device. It blocks Google, Azure and the DeepL helper, including their test buttons. It leaves installed browser packs, the local dictionary and your configured loopback LLM available. Prepare packs first and use a server you trust. GGTranslate cannot control whether another program forwards text online.
+- **Usage & tests.** Save changes, choose a test language and press **Test**. A fixed sample greeting goes only to that engine and counts towards its limits. A paused engine can be retried here, except during a Free Google block. Last response times and attempts cover the current browser session.
 
-Switching off or changing engine settings cancels queued messages, waits and active requests. It prevents further fallback. A request already sent to a provider cannot be recalled and may still count towards your limits.
+Disabling translation, changing a route or switching on Local only cancels pending work. Already dispatched requests may still count. Counters apply to this browser profile. Other apps and profiles can share your provider allowance. Set provider-side budgets or quotas as well.
 
-### Free Google Translate
+## Engine setup
 
-The unofficial Google endpoint can change or stop working. Defaults are 99 attempts per rolling hour, 1,000 per local day and 12 per minute. A zero hourly or daily limit disables it. HTTP 403, 429 and 503 responses, redirects and HTML block pages trigger a 15-minute pause. Refused attempts count.
+### Free Google
+
+This unofficial endpoint needs no API key and can change or stop working. Defaults are 99 attempts per rolling hour, 1,000 per local day and 12 per minute. Requests are spaced five seconds apart at this speed. Blocks, redirects and HTML error pages cause a 15-minute pause. Refused attempts count. Each request carries a single message.
+
+### On-device translator
+
+Open **Engines → On-device translator** in a [supported desktop browser](https://developer.chrome.com/docs/ai/translator-api). Select a source language for your target and click **Prepare pack**. Wait for the ready message. Repeat for other source languages and when changing target. Preparation may download a model. Only explicit preparation can initiate a pack download. If Local only is on, you can confirm an already available pack.
+
+Chat uses a prepared pair when it recognises the source language. Unknown or unsupported pairs skip to the next configured engine. A browser can evict a pack to reclaim space. Prepare it again if needed.
+
+### Azure Translator
+
+Add **Azure Translator** and click **Allow Azure** to grant access to Microsoft’s endpoint. Enter a Translator key and, for regional or multi-service resources, the resource region (for example `uksouth`). Leave it blank for a global single-service resource. Save and test.
+
+Defaults are 100,000 characters per local day and 1,990,000 per UTC calendar month. These are GGTranslate’s own counters. Check your [Azure pricing and resource limits](https://azure.microsoft.com/en-us/pricing/details/translator/) and [authentication requirements](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/authentication).
 
 ### Google Cloud
 
-Enter a Cloud Translation API key in settings. The key and usage counts stay in this browser profile. GGTranslate reserves characters before sending and stops if it cannot save the count. Defaults are 50,000 characters per local day and 495,000 per month, with the monthly counter using Pacific Time. Set either limit to zero to disable this engine.
+Enter a Cloud Translation Basic key. Defaults are 50,000 characters per local day and 495,000 per month, with the monthly counter using Pacific time. Google’s daily quota resets at midnight Pacific time. Check [Google’s pricing](https://cloud.google.com/products/translate/pricing) and [project quotas](https://docs.cloud.google.com/translate/quotas).
 
-Other devices and applications can share the same Google billing allowance. Check [Google’s pricing](https://cloud.google.com/products/translate/pricing) and [set a project quota](https://docs.cloud.google.com/translate/quotas) to control total use. Google’s daily quota resets at midnight Pacific Time.
+### Local LLM and TranslateGemma
 
-### Local LLM
+1. Start an OpenAI-compatible chat completions server. For LM Studio the usual URL is `http://127.0.0.1:1234/v1/chat/completions`. For Ollama use `http://127.0.0.1:11434/v1/chat/completions`. Only HTTP on `localhost` or `127.0.0.1` is accepted. Redirects are rejected.
+2. Add **Local LLM**, enter the server URL and replace `local-model` with the actual model identifier. If Ollama rejects the browser origin, [allow your extension’s origin](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama).
+3. For general models use **Chat completions**. A custom system prompt may use `{target}`. For a compatible [Ollama TranslateGemma](https://ollama.com/library/translategemma) model choose **TranslateGemma** and use its identifier, such as `translategemma:4b`. This preset uses a single user message and requires a recognised source language.
+4. Move the engine into place, save and test. Use **Local only** if you want to block online fallbacks.
 
-Select **Local LLM** in a priority slot, enter the model name and supply an OpenAI-compatible chat completions URL, such as `http://127.0.0.1:1234/v1/chat/completions`. Only HTTP on `localhost` or `127.0.0.1` is accepted. Redirects are never followed. For Ollama, [allow the extension’s origin](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama) using `OLLAMA_ORIGINS`.
+No model is bundled. The local timeout is 60 seconds. After connection, timeout or HTTP failures, further attempts pause for one minute. Truncated completions and unfinished reasoning blocks are withheld.
 
-A local request has a 60-second timeout. If the server is unreachable, times out or returns an HTTP error, further local attempts pause for one minute. Truncated completions and unfinished reasoning blocks are withheld.
+### DeepL through the optional helper
 
-## Chat behaviour
+DeepL [does not support direct browser calls](https://developers.deepl.com/docs/best-practices/cors-requests). The bundled Node.js helper forwards text to the paid DeepL endpoint and keeps the API key outside the extension. It **sends chat online**. Use an appropriate paid API account and review [DeepL’s terms](https://www.deepl.com/en/pro-license) before enabling it. The Developer plan disallows processing personal data, which chat may contain.
 
-- Set your translation colour and list ignored logins or display names separated by commas or line breaks. A leading `@` is optional.
-- On joining chat, returning to a hidden tab or switching translation back on, GGTranslate checks the ten most recent lines.
-- Repeated messages share an in-progress translation or use an in-memory cache of up to 500 results. Busy chats keep up to ten distinct waiting messages and skip stale work.
-- If settings or usage cannot be loaded, no translation request is sent for that batch. The next message retries storage. If an error persists, reload the extension and refresh Twitch.
+1. Install Node.js 22 or later. In **Engines → DeepL**, copy your extension ID. This identifies the browser origin the helper accepts.
+2. In a terminal opened in the GGTranslate folder, provide the paid key as the `DEEPL_AUTH_KEY` environment variable for the helper process. Keep secrets out of files, command arguments and shell history. This PowerShell 7 example prompts for the key without displaying it.
 
-## Development
+```powershell
+$extensionId = Read-Host 'GGTranslate extension ID'
+$env:DEEPL_AUTH_KEY = Read-Host 'DeepL API key' -MaskInput
+try {
+    node .\tools\deepl-helper.cjs $extensionId
+} finally {
+    Remove-Item Env:DEEPL_AUTH_KEY -ErrorAction SilentlyContinue
+}
+```
 
-The Manifest V3 extension uses plain JavaScript. `content.js` watches Twitch, `background.js` handles the queue and network, and `shared.js` supplies defaults and usage helpers to the worker and settings page. Run `node --test "tests/*.test.js"` with Node.js 22 or later. No dependencies or live services are needed for these tests.
+3. Keep that terminal open. The helper listens on `127.0.0.1:17863`, accepts translation requests from that extension origin and sends only the text array and target code to DeepL. Local processes can imitate a browser origin, so run it only on a trusted computer. Stop it with Ctrl+C.
+4. Enable **Allow the DeepL helper on this device**, add DeepL, set a total character cap, save and test. The default cap of 100,000 characters is cumulative. It does not reset automatically or when a key changes. Raise it deliberately if your account permits more.
+
+### Limits and batching
+
+Set an hourly, daily, monthly or total cap to zero to turn off the associated engine. GGTranslate reserves quota before dispatch and stops that engine if the write fails. For conservative counting it uses JavaScript string lengths, so some characters may count twice. The counters are estimates, not a billing statement.
+
+Google Cloud, Azure and DeepL can group up to ten waiting messages and 5,000 characters when they reach the same provider. Each message has its own array entry. Batching saves round trips. Providers still count the text. A response with the wrong number of entries is rejected. The other engines translate individual messages.
+
+## Chat rules
+
+- **Language detection.** English targets retain the existing filter by default. A letter outside plain A–Z, including an accented letter or a single character such as `草`, qualifies. Turn on **Detect plain Latin text** for phrases like `hola amigos`. Other targets also check English. The extension uses local script and phrase rules, Chromium’s detector and an installed browser detector where available. Short and mixed messages can be ambiguous. **Languages I read** skips recognised languages, and the target language is skipped automatically.
+- **Channels & chat.** Open the toolbar button from Twitch to toggle that channel, or use **All except listed** or **Only listed** with comma- or line-separated logins. With a nonempty list, unknown channels wait for identification. Only listed with an empty list translates no channels. Add ignored logins or display names with optional `@` prefixes.
+- **Chat dictionary.** Enable matching for a chosen target language. Enter one `phrase = translation` per line, for example `8888 = applause`. The whole message must match, ignoring case. Dictionary matches avoid network requests.
+- **Visibility.** Joining or returning to a chat checks the ten most recent rows. Hidden tabs cancel pending work. Repeats share requests and up to 500 answers are kept in worker memory. The queue keeps ten fresh messages and stops starting attempts after one minute.
+- **Display.** Choose a translation colour and whether to show engine names. Hover over a translation to see the engine and timing or cache status.
+
+## Privacy and development
+
+Synced preferences include the engine order, language rules, channel and ignore lists, dictionary, local address, model and prompt. Keep secrets out of these fields. Google Cloud and Azure keys, the Local only switch, relay permission and usage counts stay in local extension storage. This is not a password vault. Session diagnostics contain counts, timings and error categories. GGTranslate does not persist a transcript of chat.
+
+In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.3.0), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.3.0/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
 
 ## License
 

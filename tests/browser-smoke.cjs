@@ -1,0 +1,257 @@
+// Usage with Playwright Core installed outside the extension:
+// node tests/browser-smoke.cjs helium chrome
+const { launch, output, root } = require('./browser-fixture.cjs');
+const { createHelper } = require('../tools/deepl-helper.cjs');
+const { once } = require('node:events');
+const { createServer } = require('node:http');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const live = (text, name = 'viewer') => `<div class="chat-line__message" data-a-user="${name}">
+  <strong class="chat-author__display-name">${name}</strong>
+  <span data-a-target="chat-line-message-body"><span class="text-fragment">${text}</span><a href="#">link</a></span>
+</div>`;
+const replay = (text) => `<li class="vod-message"><div class="video-chat__message">
+  <span data-a-target="chat-message-text">${text}</span></div></li>`;
+const seven = (text) => `<div class="seventv-message"><span class="seventv-user-message">
+  <span class="seventv-chat-user-username">配信者 (broadcaster)</span>
+  <span class="seventv-chat-message-body"><span class="text-token">${text}</span><span class="emote-token">LOL</span></span>
+</span></div>`;
+const style = `<style>body{font:16px/2.2 system-ui;background:#18181b;color:#eee;padding:24px}
+  .chat-line__message strong,.seventv-chat-user-username{color:#a889ff;margin-right:8px}
+  a,.emote-token{display:none}</style>`;
+
+async function check(name) {
+  const sent = [];
+  const server = createServer(async (request, response) => {
+    if (request.method !== 'POST') return response.writeHead(405).end();
+    let input = '';
+    for await (const chunk of request) input += chunk;
+    const body = JSON.parse(input);
+    const text = body.messages.at(-1).content;
+    sent.push(text);
+    const wait = text === '遅い' ? 350 : text === '長い' ? 40000 : 0;
+    setTimeout(() => {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ choices: [{ message: { content: 'Result ' + text } }] }));
+    }, wait);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const local = 'http://127.0.0.1:' + server.address().port + '/v1/chat/completions';
+  let fixture, relay;
+  const screenshot = (page, title) => page.screenshot({ path: path.join(output, name + '-' + title + '.png'), fullPage: true });
+  try {
+    fixture = await launch(name, process.env.GGT_EXTENSION || root);
+    const { context, page, worker, url, errors } = fixture;
+    const tab = (key) => page.locator(`nav button[data-page="${key}"]`).click();
+    async function save() {
+      await page.click('#save');
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'Settings saved' ||
+        !document.querySelector('#notice').hidden);
+      assert.equal(await page.isVisible('#notice'), false, await page.textContent('#notice'));
+    }
+    await page.goto(url);
+    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    console.log(name, await page.evaluate(() => chrome.runtime.getManifest().version), 'ready');
+    await screenshot(page, 'home');
+    assert.equal(await page.inputValue('#targetLanguage'), 'en');
+    assert.equal(await page.isChecked('#offlineOnly'), false);
+    if (name === 'helium') assert.match(await page.textContent('#browser-state'), /Unavailable/);
+    if (name === 'chrome') assert.match(await page.textContent('#browser-state'), /device/);
+    await page.check('#detectLatin');
+    await page.check('#offlineOnly');
+    await page.click('#skip-details summary');
+    await page.check('#language-list input[value="fr"]');
+    await page.click('#skip-details summary');
+    assert.ok(await page.isVisible('#offline-warning'));
+    await page.click('[data-go=engines]');
+    await page.selectOption('#add-choice', 'local');
+    await page.click('#add-engine');
+    await page.fill('#localUrl', local);
+    await page.fill('#localModel', 'fixture');
+    await page.getByRole('button', { name: 'Move Local LLM up' }).click();
+    await page.getByRole('button', { name: 'Move Local LLM up' }).click();
+    await screenshot(page, 'order');
+    await tab('chat');
+    await page.fill('#channels', 'blocked');
+    await page.fill('#ignoredUsers', '@nightbot');
+    await page.check('#slangEnabled');
+    await save();
+    const initial = await page.evaluate(async () => ({
+      saved: await chrome.storage.sync.get(['priority1', 'offlineOnly', 'skippedLanguages', 'detectLatin']),
+      local: await chrome.storage.local.get('offlineOnly')
+    }));
+    assert.deepEqual(initial, { saved: { priority1: 'local', skippedLanguages: 'fr', detectLatin: true }, local: { offlineOnly: true } });
+    await page.reload();
+    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    assert.ok(await page.isChecked('#offlineOnly'));
+    await tab('usage');
+    await page.click('#test-local button');
+    await page.waitForFunction(() => document.querySelector('#test-local .result').textContent.includes('Result'));
+    assert.equal(await page.isDisabled('#test-gtx button'), true);
+    assert.deepEqual(sent, ['こんにちは']);
+    await screenshot(page, 'diagnostics');
+    sent.length = 0;
+
+    let chat, served = false;
+    await context.route('https://www.twitch.tv/**', (route) => {
+      served = true;
+      return route.fulfill({
+      contentType: 'text/html',
+      body: `<!DOCTYPE html><meta charset="utf-8">${style}<main class="chat-scrollable-area__message-container">${
+        [live('hola amigos'), live('草'), live('こんにちは'), live('hello friends'), live('bonjour tout le monde'),
+          live('안녕', 'Nightbot'), live('8888'), live('nice play today'), live('こんにちは')].join('')
+      }</main>`
+      });
+    });
+    // A new Helium tab can navigate itself to about:blank before the fixture
+    // has even been requested. Only replace an empty, unserved tab.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      chat = await context.newPage();
+      chat.setDefaultTimeout(5000);
+      chat.on('pageerror', (e) => errors.push(e.message));
+      try {
+        await chat.goto('https://www.twitch.tv/fixture');
+        break;
+      } catch (error) {
+        if (name !== 'helium' || served || chat.url() !== 'about:blank' || !/ERR_ABORTED|interrupted by another navigation/.test(error.message)) throw error;
+        await chat.close();
+      }
+    }
+    assert.ok(served, 'The synthetic Twitch chat document was not requested');
+    await chat.waitForFunction(() => document.querySelectorAll('.pink-translation').length === 5);
+    assert.deepEqual(sent.sort(), ['hola amigos', 'こんにちは'].sort());
+    const texts = await chat.locator('.pink-translation').allTextContents();
+    assert.deepEqual(texts, [' (Result hola amigos)', ' (lol)', ' (Result こんにちは)', ' (applause)', ' (Result こんにちは)']);
+    assert.equal(await chat.locator('iframe').count(), 0);
+    await screenshot(chat, 'live');
+    const callsBeforeStyle = sent.length;
+    await tab('translation');
+    await page.check('#showEngine');
+    await page.fill('#color', '#96f9bd');
+    await save();
+    await chat.waitForFunction(() => document.querySelectorAll('.gg-show-engine').length === 5);
+    assert.equal(await chat.locator('.gg-show-engine').first().evaluate((span) => getComputedStyle(span).color), 'rgb(150, 249, 189)');
+    assert.match(await chat.locator('.gg-show-engine').first().evaluate((span) => getComputedStyle(span, '::after').content), /Local LLM/);
+    assert.equal(sent.length, callsBeforeStyle);
+    const burst = live('hello 친구') + live('gg').repeat(12);
+    await chat.evaluate((rows) => document.querySelector('main').insertAdjacentHTML('beforeend', rows), burst);
+    await chat.getByText('(Result hello 친구)', { exact: true }).waitFor();
+    const channel = await page.evaluate(async () => {
+      const [twitch] = (await chrome.tabs.query({})).filter((tab) => tab.id !== undefined && !tab.url?.startsWith('chrome-extension:'));
+      return chrome.tabs.sendMessage(twitch.id, { type: 'get_channel' });
+    });
+    assert.equal(channel.channel, 'fixture');
+    await page.evaluate((hint) => chrome.storage.session.set({ currentChannel: hint.channel }), channel);
+    await tab('chat');
+    await page.waitForSelector('#current-channel:visible');
+    assert.equal(await page.isChecked('#channel-toggle'), true);
+    await page.uncheck('#channel-toggle');
+    assert.match(await page.inputValue('#channels'), /fixture/);
+    await save();
+    await chat.evaluate((row) => document.querySelector('main').insertAdjacentHTML('beforeend', row), live('보류'));
+    assert.equal(await page.evaluate(() => chrome.storage.sync.get('channels').then((s) => s.channels.includes('fixture'))), true);
+    await page.check('#channel-toggle');
+    await save();
+    await chat.bringToFront();
+    await chat.getByText('(Result 보류)', { exact: true }).waitFor();
+    assert.equal(sent.filter((s) => s === '보류').length, 1);
+
+    const replace = (html, pathname) => chat.evaluate(({ html, pathname }) => {
+      if (pathname) history.pushState({}, '', pathname);
+      document.body.innerHTML = html;
+    }, { html, pathname });
+    await replace(`<main class="seventv-chat-list">${seven('こんばんは')}${seven('')}</main>`, '/popout/fixture/chat');
+    await chat.locator('.seventv-chat-message-body .pink-translation').waitFor();
+    await chat.evaluate(() => { document.querySelectorAll('.text-token')[1].textContent = 'おはよう'; });
+    await chat.getByText('(Result おはよう)', { exact: true }).waitFor();
+    assert.ok(sent.includes('こんばんは') && sent.includes('おはよう'));
+    assert.ok(!sent.some((s) => s.includes('broadcaster') || s.includes('LOL')));
+    await screenshot(chat, '7tv');
+    const vod = `<div class="channel-info-content"><a href="/directory/category/test">Category</a>
+      <div class="metadata-layout__support"><a href="/fixture"><h1>Channel</h1></a></div></div>
+      <div class="video-chat__message-list-wrapper"><ul>${
+      Array.from({ length: 20 }, (_, i) => replay('第' + i)).join('')
+    }</ul></div>`;
+    await replace(vod, '/videos/1111');
+    await chat.waitForFunction(() => document.querySelectorAll('.vod-message .pink-translation').length === 10);
+    assert.deepEqual(sent.filter((s) => s.startsWith('第')), Array.from({ length: 10 }, (_, i) => '第' + (i + 10)));
+    const slow = once(server, 'request', { signal: AbortSignal.timeout(5000) });
+    await chat.evaluate(() => { document.querySelector('li:last-child [data-a-target]').textContent = '遅い'; });
+    await slow;
+    await chat.evaluate(() => { document.querySelector('li:last-child [data-a-target]').textContent = '新しい'; });
+    await chat.getByText('(Result 新しい)', { exact: true }).waitFor();
+    assert.equal(await chat.locator('li:last-child .pink-translation').count(), 1);
+    assert.ok(!await chat.getByText('(Result 遅い)', { exact: true }).count());
+    await screenshot(chat, 'replay');
+
+    if (process.env.GGT_LONG_TEST === '1') {
+      await chat.evaluate((row) => document.querySelector('ul').insertAdjacentHTML('beforeend', row), replay('長い'));
+      await chat.getByText('(Result 長い)', { exact: true }).waitFor({ timeout: 50000 });
+      console.log(name, '40s local model check passed');
+    }
+    await chat.close();
+    await page.bringToFront();
+
+    if (process.env.GGT_RELAY_TEST === '1') {
+      relay = createHelper({ extensionId: new URL(url).hostname, apiKey: 'fixture-only',
+        request: async (_, options) => ({ ok: true, json: async () => ({
+          translations: JSON.parse(options.body).text.map(() => ({ text: 'Message via stub' }))
+        }) })
+      });
+      relay.listen(17863, '127.0.0.1');
+      await once(relay, 'listening');
+      await tab('translation');
+      await page.uncheck('#offlineOnly');
+      await tab('engines');
+      await page.selectOption('#add-choice', 'deepl');
+      await page.click('#add-engine');
+      await page.check('#relayEnabled');
+      await save();
+      await tab('usage');
+      await page.click('#test-deepl button');
+      await page.waitForFunction(() => !document.querySelector('#test-deepl .result').textContent.includes('Testing'));
+      assert.match(await page.textContent('#test-deepl .result'), /Message via stub/);
+    }
+
+    await tab('engines');
+    await page.locator('#config-gtx summary').click();
+    await page.fill('#gtxRpm', '121');
+    await page.click('#save');
+    assert.match(await page.textContent('#notice'), /120/);
+    await page.fill('#gtxRpm', '12');
+    await save();
+    for (const width of [320, 390, 600, 768, 990, 1240]) {
+      await page.setViewportSize({ width, height: 840 });
+      for (const panel of ['translation', 'engines', 'chat', 'usage']) {
+        await tab(panel);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, name + ' overflow on ' + panel);
+        if (width === 390) await screenshot(page, panel + '-narrow');
+      }
+    }
+    assert.deepEqual(errors, []);
+    const closed = page.waitForEvent('close', { timeout: 3000 });
+    // Escape closes the tab on keydown, before a keyup can be delivered.
+    await page.keyboard.down('Escape').catch((error) => { if (!page.isClosed()) throw error; });
+    await closed;
+    console.log(name, 'settings, local server, filters, priority, 7TV, VOD, reused rows, layout and Escape passed');
+  } catch (error) {
+    if (fixture) {
+      console.error(name, fixture.errors.slice(-3), 'stub calls', sent.slice(-10));
+      for (const [i, p] of fixture.context.pages().entries()) {
+        await screenshot(p, 'failure-' + i).catch(() => {});
+      }
+    }
+    throw error;
+  } finally {
+    await fixture?.context.close();
+    relay?.close();
+    server.close();
+  }
+}
+
+(async () => {
+  const names = process.argv.slice(2);
+  for (const name of names.length ? names : ['helium', 'chrome']) await check(name);
+})().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,148 @@
+// Shared language and channel rules. No network calls or downloaded code.
+const CONTENT_DEFAULTS = {
+  enabled: true, color: '#ff69b4', ignoredUsers: '', channelMode: 'exclude', channels: '',
+  detectLatin: false, targetLanguage: 'en', skippedLanguages: '', showEngine: false,
+  slangEnabled: false, slangDictionary: '草 = lol\nㅋㅋㅋ = hahaha\n8888 = applause', slangTarget: 'en'
+};
+
+const LANGUAGES = {
+  ar: 'Arabic', bg: 'Bulgarian', zh: 'Chinese', cs: 'Czech', da: 'Danish', nl: 'Dutch',
+  en: 'English', et: 'Estonian', fi: 'Finnish', fr: 'French', de: 'German', el: 'Greek',
+  he: 'Hebrew', hi: 'Hindi', hu: 'Hungarian', id: 'Indonesian', it: 'Italian',
+  ja: 'Japanese', ko: 'Korean', lv: 'Latvian', lt: 'Lithuanian', no: 'Norwegian',
+  pl: 'Polish', pt: 'Portuguese', ro: 'Romanian', ru: 'Russian', sk: 'Slovak',
+  sl: 'Slovenian', es: 'Spanish', sv: 'Swedish', th: 'Thai', tr: 'Turkish',
+  uk: 'Ukrainian', vi: 'Vietnamese'
+};
+
+// Manual tests are restricted to fixed, non-personal text.
+const SAMPLES = {
+  ar: 'مرحبا بالعالم', bg: 'Здравей, свят', zh: '你好世界', cs: 'Ahoj světe', da: 'Hej verden',
+  nl: 'Hallo wereld', en: 'Hello everyone', et: 'Tere maailm', fi: 'Hei maailma', fr: 'Bonjour tout le monde',
+  de: 'Hallo Welt', el: 'Γεια σου κόσμε', he: 'שלום עולם', hi: 'नमस्ते दुनिया', hu: 'Helló világ',
+  id: 'Halo dunia', it: 'Ciao a tutti', ja: 'こんにちは', ko: '안녕하세요', lv: 'Sveika pasaule',
+  lt: 'Labas pasauli', no: 'Hei verden', pl: 'Witaj świecie', pt: 'Olá mundo', ro: 'Salut lume',
+  ru: 'Всем привет', sk: 'Ahoj svet', sl: 'Pozdravljen svet', es: 'Hola a todos', sv: 'Hej världen',
+  th: 'สวัสดีชาวโลก', tr: 'Merhaba dünya', uk: 'Привіт світе', vi: 'Xin chào thế giới'
+};
+
+function baseLanguage(code) {
+  const language = String(code || '').toLowerCase().split('-')[0];
+  return ({ nb: 'no', iw: 'he', in: 'id' })[language] || language;
+}
+
+function parseNames(value) {
+  return new Set(String(value || '').split(/[,\r\n]+/).map((s) => s.trim().replace(/^[@#]/, '').toLowerCase()).filter(Boolean));
+}
+
+function allowedChannel(settings, channel) {
+  const channels = parseNames(settings.channels);
+  // A replay's owner link can be rendered after the chat. Wait for it when
+  // a filter is in force, including when the user has excluded that owner.
+  if (!channel && channels.size) return false;
+  const listed = channels.has(channel);
+  return settings.channelMode === 'include' ? listed : !listed;
+}
+
+function skipLanguage(settings, source) {
+  return Boolean(source) && (source === settings.targetLanguage || parseNames(settings.skippedLanguages).has(source));
+}
+
+function dictionaryEntries(settings) {
+  const entries = new Map();
+  if (!settings.slangEnabled || settings.slangTarget !== settings.targetLanguage) return entries;
+  for (const line of settings.slangDictionary.split(/\r?\n/)) {
+    const split = line.indexOf('=');
+    if (split < 1) continue;
+    const key = line.slice(0, split).trim().toLowerCase();
+    const value = line.slice(split + 1).trim();
+    if (key && value) entries.set(key, value);
+  }
+  return entries;
+}
+
+// Short messages rarely give the browser detector enough evidence. Use distinctive
+// scripts and a few unambiguous chat phrases before consulting its confidence.
+function languageHint(text) {
+  if (/[\p{Script=Katakana}\p{Script=Hiragana}]/u.test(text) || /^(?:草+|最高|神回|大丈夫|最強|天才的)[！!？?]*$/u.test(text)) return 'ja';
+  if (/\p{Script=Hangul}/u.test(text)) return 'ko';
+  if (/\p{Script=Han}/u.test(text)) {
+    // Chinese and Japanese share ideographs. Let a detector or engine decide
+    // short ambiguous strings instead of filtering them as definitely Chinese.
+    if (/你好|谢谢|謝謝|加油|再见|再見|大家好|什么|这是/u.test(text)) return 'zh';
+    return (text.match(/\p{Script=Han}/gu) || []).length > 3 ? 'zh' : '';
+  }
+  if (/\p{Script=Thai}/u.test(text)) return 'th';
+  if (/\p{Script=Hebrew}/u.test(text)) return 'he';
+  if (/\p{Script=Greek}/u.test(text)) return 'el';
+  if (/[іїєґ]/iu.test(text)) return 'uk';
+  if (/[ыэъё]/iu.test(text) || /привет|спасибо|хорошо/iu.test(text)) return 'ru';
+  if (/[\u0600-\u06ff]/u.test(text) && !/[پچژگ]/u.test(text)) return 'ar';
+  if (/[\u0900-\u097f]/u.test(text)) return 'hi';
+  const line = text.toLowerCase();
+  if (/\b(hola|gracias|buen[ao]s (dias|días|noches|tardes)|que tal|como estas|muy bien)\b/u.test(line) || /^sí$/u.test(line)) return 'es';
+  if (/\b(bonjour|bonsoir|merci|salut tout le monde|bonne nuit)\b/.test(line)) return 'fr';
+  if (/\b(guten (tag|morgen|abend)|danke|vielen dank|gute nacht|hallo zusammen)\b/.test(line)) return 'de';
+  if (/\b(obrigad[oa]|bom dia|boa noite|boa tarde|tudo bem)\b/.test(line)) return 'pt';
+  if (/\b(buongiorno|buonasera|buonanotte|grazie|ciao a tutti)\b/.test(line)) return 'it';
+  if (!FOREIGN_LETTER.test(text) && /\b(hello|thanks|thank you|good (morning|evening|night)|nice play|hey everyone)\b/.test(line)) return 'en';
+  return '';
+}
+
+const FOREIGN_LETTER = /(?![A-Za-z])\p{L}/u;
+
+// Helium exposes chrome.i18n even where Chrome's newer models aren't present.
+// Only consult the richer API if the browser already has a detector available.
+// During chat, never call create() for a model that would need a download.
+let installedDetector;
+async function detectLocally(sample) {
+  if (globalThis.LanguageDetector) {
+    installedDetector ??= LanguageDetector.availability()
+      .then((state) => state === 'available' ? LanguageDetector.create() : null)
+      .catch(() => null);
+    const detector = await installedDetector;
+    if (detector) {
+      try {
+        const [best] = await detector.detect(sample);
+        if (best?.confidence >= 0.9 && best.detectedLanguage !== 'und') {
+          return { isReliable: true, languages: [{ language: best.detectedLanguage, percentage: 100 }] };
+        }
+      } catch {
+        detector.destroy();
+        installedDetector = Promise.resolve(null);
+      }
+    }
+  }
+  return chrome.i18n.detectLanguage(sample);
+}
+
+// Caller checks the local dictionary first, so number-only entries like 8888 work.
+// Return null to leave the line alone, '' to let a capable engine auto-detect.
+function messageLanguage(text, settings, detect) {
+  const sample = text.normalize('NFC').replace(/(?:https?:\/\/|www\.|@)\S+/giu, ' ').trim();
+  if (!/\p{L}/u.test(sample) || /^![\w-]+(?:\s|$)/.test(sample)) return null;
+  const foreign = FOREIGN_LETTER.test(sample);
+  if (!foreign && settings.targetLanguage === 'en' && !settings.detectLatin) return null;
+  const hint = languageHint(sample);
+  if (hint) return hint;
+  const words = sample.match(/\p{L}+/gu) || [];
+  const looksLikeSentence = words.length >= 2 && words.join('').length >= 10;
+  if (!foreign && !looksLikeSentence) return null;
+  // Most short Latin chat is slang. Only send uncertain Latin sentences when
+  // translating from likely English to another target, never automatically to English.
+  const fallback = foreign || settings.targetLanguage !== 'en' ? '' : null;
+  if (!detect) return fallback;
+  return detect(sample).then(({ isReliable, languages }) => {
+    const best = languages?.[0];
+    if (!best || best.language === 'und') return fallback;
+    const code = baseLanguage(best.language);
+    if (isReliable && best.percentage >= 75) return code;
+    if (!foreign && code === 'en' && best.percentage >= 90) return 'en';
+    // CLD marks even short single-script words as unreliable. Only use a weak
+    // prediction to disambiguate a known script, never to approve plain ASCII.
+    if (foreign && best.percentage >= 90 &&
+        (/\p{Script=Cyrillic}/u.test(sample) && ['ru', 'uk', 'bg'].includes(code) ||
+         /\p{Script=Latin}/u.test(sample) && code !== 'en' && Object.hasOwn(LANGUAGES, code))) return code;
+    return fallback;
+  }).catch(() => fallback);
+}

@@ -1,0 +1,94 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadContent } = require('./helpers');
+
+function classifier({ targetLanguage = 'en', detectLatin = true, prediction = 'es', reliable = false, detector } = {}) {
+  let calls = 0;
+  const api = { async detectLanguage() {
+    calls++;
+    return { isReliable: reliable, languages: [{ language: prediction, percentage: 100 }] };
+  } };
+  const run = loadContent({ LanguageDetector: detector });
+  run(`settings = ${JSON.stringify({ targetLanguage, detectLatin })}`);
+  const classify = run('(i18n) => { chrome.i18n = i18n; return (text) => messageLanguage(text, settings, detectLocally); }')(api);
+  return { classify, calls: () => calls };
+}
+
+test('short greetings and distinctive scripts are identified locally without an API call', async () => {
+  const { classify, calls } = classifier();
+  for (const [sample, code] of [
+    ['hola amigos', 'es'], ['Buenas noches', 'es'], ['Guten Morgen', 'de'], ['Bonjour tout le monde', 'fr'],
+    ['obrigado!', 'pt'], ['grazie', 'it'], ['hello friends', 'en'], ['草', 'ja'], ['안녕', 'ko'], ['你好', 'zh'],
+    ['ありがとう', 'ja'], ['привет', 'ru'], ['Дякую тобі', 'uk'], ['مرحبا', 'ar'], ['สวัสดี', 'th']
+  ]) assert.equal(await classify(sample), code, sample);
+  assert.equal(calls(), 0);
+});
+
+test('an English greeting does not suppress the foreign part of a message', async () => {
+  const { classify } = classifier({ detectLatin: false, prediction: 'fr', reliable: true });
+  for (const line of ['hello à tous', 'hello кто здесь', 'hello amigos ¿cómo están?', 'good night à demain']) {
+    assert.notEqual(await classify(line), 'en');
+  }
+  assert.equal(await classify('最高'), 'ja');
+  assert.equal(await classify('神回'), 'ja');
+});
+
+test('an unreliable Latin guess cannot trigger a provider and reliable predictions are normalised', async () => {
+  for (const text of ['gg wp', 'Nice!', 'LOL 😂', 'https://example.test/日本語', '@준수', '  !song 다음', '🎉 8888']) {
+    assert.equal(await classifier().classify(text), null);
+  }
+  assert.equal(await classifier({ detectLatin: false }).classify('hola amigos'), null);
+  assert.equal(await classifier({ prediction: 'ceb' }).classify('amazing play today'), null);
+  assert.equal(await classifier({ reliable: true, prediction: 'pt-BR' }).classify('como voce esta hoje'), 'pt');
+  assert.equal(await classifier({ prediction: 'en', targetLanguage: 'fr' }).classify('what are we doing now'), 'en');
+  assert.equal(await classifier({ prediction: 'und' }).classify('café'), '');
+});
+
+test('a prepared language detector is used only when available, without triggering downloads', async () => {
+  let created = 0;
+  function mock(state) {
+    return {
+      availability: async () => state,
+      async create() {
+        created++;
+        return { detect: async () => [{ detectedLanguage: 'it', confidence: 0.98 }] };
+      }
+    };
+  }
+  const offline = classifier({ detector: mock('downloadable') });
+  assert.equal(await offline.classify('come stai oggi'), null);
+  assert.equal(offline.calls(), 1);
+  assert.equal(created, 0);
+  const ready = classifier({ detector: mock('available') });
+  assert.equal(await ready.classify('come stai oggi'), 'it');
+  assert.equal(await ready.classify('parli italiano'), 'it');
+  assert.equal(created, 1);
+  assert.equal(ready.calls(), 0);
+});
+
+test('channel rules cover normal, moderator, popout, embedded and replay URLs with unresolved owner protection', () => {
+  for (const pathname of ['/Some_User', '/moderator/some_user', '/popout/some_user/chat', '/embed/some_user/chat', '/some_user/videos', '/u/some_user/stream-manager', '/popout/u/some_user/stream-manager/chat']) {
+    assert.equal(loadContent({ location: { pathname } })('getChannel()'), 'some_user');
+  }
+  const replay = loadContent({ location: { pathname: '/videos/111' }, document: {
+    addEventListener() {}, querySelector: () => ({ pathname: '/TheOwner' })
+  } });
+  assert.equal(replay('getChannel()'), 'theowner');
+  assert.equal(loadContent({ location: { pathname: '/directory' } })('getChannel()'), '');
+  const allowed = replay('allowedChannel');
+  assert.equal(allowed({ channels: 'theowner' }, ''), false);
+  assert.equal(allowed({ channels: '#TheOwner, test' }, 'theowner'), false);
+  assert.equal(allowed({ channels: 'theowner' }, 'another'), true);
+  assert.equal(allowed({ channelMode: 'include', channels: 'theowner' }, 'theowner'), true);
+  assert.equal(allowed({ channelMode: 'include', channels: '' }, 'unknown'), false);
+});
+
+test('a disabled or differently targeted dictionary never substitutes a translation', () => {
+  const entries = loadContent()('dictionaryEntries');
+  const options = { slangEnabled: true, slangTarget: 'en', targetLanguage: 'en', slangDictionary: ' hola = hi\n GG = Good Game\nx = y = 1' };
+  assert.equal(entries(options).get('gg'), 'Good Game');
+  assert.equal(entries(options).get('x'), 'y = 1');
+  assert.equal(entries(options).get('hola amigos'), undefined);
+  assert.equal(entries({ ...options, targetLanguage: 'fr' }).size, 0);
+  assert.equal(entries({ ...options, slangEnabled: false }).size, 0);
+});
