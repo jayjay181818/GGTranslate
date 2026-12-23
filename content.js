@@ -13,13 +13,14 @@ const TRANSLATION_CLASS = 'pink-translation';
 const ERROR_CLASS = 'translation-failure';
 const OVERLAY_ID = 'twitch-translator-overlay';
 
-const MIN_FOREIGN_LETTERS = 2;
 const CATCH_UP_MESSAGES = 10; // Recent messages to translate on joining a chat or returning to it
 
 // Any letter outside A-Z. Emoji, punctuation and invisible characters are not letters.
-const FOREIGN_LETTERS = /(?![A-Za-z])\p{L}/gu;
+const FOREIGN_LETTER = /(?![A-Za-z])\p{L}/u;
 
-let settings = { enabled: true, color: '#ff69b4', ignoredUsers: '' };
+const CONTENT_DEFAULTS = { enabled: true, color: '#ff69b4', ignoredUsers: '' };
+let settings = { ...CONTENT_DEFAULTS, enabled: false };
+const pendingMessages = new Map();
 let ignoredUsers = new Set();
 let observer = null;
 let chatContainer = null;
@@ -28,19 +29,20 @@ let chatCheck = null;
 // --- Settings ---
 
 function parseIgnoredUsers(list) {
-  return new Set((list || '').split(',').map((name) => name.trim().replace(/^@/, '').toLowerCase()).filter(Boolean));
+  return new Set((list || '').split(/[,\r\n]+/).map((name) => name.trim().replace(/^@/, '').toLowerCase()).filter(Boolean));
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync') return;
   if (changes.color) {
-    settings.color = changes.color.newValue;
+    settings.color = changes.color.newValue ?? CONTENT_DEFAULTS.color;
     document.querySelectorAll(`.${TRANSLATION_CLASS}`).forEach((el) => { el.style.color = settings.color; });
   }
   if (changes.ignoredUsers) ignoredUsers = parseIgnoredUsers(changes.ignoredUsers.newValue);
   if (changes.enabled) {
-    settings.enabled = changes.enabled.newValue;
+    settings.enabled = changes.enabled.newValue ?? CONTENT_DEFAULTS.enabled;
     if (settings.enabled) catchUp();
+    else forgetPending();
   }
 });
 
@@ -75,6 +77,7 @@ function createSettingsOverlay() {
   const iframe = document.createElement('iframe');
   iframe.src = chrome.runtime.getURL('popup.html');
   iframe.title = 'GGTranslate settings';
+  iframe.addEventListener('load', () => iframe.focus(), { once: true });
   iframe.style.cssText = `
     width: 80vw;
     max-width: 1100px;
@@ -89,6 +92,16 @@ function createSettingsOverlay() {
   overlay.appendChild(iframe);
   document.body.appendChild(overlay);
 }
+
+// Before focus enters an iframe, Escape can land in the Twitch document.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  const overlay = document.getElementById(OVERLAY_ID);
+  if (overlay) {
+    event.stopPropagation();
+    overlay.remove();
+  }
+}, true);
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.type === 'toggle_settings') {
@@ -107,7 +120,7 @@ window.addEventListener('message', (event) => {
 // --- Messages ---
 
 function shouldTranslate(text) {
-  return (text.match(FOREIGN_LETTERS) || []).length >= MIN_FOREIGN_LETTERS;
+  return FOREIGN_LETTER.test(text.normalize('NFC'));
 }
 
 // Matches the login name as well as the display name, which can be in another script
@@ -139,9 +152,15 @@ function processMessageNode(node) {
     return;
   }
 
+  const ticket = Symbol();
+  pendingMessages.set(node, ticket);
   chrome.runtime.sendMessage({ type: 'translate', text }, (response) => {
-    if (chrome.runtime.lastError) {
-      console.warn('GGTranslate:', chrome.runtime.lastError.message);
+    const error = chrome.runtime.lastError;
+    // A hidden tab may already have come back and requested this line again.
+    if (pendingMessages.get(node) !== ticket) return;
+    pendingMessages.delete(node);
+    if (error) {
+      console.warn('GGTranslate:', error.message);
       appendToMessage(node, 'Extension error', ERROR_CLASS);
     } else if (response?.success) {
       if (response.translation) appendToMessage(node, response.translation, TRANSLATION_CLASS, settings.color);
@@ -180,7 +199,15 @@ function handleMutations(mutations) {
   }
 }
 
+function forgetPending() {
+  // Make these lines eligible for catchUp immediately, even if the worker
+  // has not yet acknowledged the cancellation.
+  for (const node of pendingMessages.keys()) delete node.dataset.translated;
+  pendingMessages.clear();
+}
+
 function cancelPending() {
+  forgetPending();
   if (chrome.runtime?.id) chrome.runtime.sendMessage({ type: 'cancel' }, () => void chrome.runtime.lastError);
 }
 
@@ -209,9 +236,18 @@ document.addEventListener('visibilitychange', () => {
   else catchUp();
 });
 
-chrome.storage.sync.get(settings, (stored) => {
-  settings = stored;
-  ignoredUsers = parseIgnoredUsers(stored.ignoredUsers);
-  watchChat();
-  chatCheck = setInterval(watchChat, 1000);
-});
+function startWatching() {
+  if (!chrome.runtime?.id) return;
+  chrome.storage.sync.get(CONTENT_DEFAULTS, (stored) => {
+    if (chrome.runtime.lastError || !stored) {
+      setTimeout(startWatching, 5000);
+      return;
+    }
+    settings = stored;
+    ignoredUsers = parseIgnoredUsers(stored.ignoredUsers);
+    watchChat();
+    chatCheck = setInterval(watchChat, 1000);
+  });
+}
+
+startWatching();

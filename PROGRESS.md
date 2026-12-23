@@ -1,6 +1,6 @@
 # Project Progress: GGTranslate
 
-## Status: v0.2.0 released (2026-12-23)
+## Status: v0.2.1 (2026-12-23)
 
 The notes below record how v0.1.0 was built. See `CHANGELOG.md` for what has changed since.
 

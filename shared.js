@@ -9,7 +9,7 @@ const DEFAULTS = {
   // Engine order. 'none' leaves a slot empty.
   priority1: 'gtx',
   priority2: 'official',
-  priority3: 'local',
+  priority3: 'none',
 
   // Free Google Translate (counted in requests). A limit of 0 turns the engine off.
   gtxHourlyLimit: 99,
@@ -29,6 +29,12 @@ const DEFAULTS = {
 const FREE_TIER_CHARS = 500000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
+// An upgrade may have used the old third slot without ever saving the form.
+// Keep that choice on this device only, until an explicit order is saved.
+function resolveSettings(saved, legacyLocalFallback) {
+  return { ...DEFAULTS, ...(legacyLocalFallback && { priority3: 'local' }), ...saved };
+}
+
 // Free Google and the daily Google Cloud limit reset at local midnight.
 function dayKey(date = new Date()) {
   return date.toDateString();
@@ -42,20 +48,30 @@ function billingMonthKey(date = new Date()) {
   return `${Number(month) - 1}-${year}`;
 }
 
-// Returns stored usage with any finished hour, day or month cleared.
+// A backward clock change must not grant a second daily or monthly budget.
+// Keep the most recent period until the calendar advances beyond it.
+function monthIndex(key) {
+  const [month, year] = String(key).split('-').map(Number);
+  return year * 12 + month;
+}
+
 function currentUsage(stored, date = new Date()) {
   const usage = stored || {};
   const today = dayKey(date);
   const month = billingMonthKey(date);
-  const hourAgo = date.getTime() - ONE_HOUR_MS;
+  const gtxDay = Date.parse(usage.gtxDay) > Date.parse(today) ? usage.gtxDay : today;
+  const officialDay = Date.parse(usage.officialDay) > Date.parse(today) ? usage.officialDay : today;
+  const officialMonth = monthIndex(usage.officialMonth) > monthIndex(month) ? usage.officialMonth : month;
+  const now = date.getTime();
   return {
-    gtxTimestamps: (usage.gtxTimestamps || []).filter((t) => t > hourAgo),
-    gtxDay: today,
-    gtxDaily: usage.gtxDay === today ? usage.gtxDaily || 0 : 0,
-    officialDay: today,
-    officialDailyChars: usage.officialDay === today ? usage.officialDailyChars || 0 : 0,
-    officialMonth: month,
-    officialMonthlyChars: usage.officialMonth === month ? usage.officialMonthlyChars || 0 : 0
+    // Keep counting future attempts without adding hours to the rate-limit wait.
+    gtxTimestamps: (usage.gtxTimestamps || []).filter((t) => t > now - ONE_HOUR_MS).map((t) => Math.min(t, now)),
+    gtxDay,
+    gtxDaily: usage.gtxDay === gtxDay ? usage.gtxDaily || 0 : 0,
+    officialDay,
+    officialDailyChars: usage.officialDay === officialDay ? usage.officialDailyChars || 0 : 0,
+    officialMonth,
+    officialMonthlyChars: usage.officialMonth === officialMonth ? usage.officialMonthlyChars || 0 : 0
   };
 }
 
@@ -63,7 +79,8 @@ function currentUsage(stored, date = new Date()) {
 function isAllowedLocalUrl(value) {
   try {
     const url = new URL(value);
-    return url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+    return url.protocol === 'http:' && !url.username && !url.password &&
+      (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
   } catch {
     return false;
   }

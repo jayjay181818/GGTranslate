@@ -1,73 +1,52 @@
 # GGTranslate
 
-A powerful Chrome Extension that automatically translates foreign language Twitch chat messages into English. It features a smart filtering system, hybrid translation engines (Local LLM, Free Google, Official Google Cloud), and a seamless dark-mode UI.
+GGTranslate adds English translations to Twitch chat in Chrome. It checks for letters outside plain A–Z, so even `草` or `sí` qualifies. Emoji, punctuation and invisible characters alone are skipped. This simple filter misses languages written entirely with plain A–Z and can pick up English words such as `café`.
 
-## Features
+## Install or update
 
-- **Automatic Translation**: Detects messages with non-English letters (Korean, Japanese, Russian, accented text and so on) and translates them in real-time.
-- **Smart Filtering**: Ignores plain A-Z messages, emojis, and specific users to save resources. Languages typed without accents, such as unaccented Spanish, are not detected.
-- **Hybrid Engines**:
-  - **GTX**: Free Google Translate endpoint (99 requests an hour by default).
-  - **Official**: Google Cloud Translation API (Reliable, high-volume). Google charges above 500,000 characters a month.
-  - **Local LLM**: Connect to local AI models (Ollama, LM Studio) for free, unlimited translation.
-- **Safety Quotas**: Built-in "Accountant" to set daily/monthly character limits for the Official API.
-- **Native UI**: Translations appear inline (default: Hot Pink) and match Twitch's dark theme.
+1. Download the GGTranslate ZIP from the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest) and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. For a new installation, choose **Load unpacked** and select the folder containing `manifest.json`. For an update, close GGTranslate settings, replace the files in your existing folder and click GGTranslate’s reload icon once.
+4. Refresh your Twitch tabs. Click the GGTranslate toolbar icon on Twitch to open settings.
 
-## Installation
+Upgrading from 0.1.0 moves your Google Cloud key to this computer. Enter it separately on other computers. See the [changelog](CHANGELOG.md) for details.
 
-1.  **Download/Clone** this repository to your local machine.
-2.  Open Chrome and navigate to `chrome://extensions`.
-3.  Enable **Developer Mode** (toggle in the top-right corner).
-4.  Click **Load unpacked**.
-5.  Select the folder containing `manifest.json`.
-6.  Pin the "GGTranslate" icon to your toolbar for easy access.
+## Choose where messages go
 
-## Configuration
+Under **Engine Priority**, select up to three engines in order. If one is unavailable, fails or reaches its limit, GGTranslate can send the message to the next one. **None** leaves a slot empty. Click **Save Settings** to apply changes.
 
-Click the extension icon while on a Twitch page to open the Settings Overlay.
+- **Fresh installations** try free Google first, then Google Cloud if a key is configured. The third slot is empty.
+- **Existing installations** keep their engine order. If you used the defaults in 0.1.0 or 0.2.0, Local LLM stays third on that installation. Set that slot to **None** to remove it.
+- **For local translation only**, select **Local LLM**, **None**, **None**. Engine choices sync across browsers. Check the address and model on each computer.
 
-### 1. General Settings
-*   **Enable Translation**: Toggle the entire extension on/off.
-*   **Translation Color**: Choose the text color for translated messages (Default: Hot Pink).
-*   **Ignored Users**: Comma-separated list of usernames to skip (e.g., `Nightbot, StreamElements`).
+Switching off or changing engine settings cancels queued messages, waits and active requests. It prevents further fallback. A request already sent to a provider cannot be recalled and may still count towards your limits.
 
-### 2. Engine Priority
-Engines are tried in order: by default free Google, then Google Cloud, then the local LLM. If one fails or reaches its limit, the next is tried. Choose **None** to stop using an engine.
+### Free Google Translate
 
-### 3. Engine Setup
-*   **GTX (Free)**: Works out of the box, using an unofficial Google address that could change or be blocked at any time.
-    *   Limits: 99 requests an hour, 1,000 a day and 12 a minute by default. Raising them makes a temporary block by Google more likely.
-    *   If Google blocks requests, this engine pauses for 15 minutes.
-*   **Local LLM**:
-    *   Set URL to your local endpoint (e.g., `http://127.0.0.1:1234/v1/chat/completions`).
-    *   Set Model Name (e.g., `llama-3-8b`).
-    *   The server must run on the same computer (`localhost` or `127.0.0.1`).
-    *   **Ollama** refuses browser extensions by default. Start it with `OLLAMA_ORIGINS=chrome-extension://*`.
-*   **Google Official**:
-    *   Requires a Google Cloud API Key.
-    *   **Daily/Monthly Limits**: Set character limits to control costs. The default is 495,000 a month; 0 turns the engine off.
-    *   Usage is counted separately on each computer. For a hard stop, also set a daily quota in the Google Cloud console: 16,000 characters a day stays within the free tier.
-    *   The API key is stored on this computer only and is not synced.
+The unofficial Google endpoint can change or stop working. Defaults are 99 attempts per rolling hour, 1,000 per local day and 12 per minute. A zero hourly or daily limit disables it. HTTP 403, 429 and 503 responses, redirects and HTML block pages trigger a 15-minute pause. Refused attempts count.
 
-## Troubleshooting
+### Google Cloud
 
-*   **Settings window not opening?**
-    *   Ensure you are on a Twitch page (`twitch.tv`).
-    *   Refresh the page and try again.
-    *   If you just updated the extension, go to `chrome://extensions` and click the reload (circular arrow) icon.
-*   **Translations not appearing?**
-    *   Check that the message has at least two letters outside plain A-Z.
-    *   Check the "Ignored Users" list.
-    *   Open Settings to see if your Hourly or Daily Limit has been reached.
-    *   In busy chats, older waiting messages are skipped to keep up.
+Enter a Cloud Translation API key in settings. The key and usage counts stay in this browser profile. GGTranslate reserves characters before sending and stops if it cannot save the count. Defaults are 50,000 characters per local day and 495,000 per month, with the monthly counter using Pacific Time. Set either limit to zero to disable this engine.
+
+Other devices and applications can share the same Google billing allowance. Check [Google’s pricing](https://cloud.google.com/products/translate/pricing) and [set a project quota](https://docs.cloud.google.com/translate/quotas) to control total use. Google’s daily quota resets at midnight Pacific Time.
+
+### Local LLM
+
+Select **Local LLM** in a priority slot, enter the model name and supply an OpenAI-compatible chat completions URL, such as `http://127.0.0.1:1234/v1/chat/completions`. Only HTTP on `localhost` or `127.0.0.1` is accepted. Redirects are never followed. For Ollama, [allow the extension’s origin](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama) using `OLLAMA_ORIGINS`.
+
+A local request has a 60-second timeout. If the server is unreachable, times out or returns an HTTP error, further local attempts pause for one minute. Truncated completions and unfinished reasoning blocks are withheld.
+
+## Chat behaviour
+
+- Set your translation colour and list ignored logins or display names separated by commas or line breaks. A leading `@` is optional.
+- On joining chat, returning to a hidden tab or switching translation back on, GGTranslate checks the ten most recent lines.
+- Repeated messages share an in-progress translation or use an in-memory cache of up to 500 results. Busy chats keep up to ten distinct waiting messages and skip stale work.
+- If settings or usage cannot be loaded, no translation request is sent for that batch. The next message retries storage. If an error persists, reload the extension and refresh Twitch.
 
 ## Development
 
-*   **Manifest V3**: Uses modern Chrome Extension architecture.
-*   **Service Worker**: `background.js` handles API calls to avoid CORS issues.
-*   **MutationObserver**: `content.js` efficiently watches the DOM for new messages.
-*   **Shared code**: `shared.js` holds the default settings and usage helpers for the service worker and settings page.
-*   **Tests**: Run `node --test "tests/*.test.js"` (Node.js 22 or later, nothing to install).
+The Manifest V3 extension uses plain JavaScript. `content.js` watches Twitch, `background.js` handles the queue and network, and `shared.js` supplies defaults and usage helpers to the worker and settings page. Run `node --test "tests/*.test.js"` with Node.js 22 or later. No dependencies or live services are needed for these tests.
 
 ## License
 

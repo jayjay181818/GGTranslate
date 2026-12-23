@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GGTranslate",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Translates Twitch chat messages written in other scripts, such as Korean, Japanese and Russian, into English.",
   "minimum_chrome_version": "103",
   "icons": {

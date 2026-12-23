@@ -10,8 +10,27 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 function createWorld({ sync = {}, local = {}, start = Date.UTC(2026, 0, 15, 20) } = {}) {
   const timers = [];
   const world = { now: start, sync, local, failLocalWrites: false };
-  world.setTimeout = (fn, ms) => { timers.push({ at: world.now + ms, fn }); };
-  world.wait = (ms) => new Promise((resolve) => world.setTimeout(resolve, ms));
+  world.setTimeout = (fn, ms) => {
+    const timer = { at: world.now + ms, fn };
+    timers.push(timer);
+    return timer;
+  };
+  world.clearTimeout = (timer) => {
+    const index = timers.indexOf(timer);
+    if (index >= 0) timers.splice(index, 1);
+  };
+  world.wait = (ms, signal) => new Promise((resolve, reject) => {
+    const timer = world.setTimeout(() => {
+      signal?.removeEventListener('abort', abort);
+      resolve();
+    }, ms);
+    function abort() {
+      world.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    }
+    if (signal?.aborted) abort();
+    else signal?.addEventListener('abort', abort, { once: true });
+  });
   // Runs timers in order, up to `ms` from now, or until nothing is left
   world.run = async (ms = Infinity) => {
     const end = world.now + ms;
@@ -37,17 +56,24 @@ function startBackground(world, respond) {
     async get(keys) {
       const stored = world[name];
       if (typeof keys === 'string') keys = [keys];
-      if (Array.isArray(keys)) return clone(Object.fromEntries(keys.filter((k) => k in stored).map((k) => [k, stored[k]])));
-      return clone({ ...keys, ...Object.fromEntries(Object.keys(keys).filter((k) => k in stored).map((k) => [k, stored[k]])) });
+      const names = Array.isArray(keys) ? keys : Object.keys(keys);
+      const defaults = Array.isArray(keys) ? {} : keys;
+      const snapshot = clone({ ...defaults, ...Object.fromEntries(names.filter((k) => k in stored).map((k) => [k, stored[k]])) });
+      await world.onRead?.(name, names);
+      return snapshot;
     },
     async set(items) {
+      await world.onWrite?.(name, items);
       if (name === 'local' && world.failLocalWrites) throw new Error('disk full');
       const changes = Object.fromEntries(Object.keys(items).map((k) => [k, { newValue: clone(items[k]) }]));
       Object.assign(world[name], clone(items));
       listeners.storage?.(changes, name);
     },
     async remove(keys) { keys.forEach((k) => delete world[name][k]); },
-    async setAccessLevel(options) { world.accessLevel = options.accessLevel; }
+    async setAccessLevel(options) {
+      if (world.failAccessLevel) throw new Error('access denied');
+      world.accessLevel = options.accessLevel;
+    }
   });
 
   class FakeDate extends Date {
@@ -59,8 +85,9 @@ function startBackground(world, respond) {
   const context = vm.createContext({
     Date: FakeDate,
     setTimeout: world.setTimeout,
+    clearTimeout: world.clearTimeout,
     URL,
-    AbortSignal: { timeout: (ms) => ({ ms }) },
+    AbortController,
     console: { log() {}, warn() {}, error() {} },
     importScripts: (file) => vm.runInContext(read(file), context),
     async fetch(url, options) {
@@ -69,12 +96,8 @@ function startBackground(world, respond) {
       const text = engine === 'gtx' ? new URL(url).searchParams.get('q') : engine === 'official' ? body.q : body.messages[1].content;
       const request = { engine, url, options, text, at: world.now };
       requests.push(request);
-      const { status = 200, delay = 100, json, networkError } = respond(request) || {};
-      if (delay > options.signal.ms) {
-        await world.wait(options.signal.ms);
-        throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
-      }
-      await world.wait(delay);
+      const { status = 200, delay = 100, bodyDelay = 0, type, contentType, json, networkError } = respond(request) || {};
+      await world.wait(delay, options.signal);
       if (networkError) throw new TypeError('Failed to fetch');
       const answers = {
         gtx: [[[`EN ${text}`, text]], null, 'ko'],
@@ -82,11 +105,18 @@ function startBackground(world, respond) {
         local: { choices: [{ message: { content: `EN ${text}` } }] }
       };
       const answer = json ?? answers[engine];
-      return { ok: status < 300, status, json: async () => answer, text: async () => JSON.stringify(answer) };
+      return {
+        ok: status >= 200 && status < 300, status, type,
+        headers: { get: () => contentType },
+        async json() {
+          if (bodyDelay) await world.wait(bodyDelay, options.signal);
+          return answer;
+        }
+      };
     },
     chrome: {
       storage: { sync: area('sync'), local: area('local'), onChanged: event('storage') },
-      runtime: { onMessage: event('message') },
+      runtime: { onMessage: event('message'), onInstalled: event('installed') },
       action: { onClicked: event('click') },
       tabs: { onRemoved: event('tabRemoved'), sendMessage() {} }
     }
@@ -96,6 +126,9 @@ function startBackground(world, respond) {
   return {
     requests,
     set: (items) => context.chrome.storage.sync.set(items),
+    setLocal: (items) => context.chrome.storage.local.set(items),
+    install: (previousVersion) => listeners.installed({ reason: previousVersion ? 'update' : 'install', previousVersion }),
+    settingsReady: () => new Promise((resolve) => listeners.message({ type: 'settings_ready' }, {}, resolve)),
     closeTab: (tabId) => listeners.tabRemoved(tabId),
     cancel: (tabId = 1) => listeners.message({ type: 'cancel' }, { tab: { id: tabId } }, () => {}),
     // Resolves to the response, with the time it took
@@ -106,13 +139,14 @@ function startBackground(world, respond) {
   };
 }
 
-// Loads content.js far enough to call its functions. It never attaches to a chat.
-function loadContent() {
+// By default the script never attaches to a chat. Tests can supply a small DOM.
+function loadContent(overrides = {}) {
   const event = { addListener() {}, addEventListener() {} };
   const context = vm.createContext({
     window: event,
     document: { ...event, hidden: false },
-    chrome: { storage: { onChanged: event, sync: { get() {} } }, runtime: { onMessage: event } }
+    chrome: { storage: { onChanged: event, sync: { get() {} } }, runtime: { onMessage: event } },
+    ...overrides
   });
   vm.runInContext(read('content.js'), context);
   return (code) => vm.runInContext(code, context);

@@ -4,7 +4,8 @@ importScripts('shared.js');
 const GTX_API = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=';
 const OFFICIAL_API = 'https://translation.googleapis.com/language/translate/v2';
 
-const MAX_QUEUE = 10; // Chat moves on, so only the newest messages are worth translating
+const MAX_QUEUE = 10; // Distinct messages, shared by all tabs
+const MAX_WAITERS = 500; // Bound the number of callbacks held for one repeated message
 const MAX_WAIT_MS = 60 * 1000; // Drop a message that has waited longer than this
 const MAX_CACHE = 500;
 const MAX_TRANSLATION_CHARS = 1000;
@@ -15,15 +16,18 @@ const LOCAL_MAX_TOKENS = 1024;
 
 const BLOCKED_PAUSE_MS = 15 * 60 * 1000; // Google said "too many requests"
 const REJECTED_PAUSE_MS = 5 * 60 * 1000; // Bad API key, API not enabled and similar
-const LOCAL_TIMEOUT_PAUSE_MS = 60 * 1000;
+const LOCAL_PAUSE_MS = 60 * 1000;
 
 const ENGINE_NAMES = { gtx: 'Free Google', official: 'Google Cloud', local: 'Local LLM' };
 
-let settings = { ...DEFAULTS };
+let settings;
+let savedSettings;
+let legacyLocalFallback;
 let googleApiKey = '';
-let usage = currentUsage(null);
-let usageLoaded = false; // Google Cloud is never used unless its usage count is known
+let usage;
 let pausedUntil = {}; // engine -> time
+let startup;
+let settingsRevision = 0;
 
 const requestQueue = [];
 const translationCache = new Map();
@@ -32,32 +36,62 @@ let isProcessing = false;
 
 // An error whose message is safe to show in chat. Details go to the console only.
 class EngineError extends Error {
-  constructor(message, { detail, pauseMs } = {}) {
+  constructor(message, { detail, pauseMs, refund } = {}) {
     super(message);
     this.detail = detail;
     this.pauseMs = pauseMs;
+    this.refund = refund;
   }
 }
 
 // --- Startup ---
 
-const ready = loadState().catch((error) => console.error('Could not load settings:', error));
+// Before 0.2.1, not saving any settings meant Local LLM was the third engine.
+// Use a device-only flag so this upgrade doesn't opt in another installation.
+chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
+  if (reason === 'update' && ['0.1.0', '0.2.0'].includes(previousVersion)) {
+    chrome.storage.sync.get('priority3').then(({ priority3 }) => {
+      if (priority3 === undefined) return chrome.storage.local.set({ legacyLocalFallback: true });
+    }).catch((error) => console.warn('Could not keep the old fallback:', error));
+  }
+  // Wait for an extension event before using storage. During an unpacked
+  // reload the worker script can run before Chrome registers its APIs.
+  ensureReady();
+});
+
+// Share one startup attempt. On failure, reject this batch without making
+// requests or writing empty counts. The next message can try storage again.
+function ensureReady() {
+  if (!startup) {
+    startup = loadState().then(() => true).catch((error) => {
+      console.error('Could not load settings:', error);
+      startup = null;
+      return false;
+    });
+  }
+  return startup;
+}
 
 async function loadState() {
-  // Keep the API key and usage counts away from the content script on Twitch.
-  try {
-    await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
-  } catch (error) {
-    console.warn('Could not restrict local storage:', error);
-  }
+  await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
   await migrateFromV010();
 
-  settings = await chrome.storage.sync.get(DEFAULTS);
-  const local = await chrome.storage.local.get(['googleApiKey', 'usage', 'pausedUntil']);
+  // Don't let a slow initial read overwrite a settings change mid-startup.
+  let revision, saved, local;
+  do {
+    revision = settingsRevision;
+    [saved, local] = await Promise.all([
+      chrome.storage.sync.get(Object.keys(DEFAULTS)),
+      chrome.storage.local.get(['googleApiKey', 'usage', 'pausedUntil', 'legacyLocalFallback'])
+    ]);
+  } while (revision !== settingsRevision);
+
+  usage = local.usage;
   googleApiKey = local.googleApiKey || '';
-  usage = currentUsage(local.usage);
   pausedUntil = local.pausedUntil || {};
-  usageLoaded = true;
+  savedSettings = saved;
+  legacyLocalFallback = local.legacyLocalFallback;
+  settings = resolveSettings(savedSettings, legacyLocalFallback);
 }
 
 // v0.1.0 kept the API key and usage counts in synced storage. Move them to this computer.
@@ -90,38 +124,52 @@ async function migrateFromV010() {
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.googleApiKey) {
-    googleApiKey = changes.googleApiKey.newValue || '';
-    resume('official');
-  }
-  if (area !== 'sync') return;
+  if (area !== 'sync' && !(area === 'local' && (changes.googleApiKey || changes.legacyLocalFallback))) return;
+  settingsRevision++;
+  if (!settings) return; // loadState will read the new values
 
-  for (const key of Object.keys(DEFAULTS)) {
-    if (changes[key]) settings[key] = changes[key].newValue ?? DEFAULTS[key];
+  const previous = settings;
+  const oldKey = googleApiKey;
+  if (area === 'sync') {
+    for (const key of Object.keys(DEFAULTS)) {
+      if (!changes[key]) continue;
+      if (changes[key].newValue === undefined) delete savedSettings[key];
+      else savedSettings[key] = changes[key].newValue;
+    }
+  } else {
+    if (changes.googleApiKey) googleApiKey = changes.googleApiKey.newValue || '';
+    if (changes.legacyLocalFallback) legacyLocalFallback = changes.legacyLocalFallback.newValue;
   }
-  if (changes.enabled && !settings.enabled) cancelJobs(() => true);
+  settings = resolveSettings(savedSettings, legacyLocalFallback);
 
-  const localChanged = changes.localUrl || changes.localModel || changes.localPrompt;
-  if (localChanged) resume('local');
-  if (localChanged || changes.priority1 || changes.priority2 || changes.priority3) translationCache.clear();
+  const changed = (key) => settings[key] !== previous[key];
+  if (oldKey !== googleApiKey) resume('official');
+  if (['localUrl', 'localModel', 'localPrompt'].some(changed)) resume('local');
+  if (oldKey !== googleApiKey || Object.keys(DEFAULTS).some((key) => key !== 'color' && changed(key))) {
+    translationCache.clear();
+    cancelJobs(() => true);
+  }
 });
 
 // --- Messages from the content script ---
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.type === 'settings_ready') {
+    ensureReady().then(sendResponse);
+    return true;
+  }
   if (request.type === 'translate' && typeof request.text === 'string') {
-    enqueue({ text: request.text, tabId: sender.tab?.id, queuedAt: Date.now(), sendResponse });
+    enqueue(request.text.trim(), { tabId: sender.tab?.id, sendResponse });
     return true; // The response is sent later
   }
   if (request.type === 'cancel') {
-    cancelJobs((job) => job.tabId === sender.tab?.id);
+    cancelJobs((waiter) => waiter.tabId === sender.tab?.id);
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => cancelJobs((job) => job.tabId === tabId));
+chrome.tabs.onRemoved.addListener((tabId) => cancelJobs((waiter) => waiter.tabId === tabId));
 
-chrome.action.onClicked.addListener(async (tab) => {
-  await ready; // Settings must not open before an old API key has been moved
+chrome.action.onClicked.addListener((tab) => {
   chrome.tabs.sendMessage(tab.id, { type: 'toggle_settings' }, () => {
     // There is no content script outside Twitch, or before the page is refreshed after an update
     if (chrome.runtime.lastError) {
@@ -132,19 +180,46 @@ chrome.action.onClicked.addListener(async (tab) => {
 
 // --- Queue ---
 
-function enqueue(job) {
-  requestQueue.push(job);
-  while (requestQueue.length > MAX_QUEUE) {
-    requestQueue.shift().sendResponse({ success: false, skipped: 'overflow' });
+const CANCELLED = { success: false, skipped: 'cancelled' };
+const OVERFLOW = { success: false, skipped: 'overflow' };
+
+function enqueue(text, waiter) {
+  if (settings && !settings.enabled) return waiter.sendResponse(CANCELLED);
+  if (translationCache.has(text)) {
+    const translation = remember(text, translationCache.get(text));
+    return waiter.sendResponse({ success: true, translation });
   }
+
+  // One request can satisfy many copies of the same line, even across tabs.
+  const match = currentJob?.text === text && !currentJob.controller.signal.aborted
+    ? currentJob : requestQueue.find((job) => job.text === text);
+  if (match) {
+    if (match.waiters.length >= MAX_WAITERS) match.waiters.shift().sendResponse(OVERFLOW);
+    match.waiters.push(waiter);
+    return;
+  }
+
+  requestQueue.push({ text, queuedAt: Date.now(), waiters: [waiter], controller: new AbortController() });
+  if (requestQueue.length > MAX_QUEUE) finish(requestQueue.shift(), OVERFLOW);
   processQueue();
 }
 
+function finish(job, response) {
+  for (const waiter of job.waiters) waiter.sendResponse(response);
+  job.waiters.length = 0;
+}
+
 function cancelJobs(matches) {
-  if (currentJob && matches(currentJob)) currentJob.cancelled = true;
-  for (let i = requestQueue.length - 1; i >= 0; i--) {
-    if (matches(requestQueue[i])) {
-      requestQueue.splice(i, 1)[0].sendResponse({ success: false, skipped: 'cancelled' });
+  for (const job of [currentJob, ...requestQueue]) {
+    if (!job) continue;
+    job.waiters = job.waiters.filter((waiter) => {
+      if (!matches(waiter)) return true;
+      waiter.sendResponse(CANCELLED);
+      return false;
+    });
+    if (!job.waiters.length) {
+      job.controller.abort();
+      if (job !== currentJob) requestQueue.splice(requestQueue.indexOf(job), 1);
     }
   }
 }
@@ -153,8 +228,11 @@ async function processQueue() {
   if (isProcessing) return;
   isProcessing = true;
   try {
-    await ready;
-    while (requestQueue.length > 0) {
+    if (!await ensureReady()) {
+      while (requestQueue.length) finish(requestQueue.shift(), { success: false, error: 'Could not load settings' });
+      return;
+    }
+    while (requestQueue.length) {
       currentJob = requestQueue.shift();
       let response;
       try {
@@ -163,45 +241,54 @@ async function processQueue() {
         console.error('Unexpected error:', error);
         response = { success: false, error: 'Translation failed' };
       }
-      currentJob.sendResponse(response);
+      finish(currentJob, response);
+      currentJob = null;
     }
   } finally {
-    currentJob = null;
     isProcessing = false;
   }
 }
 
-async function translate(job) {
-  if (job.cancelled || !settings.enabled) return { success: false, skipped: 'cancelled' };
-  if (Date.now() - job.queuedAt > MAX_WAIT_MS) return { success: false, skipped: 'stale' };
-
-  const text = job.text.trim();
-  if (translationCache.has(text)) return { success: true, translation: remember(text, translationCache.get(text)) };
-
+async function translate({ text, queuedAt, controller: { signal } }) {
+  if (signal.aborted || !settings.enabled) return CANCELLED;
+  // Persist a clock correction even if the hourly bucket is full. Otherwise
+  // each worker restart would reset its expiry to another hour from now.
+  if (usage?.gtxTimestamps?.some((t) => t > Date.now())) {
+    usage = { ...usage, gtxTimestamps: currentUsage(usage).gtxTimestamps };
+    await saveUsage().catch((error) => console.warn('Could not save clock correction:', error));
+  }
   const engines = [...new Set([settings.priority1, settings.priority2, settings.priority3])]
-    .filter((engine) => engine in ENGINE_NAMES);
-  if (engines.length === 0) return { success: false, error: 'No translation engine selected' };
+    .filter((engine) => Object.hasOwn(ENGINE_NAMES, engine));
+  if (!engines.length) return { success: false, error: 'No translation engine selected' };
 
   const problems = [];
   for (const engine of engines) {
-    const problem = findProblem(engine, text.length);
+    if (signal.aborted) return CANCELLED;
+    if (Date.now() - queuedAt > MAX_WAIT_MS) return { success: false, skipped: 'stale' };
+    let problem = findProblem(engine, text.length);
+    if (!problem && engine === 'gtx') {
+      await waitForGtxTurn(signal);
+      if (signal.aborted) return CANCELLED;
+      if (Date.now() - queuedAt > MAX_WAIT_MS) return { success: false, skipped: 'stale' };
+      // The wait can cross midnight. Check and charge the day of dispatch.
+      problem = findProblem(engine, text.length);
+    }
     if (problem) {
       problems.push({ engine, ...problem });
       continue;
     }
 
-    if (engine === 'gtx') {
-      await waitForGtxTurn();
-      if (job.cancelled) return { success: false, skipped: 'cancelled' };
-    }
-
     try {
-      const result = (await ENGINES[engine](text)).trim().slice(0, MAX_TRANSLATION_CHARS);
-      if (!result) throw new EngineError('empty answer');
-      // An unchanged result means there was nothing to translate
-      const translation = result.toLowerCase() === text.toLowerCase() ? '' : result;
+      const result = engine === 'local'
+        ? await fetchLocal(text, signal)
+        : await fetchGoogle(engine, text, signal);
+      if (signal.aborted) return CANCELLED;
+      const translated = result.trim().slice(0, MAX_TRANSLATION_CHARS);
+      if (!translated) throw new EngineError('empty answer');
+      const translation = translated.toLowerCase() === text.toLowerCase() ? '' : translated;
       return { success: true, translation: remember(text, translation) };
     } catch (error) {
+      if (signal.aborted) return CANCELLED;
       const known = error instanceof EngineError;
       console.warn(`${ENGINE_NAMES[engine]} failed:`, known ? error.message : error, error.detail || '');
       if (error.pauseMs) await pause(engine, error.pauseMs);
@@ -209,8 +296,7 @@ async function translate(job) {
     }
   }
 
-  // Show the first real problem, not just the last engine tried. An engine that was
-  // never set up only matters when nothing else went wrong.
+  // Show the first real problem, not just the last engine tried.
   const shown = problems.find((p) => !p.notSetUp) || problems[0];
   return { success: false, error: `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` };
 }
@@ -237,24 +323,37 @@ function findProblem(engine, chars) {
   if (engine === 'official') {
     if (!googleApiKey) return { reason: 'no API key', notSetUp: true };
     if (settings.officialDailyLimit <= 0 || settings.officialMonthlyLimit <= 0) return { reason: 'turned off', notSetUp: true };
-    if (!usageLoaded) return { reason: 'usage count unavailable' };
     if (usage.officialMonthlyChars + chars > settings.officialMonthlyLimit) return { reason: 'monthly limit reached' };
     if (usage.officialDailyChars + chars > settings.officialDailyLimit) return { reason: 'daily limit reached' };
   }
-  if (engine === 'local' && !settings.localUrl) return { reason: 'no server address', notSetUp: true };
+  if (engine === 'local') {
+    if (!settings.localUrl) return { reason: 'no server address', notSetUp: true };
+    if (!isAllowedLocalUrl(settings.localUrl)) return { reason: 'server must be on localhost or 127.0.0.1' };
+  }
 
   if (pausedUntil[engine] > Date.now()) {
+    // Bound pauses after the system clock has been set back.
+    const maxPause = { gtx: BLOCKED_PAUSE_MS, official: REJECTED_PAUSE_MS, local: LOCAL_PAUSE_MS }[engine];
+    if (pausedUntil[engine] - Date.now() > maxPause) pause(engine, maxPause);
     const minutes = Math.ceil((pausedUntil[engine] - Date.now()) / 60000);
     return { reason: `paused after an error, retrying in ${minutes} min` };
   }
   return null;
 }
 
-async function waitForGtxTurn() {
+async function waitForGtxTurn(signal) {
   const rpm = Math.max(1, Math.min(settings.gtxRpm, 120));
   const lastRequest = usage.gtxTimestamps.at(-1) || 0;
   const delay = lastRequest + 60000 / rpm - Date.now();
-  if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+  if (delay > 0) await new Promise((resolve) => {
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    }
+    const timer = setTimeout(done, delay);
+    signal.addEventListener('abort', done, { once: true });
+  });
 }
 
 function saveUsage() {
@@ -274,74 +373,112 @@ function resume(engine) {
 
 // --- Engines ---
 
-const ENGINES = { gtx: fetchGtx, official: fetchOfficial, local: fetchLocal };
-
-async function fetchWithTimeout(url, options, timeoutMs, pauseMs) {
+// Keep cancellation separate from timeouts, including while reading the body.
+// This also works on Chrome versions where a timeout looks like an AbortError.
+async function requestJson(engine, url, options, signal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timeout = engine === 'local' ? LOCAL_TIMEOUT_MS : GOOGLE_TIMEOUT_MS;
+  const timer = setTimeout(abort, timeout);
+  signal.addEventListener('abort', abort, { once: true });
   try {
-    return await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+    // Never forward chat or a key to a redirect target. Chrome hides the
+    // status and Location of a cross-origin redirect behind "opaqueredirect".
+    const response = await fetch(url, { ...options, redirect: 'manual', signal: controller.signal });
+    const redirected = response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400);
+    if (redirected || !response.ok) throw httpError(engine, response.status, redirected);
+    if (engine === 'gtx' && response.headers?.get('content-type')?.includes('text/html')) {
+      throw new EngineError('unexpected web page', { pauseMs: BLOCKED_PAUSE_MS });
+    }
+    return await response.json();
   } catch (error) {
-    if (error.name === 'TimeoutError') throw new EngineError('took too long to answer', { pauseMs });
-    throw new EngineError('could not connect', { detail: error.message });
+    if (signal.aborted || error instanceof EngineError) throw error;
+    const pauseMs = engine === 'local' ? LOCAL_PAUSE_MS : undefined;
+    if (controller.signal.aborted || error.name === 'TimeoutError') {
+      throw new EngineError('took too long to answer', { pauseMs });
+    }
+    if (error.name === 'SyntaxError') throw new EngineError('unexpected answer', { pauseMs });
+    throw new EngineError('could not connect', { pauseMs });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
   }
 }
 
-async function fetchGtx(text) {
-  // Count every attempt, so requests that Google refuses use up the limits too
-  usage.gtxTimestamps.push(Date.now());
-  usage.gtxDaily += 1;
-  await saveUsage().catch((error) => console.warn('Could not save usage count:', error));
-
-  const response = await fetchWithTimeout(GTX_API + encodeURIComponent(text), {}, GOOGLE_TIMEOUT_MS);
-  if (!response.ok) {
-    const blocked = [403, 429, 503].includes(response.status);
-    throw new EngineError(blocked ? 'too many requests' : `error ${response.status}`, {
-      pauseMs: blocked ? BLOCKED_PAUSE_MS : undefined
-    });
+function httpError(engine, status, redirected) {
+  if (engine === 'gtx') {
+    if (redirected) return new EngineError('request redirected', { pauseMs: BLOCKED_PAUSE_MS });
+    if ([403, 429, 503].includes(status)) return new EngineError('too many requests', { pauseMs: BLOCKED_PAUSE_MS });
+    return new EngineError(`error ${status}`);
   }
-
-  const data = await readJson(response);
-  if (!Array.isArray(data?.[0])) throw new EngineError('unexpected answer');
-  return data[0].map((part) => part[0] || '').join('');
+  if (engine === 'official') {
+    if (redirected) return new EngineError('request redirected', { pauseMs: REJECTED_PAUSE_MS });
+    const refused = { pauseMs: REJECTED_PAUSE_MS, refund: true };
+    if (status === 429) return new EngineError('too many requests', refused);
+    if (status < 500) return new EngineError('request refused, check the API key', refused);
+    return new EngineError(`error ${status}`, { refund: true });
+  }
+  const reason = status === 403 ? 'server refused the extension' : `error ${status}`;
+  return new EngineError(redirected ? 'server redirected the request' : reason, { pauseMs: LOCAL_PAUSE_MS });
 }
 
-async function fetchOfficial(text) {
-  // Count before sending. If the count can't be saved, saveUsage throws and nothing is sent.
-  addOfficialUsage(text.length);
+// Reserve usage before dispatch. Only one job at a time can write usage.
+// A request cancelled after dispatch might still be billed, so keep its count.
+async function fetchGoogle(engine, text, signal) {
+  const before = usage;
+  let reservedAt;
+  do {
+    reservedAt = new Date();
+    usage = currentUsage(before, reservedAt);
+    if (engine === 'gtx') {
+      usage.gtxTimestamps.push(reservedAt.getTime());
+      usage.gtxDaily++;
+    } else {
+      usage.officialDailyChars += text.length;
+      usage.officialMonthlyChars += text.length;
+    }
+    try {
+      await saveUsage();
+    } catch (error) {
+      usage = before;
+      throw new EngineError('could not save usage count', { detail: error.message });
+    }
+    if (signal.aborted) {
+      await restoreUsage(before);
+      return '';
+    }
+    // If storage was slow across a reset, reserve in the new period instead.
+  } while (dayKey(reservedAt) !== dayKey() || billingMonthKey(reservedAt) !== billingMonthKey());
+
+  if (engine === 'gtx') {
+    const data = await requestJson(engine, GTX_API + encodeURIComponent(text), {}, signal);
+    if (!Array.isArray(data?.[0])) throw new EngineError('unexpected answer');
+    return data[0].map((part) => part[0] || '').join('');
+  }
+
   try {
-    await saveUsage();
+    const data = await requestJson(engine, OFFICIAL_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': googleApiKey },
+      body: JSON.stringify({ q: text, target: 'en', format: 'text' })
+    }, signal);
+    const translation = data?.data?.translations?.[0]?.translatedText;
+    if (typeof translation !== 'string') throw new EngineError('unexpected answer');
+    return translation;
   } catch (error) {
-    addOfficialUsage(-text.length);
-    throw new EngineError('could not save usage count', { detail: error.message });
+    // A failed refund must never replace the original refusal or its pause.
+    if (error.refund) await restoreUsage(before);
+    throw error;
   }
-
-  const response = await fetchWithTimeout(OFFICIAL_API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': googleApiKey },
-    body: JSON.stringify({ q: text, target: 'en', format: 'text' })
-  }, GOOGLE_TIMEOUT_MS);
-
-  if (!response.ok) {
-    addOfficialUsage(-text.length); // Google doesn't charge for refused requests
-    await saveUsage();
-    const detail = (await response.text()).slice(0, 500);
-    if (response.status === 429) throw new EngineError('too many requests', { detail, pauseMs: REJECTED_PAUSE_MS });
-    if (response.status < 500) throw new EngineError('request refused, check the API key', { detail, pauseMs: REJECTED_PAUSE_MS });
-    throw new EngineError(`error ${response.status}`, { detail });
-  }
-
-  const data = await readJson(response);
-  const translation = data?.data?.translations?.[0]?.translatedText;
-  if (typeof translation !== 'string') throw new EngineError('unexpected answer');
-  return translation;
 }
 
-function addOfficialUsage(chars) {
-  usage.officialDailyChars = Math.max(0, usage.officialDailyChars + chars);
-  usage.officialMonthlyChars = Math.max(0, usage.officialMonthlyChars + chars);
+async function restoreUsage(before) {
+  usage = before;
+  await saveUsage().catch((error) => console.warn('Could not restore usage count:', error));
 }
 
-async function fetchLocal(text) {
-  const response = await fetchWithTimeout(settings.localUrl, {
+async function fetchLocal(text, signal) {
+  const data = await requestJson('local', settings.localUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -353,24 +490,16 @@ async function fetchLocal(text) {
       temperature: 0.3,
       max_tokens: LOCAL_MAX_TOKENS
     })
-  }, LOCAL_TIMEOUT_MS, LOCAL_TIMEOUT_PAUSE_MS);
+  }, signal);
 
-  if (!response.ok) {
-    const detail = (await response.text()).slice(0, 500);
-    throw new EngineError(response.status === 403 ? 'server refused the extension' : `error ${response.status}`, { detail });
-  }
-
-  const data = await readJson(response);
-  const content = data?.choices?.[0]?.message?.content;
+  const choice = data?.choices?.[0];
+  const content = choice?.message?.content;
   if (typeof content !== 'string') throw new EngineError('unexpected answer');
-  return content.replace(/<think>[\s\S]*?<\/think>/g, ''); // Some models include their reasoning
-}
-
-async function readJson(response) {
-  try {
-    return await response.json();
-  } catch (error) {
-    if (error.name === 'TimeoutError') throw new EngineError('took too long to answer');
-    throw new EngineError('unexpected answer', { detail: error.message });
+  const answer = content.replace(/<(think|thinking|reasoning|analysis)>[\s\S]*?<\/\1>/gi, '');
+  // A truncated reasoning block must never appear in chat, even if the
+  // provider omits finish_reason or returns only the closing tag.
+  if (choice.finish_reason === 'length' || /<\/?(?:think|thinking|reasoning|analysis)\b/i.test(answer)) {
+    throw new EngineError('incomplete answer');
   }
+  return answer;
 }

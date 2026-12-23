@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-23
+
+### Upgrading
+- Close GGTranslate settings, replace the files in the same folder, reload GGTranslate once on `chrome://extensions`, then refresh open Twitch tabs. If upgrading directly from 0.1.0, also see the key and limit changes below.
+- Your saved engine order stays in place. If you used the default order in 0.1.0 or 0.2.0, Local LLM stays third on that installation. Choose **None** in its slot to turn it off.
+
+### Changed
+- Fresh installations leave the third slot empty. Select **Local LLM** to use a server on this computer. Unreachable or unresponsive local servers get a one-minute pause.
+- A single letter outside A–Z, including an accented letter or a character such as 草, can trigger translation. The ignore list accepts both commas and line breaks.
+- Save and status messages stay in view as you scroll. Settings fit narrow windows, use higher-contrast help text and close with Escape.
+
+### Fixed
+- Free Google pauses for 15 minutes on redirects and HTML block pages as well as HTTP 403, 429 and 503. The extension does not follow translation redirects.
+- Switching off or changing engine settings cancels queued work, rate-limit waits and active requests. A cancelled request cannot fall back to another engine or restore an old cached result. Anything already sent cannot be recalled.
+- If settings or usage fail to load, translation stops for that batch. The next message retries storage without replacing existing counts with zero.
+- Cached translations skip the queue. Identical messages share one pending request. Cancelling one tab still lets other tabs receive the result.
+- A quick tab switch can pick up unfinished lines again. Cancelling the last copy of a slow request releases the queue for other tabs.
+- Clock corrections no longer extend request spacing by hours or reset a daily or monthly allowance twice. Requests that wait across midnight count towards the new day.
+- Google Cloud refusals still pause the engine when saving the adjusted usage count fails. An already dispatched request stays counted if cancelled.
+- The worker rejects non-local server addresses, including ones saved by older versions. It withholds truncated completions and incomplete reasoning blocks from chat.
+- A blocked legacy address no longer prevents saving other settings. The form warns before clearing it and reports partial saves separately.
+
+### Corrections to 0.2.0
+- The earlier block handling covered HTTP 403, 429 and 503. A redirect to a block page could still leave the engine sending requests.
+- The earlier cancellation removed queued messages. Work already in progress could still finish or try the next engine.
+
 ## [0.2.0] - 2026-12-23
 
 ### Upgrading
@@ -33,8 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hourly limit is no longer forgotten when Chrome puts the extension to sleep.
 - Google Cloud usage could be undercounted in fast chats, which let it pass your limits. Characters are now counted before they are sent.
 - Entering 0 as a limit now turns the engine off instead of restoring the default.
-- When Google blocks requests, the free engine pauses for 15 minutes instead of continuing to send. Refused requests now count toward your limits.
-- Switching the extension off, hiding the tab or closing it now stops messages that are still waiting.
+- The free engine pauses for 15 minutes on HTTP 403, 429 and 503. Refused requests count toward your limits. Redirects were missed until 0.2.1.
+- Switching the extension off, hiding the tab or closing it removes queued messages. A request in progress could still fall back to another engine until 0.2.1.
 - "Settings saved" is only shown when the settings were saved.
 - Ignored users are matched by login name as well as display name.
 - Clearing the local server address now stays cleared.

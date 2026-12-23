@@ -7,13 +7,13 @@ GGTranslate is a Chrome Extension (Manifest V3) designed to automatically transl
 
 ### A. Smart Filtering (The "Brain")
 To minimize API usage and visual clutter, the extension analyzes every chat message before attempting translation:
-*   **Linguistic Filter**: Automatically ignores messages that are purely English/ASCII. It only triggers if a message contains at least two letters outside A-Z (e.g., Korean, Japanese, Russian). Emoji and symbols don't count.
-*   **Ignored Users**: A configurable blocklist to skip messages from specific bots or users (e.g., Nightbot, StreamElements).
+*   A single letter outside plain A–Z qualifies, including an accented letter. Emoji and symbols alone do not count.
+*   The ignore list accepts logins and display names separated by commas or line breaks.
 *   **Visibility Optimization**: Uses the Page Visibility API to pause when the Twitch tab is in the background. Waiting messages are cancelled, and the last 10 are translated when you return.
-*   **Duplicate Prevention**: Tags processed messages, and remembers the last 500 translations so repeated text isn't requested again.
+*   Matching messages share a pending request. The worker caches up to 500 answers in memory and clears them when engine settings change.
 
 ### B. Hybrid Translation Engine
-The extension employs a prioritized three-tier system to fetch translations:
+The three priority slots can contain any engine or **None**. A fresh installation uses free Google first and Google Cloud second if configured. The third slot starts empty. Upgrades preserve the previous order.
 1.  **Engine 1: GTX (Google Translate X)**
     *   Uses a specialized endpoint for free translations.
     *   **Limits**: Rate-limited to prevent IP bans (configurable RPM, Hourly and Daily Limits).
@@ -22,8 +22,7 @@ The extension employs a prioritized three-tier system to fetch translations:
     *   **Safety**: Daily and Monthly character limits, counted on each computer. The default of 495,000 a month stays within Google's free tier.
 3.  **Engine 3: Local LLM (Optional)**
     *   Connects to a local OpenAI-compatible endpoint (e.g., LM Studio, Ollama).
-    *   **Pros**: Free, private, unlimited.
-    *   **Cons**: Requires local hardware setup.
+    *   Requires a local server. The worker rejects remote addresses and redirects and pauses for one minute after connection failures.
 
 ### C. Modern Overlay UI
 *   **Centralized Settings**: Replaces the standard extension popup with a large overlay injected directly into the Twitch page.
@@ -42,7 +41,7 @@ The extension employs a prioritized three-tier system to fetch translations:
 *   **UI Manager**: Injects the settings iframe when the extension icon is clicked.
 
 ### Background Service Worker (`background.js`)
-*   **Orchestrator**: Manages the queue of translation requests.
+*   The worker holds up to ten distinct waiting messages. Each tab can cancel its own copy. Switching off or changing engines also stops active work and prevents further fallback.
 *   **Rate Limiter**: Enforces strict timing between requests (Debounce/RPM) to avoid HTTP 429 errors.
 *   **Quota Accountant**: Counts free requests and Google Cloud characters before they are sent, and saves them to `chrome.storage.local`.
 *   **Failover Logic**: If the Primary engine fails or hits a limit, it automatically attempts the next engine in the priority list.

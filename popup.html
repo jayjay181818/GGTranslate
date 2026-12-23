@@ -23,6 +23,10 @@
       display: none !important;
     }
 
+    html {
+      scroll-padding-block: 70px;
+    }
+
     body {
       font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
       padding: 0;
@@ -77,6 +81,8 @@
       color: var(--text-muted);
       font-size: 20px;
       cursor: pointer;
+      width: 28px;
+      height: 28px;
       padding: 0;
       line-height: 1;
       transition: color 0.2s;
@@ -89,7 +95,7 @@
     .content {
       padding: 20px;
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
       align-items: start;
     }
@@ -222,11 +228,15 @@
     .action-btn:hover {
       background-color: var(--accent-hover);
     }
+    .action-btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
 
     /* Helper Text */
     small {
-      color: #787880;
-      font-size: 11px;
+      color: var(--text-muted);
+      font-size: 12px;
       display: block;
       margin-top: 4px;
       line-height: 1.3;
@@ -284,22 +294,45 @@
     .progress-text {
       display: flex;
       justify-content: space-between;
-      font-size: 10px;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 11px;
       color: var(--text-muted);
     }
 
     /* Status Message */
     #status {
-      margin-top: 15px;
-      text-align: center;
-      font-size: 12px;
-      min-height: 18px;
+      flex: 1;
+      font-size: 13px;
       font-weight: 500;
     }
     
     /* Footer */
     .footer {
-        padding: 0 20px 20px 20px;
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 20px;
+      background: var(--card-bg);
+      border-top: 1px solid var(--input-border);
+    }
+    .footer button {
+      width: auto;
+      min-width: 146px;
+    }
+    @media (max-width: 700px) {
+      .content {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 12px;
+      }
+      .section, .header, .footer {
+        padding: 12px;
+      }
+      .priority-row select {
+        min-width: 0;
+      }
     }
 
   </style>
@@ -360,7 +393,7 @@
                 <option value="none">None</option>
               </select>
             </div>
-            <small>Engines are tried in this order. Choose None to stop using one.</small>
+            <small>Engines run in order. Select Local LLM to send chat to a server on this computer. Choose None to leave a slot empty.</small>
           </div>
         </div>
         
@@ -368,7 +401,7 @@
         <div class="section">
           <h2>Ignored Users</h2>
           <div class="setting-item">
-            <label for="ignoredUsers">Ignored Usernames (Comma separated)</label>
+            <label for="ignoredUsers">Ignored usernames (commas or new lines)</label>
             <textarea id="ignoredUsers" placeholder="nightbot, streamelements, testuser"></textarea>
             <small>Login or display names. Messages from these users will not be translated.</small>
           </div>
@@ -382,8 +415,9 @@
           <h2>Local LLM (LM Studio)</h2>
           <div class="setting-item">
             <label for="localUrl">Server URL</label>
-            <input type="text" id="localUrl" placeholder="http://localhost:1234/v1/chat/completions">
-            <small>Must be on this computer (localhost or 127.0.0.1).</small>
+            <input type="text" id="localUrl" placeholder="http://localhost:1234/v1/chat/completions" aria-describedby="local-url-help local-url-warning">
+            <small id="local-url-help">Must be on this computer (localhost or 127.0.0.1).</small>
+            <small class="warning" id="local-url-warning" hidden>The old address is blocked. Saving will clear it unless you enter a local address.</small>
           </div>
           <div class="setting-item">
             <label for="localModel">Model Name</label>
@@ -488,8 +522,8 @@
   </div>
 
   <div class="footer">
-    <button id="save" class="action-btn" disabled>Save Settings</button>
     <div id="status" role="status"></div>
+    <button id="save" class="action-btn" disabled>Save Settings</button>
   </div>
 
   <script src="shared.js"></script>
