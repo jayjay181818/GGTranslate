@@ -1,8 +1,15 @@
 {
   "manifest_version": 3,
   "name": "GGTranslate",
-  "version": "0.1.0",
-  "description": "Automatically translates non-English Twitch chat messages into English.",
+  "version": "0.2.0",
+  "description": "Translates Twitch chat messages written in other scripts, such as Korean, Japanese and Russian, into English.",
+  "minimum_chrome_version": "103",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "permissions": [
     "storage"
   ],
@@ -14,19 +21,36 @@
     "*://*.twitch.tv/*"
   ],
   "action": {
+    "default_title": "GGTranslate settings",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "content_scripts": [
     {
-      "matches": ["*://*.twitch.tv/*"],
-      "js": ["content.js"],
-      "css": ["styles.css"],
+      "matches": [
+        "*://*.twitch.tv/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
       "run_at": "document_end"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["popup.html", "popup.js"],
-      "matches": ["*://*.twitch.tv/*"]
+      "resources": [
+        "popup.html"
+      ],
+      "matches": [
+        "*://*.twitch.tv/*"
+      ]
     }
   ],
   "background": {

@@ -7,26 +7,26 @@ GGTranslate is a Chrome Extension (Manifest V3) designed to automatically transl
 
 ### A. Smart Filtering (The "Brain")
 To minimize API usage and visual clutter, the extension analyzes every chat message before attempting translation:
-*   **Linguistic Filter**: Automatically ignores messages that are purely English/ASCII. It only triggers if a message contains significant non-Latin characters (e.g., Korean, Japanese, Russian).
+*   **Linguistic Filter**: Automatically ignores messages that are purely English/ASCII. It only triggers if a message contains at least two letters outside A-Z (e.g., Korean, Japanese, Russian). Emoji and symbols don't count.
 *   **Ignored Users**: A configurable blocklist to skip messages from specific bots or users (e.g., Nightbot, StreamElements).
-*   **Visibility Optimization**: Uses the Page Visibility API to completely pause processing when the Twitch tab is in the background, saving resources.
-*   **Duplicate Prevention**: Tags processed messages to ensure they are never translated twice, even if Twitch redraws the chat DOM.
+*   **Visibility Optimization**: Uses the Page Visibility API to pause when the Twitch tab is in the background. Waiting messages are cancelled, and the last 10 are translated when you return.
+*   **Duplicate Prevention**: Tags processed messages, and remembers the last 500 translations so repeated text isn't requested again.
 
 ### B. Hybrid Translation Engine
 The extension employs a prioritized three-tier system to fetch translations:
-1.  **Engine 1: Local LLM (Optional)**
+1.  **Engine 1: GTX (Google Translate X)**
+    *   Uses a specialized endpoint for free translations.
+    *   **Limits**: Rate-limited to prevent IP bans (configurable RPM, Hourly and Daily Limits).
+2.  **Engine 2: Google Cloud Official API (Fallback)**
+    *   Uses the official paid Google Translate API.
+    *   **Safety**: Daily and Monthly character limits, counted on each computer. The default of 495,000 a month stays within Google's free tier.
+3.  **Engine 3: Local LLM (Optional)**
     *   Connects to a local OpenAI-compatible endpoint (e.g., LM Studio, Ollama).
     *   **Pros**: Free, private, unlimited.
     *   **Cons**: Requires local hardware setup.
-2.  **Engine 2: GTX (Google Translate X)**
-    *   Uses a specialized endpoint for free translations.
-    *   **Limits**: Rate-limited to prevent IP bans (configurable RPM and Daily Limits).
-3.  **Engine 3: Google Cloud Official API (Fallback)**
-    *   Uses the official paid Google Translate API.
-    *   **Safety**: Includes strict "Zero-Bill" quotas (Daily and Monthly character limits) to ensure users never accidentally incur costs.
 
 ### C. Modern Overlay UI
-*   **Centralized Settings**: Replaces the standard extension popup with a large, 16:9 overlay injected directly into the Twitch page.
+*   **Centralized Settings**: Replaces the standard extension popup with a large overlay injected directly into the Twitch page.
 *   **Dark Mode**: Fully themed to match Twitch's native dark aesthetic.
 *   **Visual Feedback**:
     *   Real-time usage bars for Daily/Monthly quotas.
@@ -44,8 +44,9 @@ The extension employs a prioritized three-tier system to fetch translations:
 ### Background Service Worker (`background.js`)
 *   **Orchestrator**: Manages the queue of translation requests.
 *   **Rate Limiter**: Enforces strict timing between requests (Debounce/RPM) to avoid HTTP 429 errors.
-*   **Quota Accountant**: Tracks every character translated and saves usage stats to `chrome.storage.sync`.
+*   **Quota Accountant**: Counts free requests and Google Cloud characters before they are sent, and saves them to `chrome.storage.local`.
 *   **Failover Logic**: If the Primary engine fails or hits a limit, it automatically attempts the next engine in the priority list.
 
 ### Storage & Persistence
-*   Uses `chrome.storage.sync` to save all user preferences, API keys, and ignored user lists across devices.
+*   Uses `chrome.storage.sync` for preferences and the ignored user list, shared across devices.
+*   Uses `chrome.storage.local` for the API key and usage counts. These stay on one computer, and the content script can't read them.

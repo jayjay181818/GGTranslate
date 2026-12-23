@@ -1,6 +1,8 @@
 # Project Progress: GGTranslate
 
-## Status: Initialization
+## Status: v0.2.0 released (2026-12-23)
+
+The notes below record how v0.1.0 was built. See `CHANGELOG.md` for what has changed since.
 
 ### Requirements Analysis
 - [x] Analyzed `PROJECT_SPEC.md`
@@ -18,7 +20,7 @@
 - [x] **Dual-Engine Architecture**: Implemented Hybrid Engine in `background.js`.
     - **Engine A (Primary)**: GTX Endpoint (Free, 99 req/hr limit).
     - **Engine B (Fallback)**: Official Google Cloud API (Requires API Key).
-- [x] **Safety Quota System**: Implemented "Accountant" logic to strictly limit Official API usage to 495,000 chars/month (Zero-Bill Safety).
+- [x] **Safety Quota System**: Implemented "Accountant" logic to limit Official API usage (Zero-Bill Safety). The 495,000 chars/month default took effect in v0.2.0; v0.1.0 used 500,000.
 - [x] **Advanced Settings**: Updated UI to accept Google API Key and display real-time usage stats.
 - [x] **GTX Daily Quota**: Added configurable daily limit for the primary engine (Default: 1000/day) with a usage progress bar in the settings.
 - [x] **Official API Daily Quota**: Added configurable daily character limit for the fallback engine (Default: 50,000 chars/day).
@@ -40,7 +42,7 @@
 - **Rate Limits & Errors**: Updated per user request (99 req/hr, 5s interval, Red Error Highlighting). This deviates from the original "Fail Silently" spec but improves user awareness of limits.
 - **Settings**: Added `storage` permission to persist user preferences. `content.js` now dynamically applies these settings.
 - **UI Update**: Converted settings from an embedded options page (`options_ui`) to a Browser Action Popup (`popup.html`) for easier access while watching streams.
-- **Zero-Bill Safety**: The Fallback Engine is strictly capped at 495k characters per month (Pacific Time cycle) to ensure the user never exceeds the Google Cloud Free Tier (500k chars).
+- **Zero-Bill Safety**: The Fallback Engine is capped at 495k characters per month by default (Pacific Time cycle, since v0.2.0) to stay within the Google Cloud Free Tier (500k chars). The limit is adjustable and counts one computer's usage.
 - **Quota System**: Both engines now have daily limits (GTX in requests, Official in characters). The Official engine also retains its hard monthly cap. All limits are user-configurable via the popup.
 - **Speed Limiting**: The primary engine's request interval is now dynamic based on the user's "Requests/Min" setting.
 - **Local LLM Support**: Users can now use their own local hardware for translations, completely bypassing API limits and costs.

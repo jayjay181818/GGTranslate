@@ -1,4 +1,7 @@
 Project Specification: Twitch Smart Translator
+
+Note: this is the original specification, kept for reference. The project is now called GGTranslate, and README.md and CHANGELOG.md describe how it works today.
+
 1. Project Overview
 Name: Twitch Smart Translator (Pink Edition) Type: Chrome Browser Extension (Manifest V3) Objective: A lightweight, client-side extension that automatically translates non-English Twitch chat messages into English using a free Google Translate API endpoint. Primary Constraint: The extension must be highly resource-efficient ("Smart"), utilizing regex filtering and tab-focus detection to minimize API calls and prevent IP bans.
 

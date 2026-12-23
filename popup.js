@@ -1,195 +1,124 @@
-// popup.js
+// popup.js - Settings page (DEFAULTS and usage helpers come from shared.js)
 
-// Defaults
-const DEFAULTS = {
-  enabled: true,
-  color: '#ff69b4', // Hot Pink
-  googleApiKey: '',
-  gtxDailyLimit: 1000, // Default daily limit for GTX
-  officialDailyLimit: 50000, // Default daily limit for Official API (Chars)
-  officialMonthlyLimit: 500000, // Default monthly limit
-  gtxRpm: 12, // Default 12 requests per minute (5s interval)
-  
-  // Priority Defaults
-  priority1: 'gtx',
-  priority2: 'official',
-  priority3: 'local',
-  
-  // Local LLM Defaults
-  localUrl: 'http://localhost:1234/v1/chat/completions',
-  localModel: 'local-model',
-  localPrompt: 'You are a professional translator. Translate the following text to English. Return only the translated text, no explanations.',
+const byId = (id) => document.getElementById(id);
 
-  // Ignored Users
-  ignoredUsers: ''
+// Form fields that map straight to a setting of the same name
+const TEXT_FIELDS = ['color', 'ignoredUsers', 'priority1', 'priority2', 'priority3', 'localUrl', 'localModel', 'localPrompt'];
+const NUMBER_FIELDS = {
+  gtxHourlyLimit: { label: 'Hourly limit', min: 0 },
+  gtxDailyLimit: { label: 'Daily limit (requests)', min: 0 },
+  gtxRpm: { label: 'Max speed', min: 1, max: 120 },
+  officialDailyLimit: { label: 'Daily character limit', min: 0 },
+  officialMonthlyLimit: { label: 'Monthly character limit', min: 0 }
 };
 
-// Restore options when the popup opens
-function restoreOptions() {
-  chrome.storage.sync.get(DEFAULTS, (items) => {
-    document.getElementById('enabled').checked = items.enabled;
-    document.getElementById('color').value = items.color;
-    document.getElementById('apiKey').value = items.googleApiKey || '';
-    document.getElementById('gtxLimit').value = items.gtxDailyLimit;
-    document.getElementById('officialDailyLimit').value = items.officialDailyLimit;
-    document.getElementById('officialMonthlyLimit').value = items.officialMonthlyLimit;
-    document.getElementById('gtxRpm').value = items.gtxRpm;
-    
-    // Priority
-    document.getElementById('priority1').value = items.priority1;
-    document.getElementById('priority2').value = items.priority2;
-    document.getElementById('priority3').value = items.priority3;
-    
-    // Local LLM
-    document.getElementById('localUrl').value = items.localUrl;
-    document.getElementById('localModel').value = items.localModel;
-    document.getElementById('localPrompt').value = items.localPrompt;
+let statusTimer = null;
 
-    // Ignored Users
-    document.getElementById('ignoredUsers').value = items.ignoredUsers;
-
-    // Always update usage stats now
-    updateOfficialUsageStats(items.officialDailyLimit, items.officialMonthlyLimit);
-    updateGtxUsageStats(items.gtxDailyLimit);
-  });
+function showStatus(message, isError) {
+  clearTimeout(statusTimer);
+  const status = byId('status');
+  status.textContent = message;
+  status.style.color = isError ? '#ff5f56' : '#00f593';
+  if (!isError) statusTimer = setTimeout(() => { status.textContent = ''; }, 1500);
 }
 
-// Save options to chrome.storage
-function saveOptions() {
-  const enabled = document.getElementById('enabled').checked;
-  const color = document.getElementById('color').value;
-  const apiKey = document.getElementById('apiKey').value.trim();
-  const gtxLimit = parseInt(document.getElementById('gtxLimit').value, 10) || 1000;
-  const officialDailyLimit = parseInt(document.getElementById('officialDailyLimit').value, 10) || 50000;
-  const officialMonthlyLimit = parseInt(document.getElementById('officialMonthlyLimit').value, 10) || 500000;
-  const gtxRpm = parseInt(document.getElementById('gtxRpm').value, 10) || 12;
+async function restoreOptions() {
+  try {
+    const settings = await chrome.storage.sync.get(DEFAULTS);
+    byId('enabled').checked = settings.enabled;
+    for (const id of [...TEXT_FIELDS, ...Object.keys(NUMBER_FIELDS)]) byId(id).value = settings[id];
+    const { googleApiKey } = await chrome.storage.local.get({ googleApiKey: '' });
+    byId('apiKey').value = googleApiKey;
+    updateCostWarning();
+    await updateUsage();
+    byId('save').disabled = false;
+  } catch (error) {
+    console.error('Could not load settings:', error);
+    showStatus('Could not load settings. Close this window and try again.', true);
+  }
+}
 
-  const priority1 = document.getElementById('priority1').value;
-  const priority2 = document.getElementById('priority2').value;
-  const priority3 = document.getElementById('priority3').value;
-  
-  const localUrl = document.getElementById('localUrl').value.trim();
-  const localModel = document.getElementById('localModel').value.trim();
-  const localPrompt = document.getElementById('localPrompt').value.trim();
+// Reads the form. Throws an Error with a message for the user if something isn't valid.
+function readForm() {
+  const settings = { enabled: byId('enabled').checked };
+  for (const id of TEXT_FIELDS) settings[id] = byId(id).value.trim();
 
-  const ignoredUsers = document.getElementById('ignoredUsers').value;
+  for (const [id, { label, min, max = Number.MAX_SAFE_INTEGER }] of Object.entries(NUMBER_FIELDS)) {
+    const raw = byId(id).value.trim();
+    const number = raw === '' ? DEFAULTS[id] : Number(raw);
+    if (byId(id).validity.badInput || !Number.isInteger(number) || number < min || number > max) {
+      throw new Error(`${label} must be a whole number${max < Number.MAX_SAFE_INTEGER ? ` from ${min} to ${max}` : `, ${min} or more`}.`);
+    }
+    settings[id] = number;
+  }
 
-  // Basic validation (Google API keys are usually ~39 chars)
-  if (apiKey && apiKey.length < 20) {
-    const status = document.getElementById('status');
-    status.textContent = 'Invalid API Key format.';
-    status.style.color = '#ff5f56'; // Lighter red for dark mode
+  const apiKey = byId('apiKey').value.trim();
+  if (apiKey && apiKey.length < 20) throw new Error('That API key looks too short.');
+  if (settings.localUrl && !isAllowedLocalUrl(settings.localUrl)) {
+    throw new Error('The local server address must start with http://localhost or http://127.0.0.1.');
+  }
+  return { settings, apiKey };
+}
+
+async function saveOptions() {
+  let form;
+  try {
+    form = readForm();
+  } catch (error) {
+    showStatus(error.message, true);
     return;
   }
 
-  chrome.storage.sync.set(
-    {
-      enabled,
-      color,
-      googleApiKey: apiKey,
-      gtxDailyLimit: gtxLimit,
-      officialDailyLimit,
-      officialMonthlyLimit,
-      gtxRpm,
-      priority1,
-      priority2,
-      priority3,
-      localUrl,
-      localModel,
-      localPrompt,
-      ignoredUsers
-    },
-    () => {
-      // Update status to let user know options were saved.
-      const status = document.getElementById('status');
-      status.textContent = 'Settings saved.';
-      status.style.color = '#00f593'; // Lighter green for dark mode
-      
-      // Update bars immediately
-      updateOfficialUsageStats(officialDailyLimit, officialMonthlyLimit);
-      updateGtxUsageStats(gtxLimit);
-
-      setTimeout(() => {
-        status.textContent = '';
-      }, 1500);
-    }
-  );
-}
-
-function updateOfficialUsageStats(dailyLimit, monthlyLimit) {
-  chrome.storage.sync.get(['stats'], (result) => {
-    const stats = result.stats || { monthlyUsageChars: 0, dailyUsageChars: 0 };
-    
-    // Monthly Stats
-    const monthlyUsage = stats.monthlyUsageChars || 0;
-    const monthlyPct = Math.min((monthlyUsage / monthlyLimit) * 100, 100);
-    
-    updateBar('usage-bar', 'usage-text', monthlyUsage, monthlyLimit, monthlyPct);
-
-    // Daily Stats
-    const dailyUsage = stats.dailyUsageChars || 0;
-    const dailyPct = Math.min((dailyUsage / dailyLimit) * 100, 100);
-    
-    updateBar('official-daily-bar', 'official-daily-text', dailyUsage, dailyLimit, dailyPct);
-  });
-}
-
-function updateBar(barId, textId, usage, limit, percentage) {
-  const bar = document.getElementById(barId);
-  const text = document.getElementById(textId);
-  
-  if (!bar || !text) return;
-
-  bar.style.width = percentage + '%';
-  const remaining = Math.max(0, limit - usage);
-  text.textContent = `${usage.toLocaleString()} / ${limit.toLocaleString()} (Remaining: ${remaining.toLocaleString()})`;
-  
-  if (percentage >= 100) {
-    bar.style.backgroundColor = '#f44336'; // Red
-  } else if (percentage > 80) {
-    bar.style.backgroundColor = '#ff9800'; // Orange
-  } else {
-    if (barId === 'official-daily-bar') {
-        bar.style.backgroundColor = '#9c27b0'; // Purple base
-    } else {
-        bar.style.backgroundColor = '#4caf50'; // Green base
-    }
+  try {
+    await chrome.storage.sync.set(form.settings);
+    await chrome.storage.local.set({ googleApiKey: form.apiKey });
+  } catch (error) {
+    console.error('Could not save settings:', error);
+    const tooLong = /quota_?bytes/i.test(error.message);
+    showStatus(tooLong ? 'Not saved: the ignored users list or system prompt is too long.' : 'Not saved. Wait a minute and try again.', true);
+    return;
   }
+
+  for (const id of Object.keys(NUMBER_FIELDS)) byId(id).value = form.settings[id];
+  updateCostWarning();
+  showStatus('Settings saved.');
+  updateUsage();
 }
 
-function updateGtxUsageStats(limit) {
-  chrome.storage.sync.get(['gtxStats'], (result) => {
-    const stats = result.gtxStats || { dailyUsage: 0 };
-    const usage = stats.dailyUsage || 0;
-    const container = document.getElementById('gtx-usage-container');
-    
-    if (container) {
-      container.style.display = 'block'; 
-      
-      const percentage = Math.min((usage / limit) * 100, 100);
-      const bar = document.getElementById('gtx-usage-bar');
-      
-      bar.style.width = percentage + '%';
-      const remaining = Math.max(0, limit - usage);
-      document.getElementById('gtx-usage-text').textContent = `${usage.toLocaleString()} / ${limit.toLocaleString()} (Remaining: ${remaining.toLocaleString()})`;
-      
-      // Color logic for GTX bar
-      if (percentage >= 100) {
-        bar.style.backgroundColor = '#f44336'; // Red (Full)
-      } else if (percentage > 80) {
-        bar.style.backgroundColor = '#ff9800'; // Orange
-      } else {
-        bar.style.backgroundColor = '#2196F3'; // Blue
-      }
-    }
-  });
+// --- Usage bars ---
+
+async function updateUsage() {
+  const settings = await chrome.storage.sync.get(DEFAULTS);
+  const { usage: stored } = await chrome.storage.local.get('usage');
+  const usage = currentUsage(stored);
+  updateBar('gtx-hourly', usage.gtxTimestamps.length, settings.gtxHourlyLimit, '#2196F3');
+  updateBar('gtx-daily', usage.gtxDaily, settings.gtxDailyLimit, '#2196F3');
+  updateBar('official-daily', usage.officialDailyChars, settings.officialDailyLimit, '#9c27b0');
+  updateBar('official-monthly', usage.officialMonthlyChars, settings.officialMonthlyLimit, '#4caf50');
 }
 
-document.addEventListener('DOMContentLoaded', restoreOptions);
-document.getElementById('save').addEventListener('click', saveOptions);
+function updateBar(name, used, limit, color) {
+  const percentage = limit > 0 ? Math.min((used / limit) * 100, 100) : 0;
+  const bar = byId(`${name}-bar`);
+  bar.style.width = `${percentage}%`;
+  bar.style.backgroundColor = percentage >= 100 ? '#f44336' : percentage > 80 ? '#ff9800' : color;
+  byId(`${name}-text`).textContent = limit > 0
+    ? `${used.toLocaleString()} / ${limit.toLocaleString()} (Remaining: ${Math.max(0, limit - used).toLocaleString()})`
+    : 'Turned off';
+}
 
-// Close button functionality
-document.getElementById('closeBtn').addEventListener('click', () => {
-  // Post message to parent (content script) to close the iframe
+function updateCostWarning() {
+  byId('cost-warning').hidden = !(Number(byId('officialMonthlyLimit').value) > FREE_TIER_CHARS);
+}
+
+byId('save').addEventListener('click', saveOptions);
+byId('officialMonthlyLimit').addEventListener('input', updateCostWarning);
+byId('closeBtn').addEventListener('click', () => {
+  // The content script removes the iframe
   window.parent.postMessage({ type: 'close_translator_settings' }, '*');
 });
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.usage) updateUsage();
+});
+
+restoreOptions();
