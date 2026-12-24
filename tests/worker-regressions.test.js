@@ -149,7 +149,7 @@ test('new installs require local opt-in, upgrades keep the fallback unless expli
     assert.deepEqual(worker.requests.map((r) => r.engine), useLocal ? ['local'] : []);
     const restarted = startBackground(world, ok);
     assert.equal((await send(world, restarted)).success, useLocal);
-    assert.deepEqual(world.sync, { gtxDailyLimit: 0, ...saved });
+    assert.deepEqual(world.sync, { gtxDailyLimit: 0, ...saved, ...(previous && { detectLatin: false }) });
   }
 });
 
@@ -325,7 +325,11 @@ test('a wait over midnight consumes the next day’s allowance', async () => {
   const start = new Date(2026, 0, 10, 23, 59, 59).getTime();
   const world = createWorld({ start, sync: { gtxDailyLimit: 2 } });
   const worker = startBackground(world, ok);
-  const pending = ['一', '二', '三', '四'].map((text) => worker.translate(text));
+  const pending = [];
+  for (const text of ['一', '二', '三', '四']) {
+    pending.push(worker.translate(text));
+    await world.run(5200);
+  }
   await world.run();
   const answers = await Promise.all(pending);
   assert.equal(worker.requests.length, 3);

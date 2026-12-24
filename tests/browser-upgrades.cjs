@@ -97,6 +97,6 @@ async function upgrade(browser, previous) {
 
 (async () => {
   for (const browser of process.argv.slice(2)) {
-    for (const tag of ['v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of process.env.TAGS?.split(',') || ['v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

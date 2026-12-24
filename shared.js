@@ -69,11 +69,18 @@ function dayKey(date = new Date()) {
 }
 
 // Google's billing month runs on Pacific Time. Months are numbered from 0, as in v0.1.0.
+// Formatting a time zone is slow and limits are checked for every waiting line,
+// so keep the answer for the current quarter of an hour.
+let billingMonth = {};
 function billingMonthKey(date = new Date()) {
-  const [month, year] = date
-    .toLocaleString('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric' })
-    .split('/');
-  return `${Number(month) - 1}-${year}`;
+  const quarter = Math.floor(date / 900000);
+  if (billingMonth.quarter !== quarter) {
+    const [month, year] = date
+      .toLocaleString('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric' })
+      .split('/');
+    billingMonth = { quarter, key: `${Number(month) - 1}-${year}` };
+  }
+  return billingMonth.key;
 }
 
 // A backward clock change must not grant a second daily or monthly budget.

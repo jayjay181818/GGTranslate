@@ -4,7 +4,7 @@ GGTranslate adds translations next to messages in Twitch live chat, 7TV chat and
 
 ## Install or upgrade
 
-1. Download **GGTranslate-0.4.0.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.4.0) and extract it.
+1. Download **GGTranslate-0.5.0.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.5.0) and extract it.
 2. In Helium or Chrome, open `chrome://extensions` and enable **Developer mode**.
 3. For a new installation, choose **Load unpacked** and select the **GGTranslate** folder containing `manifest.json`. For an update, close old settings, replace the files in your existing folder and click the extension’s reload icon **once**. Keeping the same folder preserves the extension ID and device settings.
 4. Refresh Twitch tabs. Click the GGTranslate toolbar icon on any page and select **All settings** to open the standalone settings tab. **Save changes** or Ctrl+S applies your choices.
@@ -13,18 +13,18 @@ Upgrades retain the existing order, keys, usage and limits. The old default thir
 
 ## Quick controls
 
-On a Twitch channel or replay, click the toolbar icon. **Translate #channel** changes that channel’s rule immediately, preserving the rest of your allow or exclude list. The global translation switch still takes precedence. Select **Auto-detect** to remove a language hint.
+Click the toolbar icon to see whether an engine is ready and, for Free Google, how many requests are left this hour. An **!** on the icon means nothing can translate. The panel explains why and, for a limit or pause, when it ends. On a Twitch channel or replay, **Translate #channel** changes that channel’s rule immediately, preserving the rest of your allow or exclude list. The global translation switch still takes precedence. Select **Auto-detect** to remove a language hint.
 
-A channel hint supplies a source language for otherwise ambiguous text, such as short Japanese messages. It does not override a confident detection, language exclusions or the plain Latin switch. It is most useful with the on-device translator or TranslateGemma. An online engine can still detect the source independently.
+A channel hint supplies a source language for otherwise ambiguous text, such as short Japanese messages. It does not override a confident detection, language exclusions or the plain Latin switch. A hint for a language with its own script is ignored for lines written only in Latin letters. It is most useful with the on-device translator or TranslateGemma. An online engine can still detect the source independently.
 
 ## Choose where chat goes
 
 On a fresh install, **Free Google** is first, **Google Cloud** is second and requires a key, and the target is English. A new engine is added at the end. Under **Engines**, use the up and down arrows to move it, or **Remove** to exclude it. An unavailable engine, a failed request or a limit can send the same text to the next configured engine. A successful translation ends the process.
 
-- **Helium.** The tested Helium 159 build supports the local language filter. Its on-device Translator API was unavailable. Use Free Google for a quick start, Azure or Google Cloud for busy chats, or a local LLM for offline use.
+- **Helium.** The tested Helium 159 build supports the local language filter. Its on-device Translator API was unavailable. Use Free Google for a quick start, Azure or Google Cloud for shorter waits in busy chats, or a local LLM for offline use.
 - **Chrome.** For browser translation, add **On-device translator**, prepare your language pairs, move it to the top and save. A missing pack can trigger your next configured engine.
 - **Local only.** This switch is specific to this device. It blocks Google, Azure and the DeepL helper, including their test buttons. It leaves installed browser packs, the local dictionary and your configured loopback LLM available. Prepare packs first and use a server you trust. GGTranslate cannot control whether another program forwards text online.
-- **Busy chat backup.** Off by default. Under **Engines**, put Free Google first and choose one of your other selected engines as the backup. While waiting for the next Free Google time slot, GGTranslate can send eligible text to that engine. This can send messages online and increase paid usage. The choice stays on this device. Limits, Local only and the usual order on failures still apply. Set it to **Off** to return to normal spacing.
+- **Busy chat backup.** Off by default. Under **Engines**, put Free Google first and choose one of your other selected engines as the backup. While waiting for the next Free Google time slot, GGTranslate can send eligible text to that engine. A local model works beside Free Google, one message at a time. A backup is skipped if its last response took longer than waiting would. This can send messages online and increase paid usage. The choice stays on this device. Limits, Local only and the usual order on failures still apply. Set it to **Off** to return to normal spacing.
 - **Check filters.** In **Usage & tests**, expand **Would this message translate?** to try an example against the current filters, dictionary and any current channel hint. This check does not save the text or contact a translation provider. It cannot guarantee a working engine or remaining quota.
 - **Usage & tests.** Save changes, choose a test language and press **Test**. A fixed sample greeting goes only to that engine and counts towards its limits. A paused engine can be retried here, except during a Free Google block. Last response times and attempts cover the current browser session.
 
@@ -34,7 +34,7 @@ Disabling translation, changing a route or switching on Local only cancels pendi
 
 ### Free Google
 
-This unofficial endpoint needs no API key and can change or stop working. Defaults are 99 attempts per rolling hour, 1,000 per local day and 12 per minute. Requests are spaced five seconds apart at this speed. Blocks, redirects and HTML error pages cause a 15-minute pause. Refused attempts count. Each request carries a single message.
+This unofficial endpoint needs no API key and can change or stop working. Defaults are 99 attempts per rolling hour, 1,000 per local day and 12 per minute. Requests are at least five seconds apart at this speed. After a burst of 20, they are spread out so the hourly cap lasts the whole hour, about 46 seconds apart by default. A higher hourly cap shortens that wait but makes a block more likely. Caps below 80 are used up without spreading. Blocks, redirects and HTML error pages cause a 15-minute pause. Refused attempts count. Each request carries up to 40 waiting messages, up to 5,000 characters in total.
 
 ### On-device translator
 
@@ -85,22 +85,22 @@ try {
 
 Set an hourly, daily, monthly or total cap to zero to turn off the associated engine. GGTranslate reserves quota before dispatch and stops that engine if the write fails. For conservative counting it uses JavaScript string lengths, so some characters may count twice. The counters are estimates, not a billing statement.
 
-Google Cloud, Azure and DeepL can group up to ten waiting messages and 5,000 characters when they reach the same provider. Each message has its own array entry. Batching saves round trips. Providers still count the text. A response with the wrong number of entries is rejected. The other engines translate individual messages.
+Free Google, Google Cloud and Azure can group up to 40 waiting messages and 5,000 characters when they reach the same provider. DeepL groups up to ten. Each message has its own entry. Batching saves round trips. Providers still count the text. A response with the wrong number of entries is rejected. The on-device translator and local models translate individual messages.
 
 ## Chat rules
 
-- **Language detection.** English targets retain the existing filter by default. A letter outside plain A–Z, including an accented letter or a single character such as `草`, qualifies. Turn on **Detect plain Latin text** for phrases like `hola amigos`. Other targets also check English. The extension uses local script and phrase rules, Chromium’s detector and an installed browser detector where available. Short and mixed messages can be ambiguous. **Languages I read** skips recognised languages, and the target language is skipped automatically.
+- **Language detection.** With an English target, a letter outside plain A–Z qualifies, including a single character such as `草`. **Detect plain Latin text** adds phrases like `hola amigos`. It is on for new installations, while an upgrade keeps its earlier choice. Likely English, text faces and single plain words are skipped on your device. An unclear line, including some English, can go to your engine. If Google, Azure or DeepL reports a language you already read, its translation is hidden. Other targets also check English. The extension uses local script and phrase rules, Chromium’s detector and an installed browser detector where available. Short and mixed messages can be ambiguous. **Languages I read** skips recognised languages, and the target language is skipped automatically.
 - **Channels & chat.** Open the toolbar button from Twitch to toggle that channel, or use **All except listed** or **Only listed** with comma- or line-separated logins. With a nonempty list, unknown channels wait for identification. Only listed with an empty list translates no channels. Add ignored logins or display names with optional `@` prefixes.
 - **Chat dictionary.** Enable matching for a chosen target language. Enter one `phrase = translation` per line, for example `8888 = applause`. The whole message must match, ignoring case. Dictionary matches avoid network requests.
-- **Visibility.** Joining or returning to a chat checks the ten most recent rows. Hidden tabs cancel pending work. Repeats share requests and up to 500 answers are kept in worker memory. The queue keeps ten fresh messages and stops starting attempts after one minute. When Free Google is first and four or more lines are waiting, it favours recent chat. Excess messages can be dropped. Busy chat backup requires explicit selection.
-- **Display.** Choose a translation colour and whether to show engine names. Hover over a translation to see the engine, response time and wait before the successful attempt, or cache status.
-- **Interruptions.** A temporary notice explains a provider failure, including when a pause or hourly or daily limit clears. Save a corrected engine setup to retry recent failed lines. Rows that disappear or change release their pending requests. Work that has already reached a provider may still count.
+- **Visibility.** Joining or returning to a chat checks the ten most recent rows. Hidden tabs cancel pending work. Repeats share requests and up to 500 answers are kept in worker memory. The queue keeps the 40 newest messages, or ten when the next engine translates one at a time, and stops starting attempts after one minute. Excess messages can be dropped. Busy chat backup requires explicit selection.
+- **Display.** Choose a translation colour and whether to show engine names. The default pink is darker on Twitch’s light theme. Hover over a translation to see the engine, response time and wait before the successful attempt, or cache status.
+- **Interruptions.** A temporary notice explains a provider failure, including when a pause or hourly or daily limit clears. Save a corrected engine setup to retry recent failed lines. After an update, refresh open Twitch tabs when asked. Rows that disappear or change release their pending requests. Work that has already reached a provider may still count.
 
 ## Privacy and development
 
 Synced preferences include the engine order, language rules, channel rules, language hints, ignored chatters, dictionary, local address, model and prompt. Keep secrets out of these fields. Google Cloud and Azure keys, the Local only switch, busy chat backup, relay permission and usage counts stay in local extension storage. This is not a password vault. Session diagnostics contain counts, timings and error categories. GGTranslate does not persist a transcript of chat.
 
-In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.4.0), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.4.0/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
+In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.5.0), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.5.0/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
 
 ## License
 

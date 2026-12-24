@@ -1,6 +1,9 @@
-// One writer for all engines, including manual tests. Jobs keep their own
-// waiters, engine cursor and fallback history even inside a shared request.
-const MAX_QUEUE = 10;
+// One dispatcher handles every engine that has a budget. Slow on-device work can
+// run beside it when it is a busy chat backup or a manual test. Jobs keep their
+// own waiters, engine cursor and fallback history even inside a shared request.
+const MAX_QUEUE = 40;
+// An engine that answers one line at a time could never catch up with more.
+const MAX_SINGLE_QUEUE = 10;
 const MAX_WAITERS = 500;
 const MAX_WAIT_MS = 60000;
 const MAX_BATCH_CHARS = 5000;
@@ -9,9 +12,11 @@ const CANCELLED = { success: false, skipped: 'cancelled' };
 const OVERFLOW = { success: false, skipped: 'overflow' };
 const requestQueue = [];
 const translationCache = new Map();
-let activeJobs = [];
-let activeRequest;
+const runs = new Set();
+let wake;
 let processing = false;
+
+const runningJobs = () => [...runs].flatMap((run) => run.jobs);
 
 function accept(job, waiter) {
   if (!settings) return true;
@@ -36,7 +41,7 @@ function enqueue(input, waiter) {
       remember(key, cached);
       return waiter.sendResponse({ ...cached, cached: true });
     }
-    const match = [...activeJobs, ...requestQueue].find((job) => !job.test && job.key === key && job.waiters.length);
+    const match = [...runningJobs(), ...requestQueue].find((job) => !job.test && job.key === key && job.waiters.length);
     if (match) {
       if (match.waiters.length >= MAX_WAITERS) match.waiters.shift().sendResponse(OVERFLOW);
       match.waiters.push(waiter);
@@ -47,14 +52,17 @@ function enqueue(input, waiter) {
   if (job.test) requestQueue.unshift(job);
   else requestQueue.push(job);
   trimQueue();
+  wake?.();
   processQueue();
 }
 
 function trimQueue() {
   // A partially processed batch owns its place until its own fallbacks
-  // finish. Limit the separate backlog of untouched lines to ten.
+  // finish. Limit the separate backlog of untouched lines.
   const waiting = requestQueue.filter((job) => !job.retry);
-  while (waiting.length > MAX_QUEUE) {
+  const next = settings && engineOrder(settings).find((engine) => !findProblem(engine, 1));
+  const limit = next && !PROVIDERS[next].batch ? MAX_SINGLE_QUEUE : MAX_QUEUE;
+  while (waiting.length > limit) {
     const index = waiting.findIndex((job) => !job.test);
     const oldest = waiting.splice(index < 0 ? waiting.length - 1 : index, 1)[0];
     requestQueue.splice(requestQueue.indexOf(oldest), 1);
@@ -68,7 +76,7 @@ function finish(job, response) {
 }
 
 function cancelJobs(matches) {
-  for (const job of [...activeJobs, ...requestQueue]) {
+  for (const job of [...runningJobs(), ...requestQueue]) {
     job.waiters = job.waiters.filter((waiter) => {
       if (!matches(waiter)) return true;
       waiter.sendResponse(CANCELLED);
@@ -76,7 +84,7 @@ function cancelJobs(matches) {
     });
     if (!job.waiters.length && requestQueue.includes(job)) requestQueue.splice(requestQueue.indexOf(job), 1);
   }
-  if (!activeJobs.some((job) => job.waiters.length)) activeRequest?.abort();
+  for (const run of runs) if (!run.jobs.some((job) => job.waiters.length)) run.controller.abort();
 }
 
 function remember(key, result) {
@@ -106,15 +114,18 @@ function reportProblem(job) {
   const retryAt = shown?.retryAt || pauseEnd;
   const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.reason) : 'setup';
   finish(job, { success: false, error: message, issue, retryAt, routeToken });
+  updateBadge();
 }
 
 // This opt-in only covers the spacing between Free Google requests. Quotas,
 // missing keys, Local only and failed requests still follow normal priority.
+// Skip a backup that is busy, or was slower last time than simply waiting.
 function busyBackup(job, order) {
   const backup = device.busyEngine;
-  return !job.test && order[0] === 'gtx' && order.indexOf(backup) > 0 &&
-    gtxDelay() > 0 && !findProblem('gtx', job.text.length) &&
-    !findProblem(backup, job.text.length, job.source) ? backup : null;
+  const delay = gtxDelay();
+  return !job.test && order[0] === 'gtx' && order.indexOf(backup) > 0 && delay > 0 &&
+    !findProblem('gtx', job.text.length) && !findProblem(backup, job.text.length, job.source) &&
+    ![...runs].some((run) => run.engine === backup) && (stats[backup]?.ms || 0) < delay ? backup : null;
 }
 
 function nextEngine(job) {
@@ -132,8 +143,8 @@ function nextEngine(job) {
     }
     if (!job.test && dictionaryResponse(job, (result) => finish(job, result))) return;
     job.remaining = job.test ? [job.test] : engineOrder(settings);
-    const backup = busyBackup(job, job.remaining);
-    if (backup) job.remaining = [backup, ...job.remaining.filter((e) => e !== backup)];
+    job.backup = busyBackup(job, job.remaining);
+    if (job.backup) job.remaining = [job.backup, ...job.remaining.filter((e) => e !== job.backup)];
   }
   while (job.remaining.length) {
     const engine = job.remaining[0];
@@ -145,84 +156,136 @@ function nextEngine(job) {
   reportProblem(job);
 }
 
+// An untouched line has not committed to an engine. Reconsider the usual order
+// when its turn arrives, before spending a backup's allowance.
+function reconsider(job) {
+  if (job.retry) return;
+  job.remaining = undefined;
+  job.problems = [];
+}
+
+const takeOut = (job) => requestQueue.splice(requestQueue.indexOf(job), 1);
+
 // Never batch through a user's preferred engine. A candidate must independently
 // have reached the same provider, and fit in its remaining aggregate allowance.
 function collect(engine, first) {
   const jobs = [first];
-  if (!PROVIDERS[engine].batch || first.test) return jobs;
+  const size = PROVIDERS[engine].batch;
+  if (!size || first.test) return jobs;
   let chars = first.text.length;
   for (const other of [...requestQueue]) {
-    if (jobs.length >= MAX_QUEUE) break;
-    if (other.test || other.retry !== first.retry) continue;
+    if (jobs.length >= size) break;
+    if (other.test) continue;
     const next = nextEngine(other);
     if (next) {
       const total = chars + other.text.length;
       if (engine !== next || total > MAX_BATCH_CHARS || limitProblem(engine, total)) {
-        // A batch may outlast the spacing timer. Reconsider untouched jobs
-        // when their turn arrives, before spending a backup's allowance.
-        if (!other.retry && device.busyEngine) {
-          other.remaining = undefined;
-          other.problems = [];
-        }
+        reconsider(other);
         continue;
       }
       chars = total;
       jobs.push(other);
     }
-    requestQueue.splice(requestQueue.indexOf(other), 1);
+    takeOut(other);
   }
   return jobs;
 }
 
-function deliver(job, raw, engine, ms) {
+// Pick the first line that can be sent now. Lines waiting for a Free Google slot
+// stay in the queue, so they can share it and never hold up other engines.
+function nextRun() {
+  for (const job of [...requestQueue]) {
+    const engine = nextEngine(job);
+    if (engine === 'gtx' && gtxDelay(!job.test) > 0) {
+      reconsider(job);
+      continue;
+    }
+    takeOut(job);
+    if (!engine) continue;
+    const beside = DEVICE_ENGINES.has(engine) && Boolean(job.test || job.backup === engine);
+    return { engine, beside, jobs: collect(engine, job), controller: new AbortController() };
+  }
+}
+
+function waitForSlot() {
+  const delay = Math.min(...requestQueue.map((job) => gtxDelay(!job.test)));
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, Math.max(1, delay));
+    function done() {
+      clearTimeout(timer);
+      wake = undefined;
+      resolve();
+    }
+    wake = done;
+  });
+}
+
+// A line that looked foreign here can turn out to be in a language the reader
+// knows. Keep any line with letters from another script, as it may be mixed.
+function alreadyReadable(job, detected) {
+  const source = baseLanguage(detected);
+  if (job.test || !skipLanguage(settings, source)) return false;
+  return source !== settings.targetLanguage || !/(?!\p{Script=Latin})\p{L}/u.test(chatSample(job.text));
+}
+
+function deliver(job, answer, engine, ms) {
   if (!job.waiters.length) return;
+  const raw = answer?.text;
   const result = typeof raw === 'string' && raw.trim().slice(0, 1000);
   if (!result) {
     job.problems.push({ engine, reason: typeof raw === 'string' ? 'empty answer' : 'unexpected answer' });
     return;
   }
-  const translation = result.toLowerCase() === job.text.toLowerCase() ? '' : result;
+  const same = result.toLowerCase() === job.text.toLowerCase();
+  const translation = same || alreadyReadable(job, answer.detected) ? '' : result;
   const response = { success: true, translation, engine, ms };
   if (!job.test) remember(job.key, response);
   finish(job, { ...response, waitMs: Math.max(0, Date.now() - job.queuedAt - ms) });
 }
 
-function takeNext() {
-  const first = requestQueue[0];
-  const order = engineOrder(settings);
-  // In a sustained Free Google backlog, spend the next slot on current chat.
-  // Keep short queues, paid batches, manual tests and fallback order intact.
-  if (requestQueue.length >= 4 && !first.retry && !first.test &&
-      order[0] === 'gtx' && !busyBackup(first, order) &&
-      !findProblem('gtx', 1) && usage.gtxTimestamps?.length) {
-    return requestQueue.pop();
-  }
-  return requestQueue.shift();
-}
-
-async function dispatch(engine, signal) {
-  if (engine === 'gtx') await waitForGtxTurn(signal);
-  if (signal.aborted) return;
-  for (const job of activeJobs) job.remaining.shift();
-  const problem = findProblem(engine, 1);
-  if (problem) {
-    for (const job of activeJobs) job.problems.push({ engine, ...problem });
-    return;
-  }
+async function dispatch({ engine, jobs, controller: { signal } }) {
+  for (const job of jobs) job.remaining.shift();
   const start = Date.now();
   try {
-    const reply = await sendReserved(engine, activeJobs, signal);
+    const reply = await sendReserved(engine, jobs, signal);
     if (signal.aborted || !reply) return;
     const ms = Math.max(0, Date.now() - start);
     reply.jobs.forEach((job, index) => deliver(job, reply.answers[index], engine, ms));
-    const incomplete = reply.answers.some((answer) => typeof answer !== 'string' || !answer.trim());
+    const incomplete = reply.answers.some((answer) => typeof answer?.text !== 'string' || !answer.text.trim());
     record(engine, reply.jobs.length, ms, incomplete ? 'Incomplete response' : '');
   } catch (error) {
     if (signal.aborted) return;
     const reason = error instanceof EngineError ? error.message : 'could not connect';
-    record(engine, activeJobs.length, Math.max(0, Date.now() - start), reason);
+    record(engine, jobs.length, Math.max(0, Date.now() - start), reason);
     if (error.pause) await pause(engine);
-    for (const job of activeJobs) job.problems.push({ engine, reason });
+    for (const job of jobs) job.problems.push({ engine, reason });
+  }
+}
+
+async function perform(run) {
+  runs.add(run);
+  try {
+    await dispatch(run);
+    // Failed items retain their next engine and their own earlier errors.
+    const retry = run.jobs.filter((job) => job.waiters.length);
+    for (const job of retry) job.retry = true;
+    // After a large batch fails, a one-line engine only takes the newest lines.
+    const single = retry.filter((job) => {
+      const next = job.remaining.find((engine) => !findProblem(engine, 1, job.source));
+      return next && !PROVIDERS[next].batch;
+    });
+    for (const job of single.slice(0, -MAX_SINGLE_QUEUE)) reportProblem(job);
+    requestQueue.unshift(...retry.filter((job) => job.waiters.length));
+    trimQueue();
+  } catch {
+    for (const job of run.jobs) finish(job, { success: false, error: 'Translation failed' });
+  } finally {
+    runs.delete(run);
+    updateBadge();
+    if (run.beside) {
+      wake?.();
+      processQueue();
+    }
   }
 }
 
@@ -234,31 +297,18 @@ async function processQueue() {
       while (requestQueue.length) finish(requestQueue.shift(), { success: false, error: 'Could not load settings' });
       return;
     }
+    trimQueue();
     // A clock correction must age out even if the hourly bucket is full.
     if (usage.gtxTimestamps?.some((t) => t > Date.now())) {
       usage = currentUsage(usage);
       await saveUsage().catch(() => console.warn('Could not save clock correction'));
     }
     while (requestQueue.length) {
-      const first = takeNext();
-      activeJobs = [first];
-      try {
-        const engine = nextEngine(first);
-        if (!engine) continue;
-        activeJobs = collect(engine, first);
-        activeRequest = new AbortController();
-        await dispatch(engine, activeRequest.signal);
-        // Failed items retain their next engine and their own earlier errors.
-        const retry = activeJobs.filter((job) => job.waiters.length);
-        for (const job of retry) job.retry = true;
-        requestQueue.unshift(...retry);
-        trimQueue();
-      } catch {
-        for (const job of activeJobs) finish(job, { success: false, error: 'Translation failed' });
-      } finally {
-        activeJobs = [];
-        activeRequest = undefined;
-      }
+      const run = nextRun();
+      if (run) {
+        const work = perform(run);
+        if (!run.beside) await work;
+      } else if (requestQueue.length) await waitForSlot();
     }
   } finally {
     processing = false;

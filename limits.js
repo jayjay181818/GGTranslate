@@ -1,4 +1,5 @@
-// Only the serial dispatcher may modify usage. Status checks take a snapshot.
+// Only the main dispatcher may modify usage. The side lane is limited to
+// on-device engines, which have no budget. Status checks take a snapshot.
 function limitProblem(engine, chars) {
   const counts = currentUsage(usage);
   const off = { reason: 'turned off', notSetUp: true };
@@ -49,27 +50,32 @@ function findProblem(engine, chars, source) {
     const maxPause = PROVIDERS[engine].maxPause;
     if (maxPause && pausedUntil[engine] - Date.now() > maxPause) pause(engine);
     const minutes = Math.ceil((pausedUntil[engine] - Date.now()) / 60000);
-    return { reason: `paused after an error, retrying in ${minutes} min` };
+    return { reason: `paused after an error, retrying in ${minutes} min`, retryAt: pausedUntil[engine] };
   }
   return null;
 }
 
-function gtxDelay() {
-  const last = currentUsage(usage).gtxTimestamps.at(-1) || 0;
-  return last + 60000 / Math.max(1, Math.min(settings.gtxRpm, 120)) - Date.now();
-}
-
-function waitForGtxTurn(signal) {
-  const delay = gtxDelay();
-  if (delay > 0) return new Promise((resolve) => {
-    function done() {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', done);
-      resolve();
-    }
-    const timer = setTimeout(done, delay);
-    signal.addEventListener('abort', done, { once: true });
-  });
+// Allow a burst of 20 requests, then refill slowly enough for the hourly cap to
+// last the whole hour. Waiting lines share the next request. Manual tests skip
+// the refill, but not the minimum spacing or the cap itself.
+const GTX_BURST = 20;
+function gtxDelay(paced = true) {
+  const now = Date.now();
+  // Keep counting attempts from a clock that has since moved back.
+  const sent = (usage.gtxTimestamps || []).filter((t) => t > now - ONE_HOUR_MS).map((t) => Math.min(t, now));
+  if (!sent.length) return 0;
+  const spacing = sent.at(-1) + 60000 / Math.max(1, Math.min(settings.gtxRpm, 120)) - now;
+  const refill = (settings.gtxHourlyLimit - GTX_BURST) / ONE_HOUR_MS;
+  // With a low cap, lines would go stale before the next slot. Just use it up.
+  if (!paced || refill * MAX_WAIT_MS < 1) return Math.max(0, spacing);
+  let ready = GTX_BURST;
+  let last = sent[0];
+  for (const at of sent) {
+    ready = Math.min(GTX_BURST, ready + (at - last) * refill) - 1;
+    last = at;
+  }
+  ready = Math.min(GTX_BURST, ready + (now - last) * refill);
+  return Math.max(0, spacing, ready >= 1 ? 0 : Math.ceil((1 - ready) / refill));
 }
 
 function saveUsage() {

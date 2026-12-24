@@ -11,9 +11,11 @@ test('only messages with foreign letters are translated', () => {
     '草', 'я', 'sí', 'cafe\u0301', 'año', '你好！', 'gg ㅋ']) {
     assert.equal(check(text), true, text);
   }
-  for (const text of ['gg', 'gg 😀', 'nice play \u{E0000}', 'don’t “worry”', 'LUL ❤️', 'hola amigos', '1️⃣', '🇯🇵', '']) {
-    assert.equal(check(text), false, text);
-  }
+  const noise = ['gg', 'gg 😀', 'nice play \u{E0000}', 'don’t “worry”', 'LUL ❤️', '1️⃣', '🇯🇵', ''];
+  for (const text of noise) assert.equal(check(text), false, text);
+  assert.equal(check('hola amigos'), true);
+  run('settings.detectLatin = false');
+  for (const text of ['hola amigos', ...noise]) assert.equal(check(text), false, text);
 });
 
 test('the ignore list accepts commas, CRLF, newlines, spaces, capitals and @', () => {
@@ -101,7 +103,8 @@ test('quick hide/show and off/on requeue pending lines once and ignore older cal
     chat.show(true);
     assert.equal(chat.requests.filter((m) => m.type === 'translate').length, 2);
     assert.deepEqual(chat.line.spans.map((span) => span.textContent), [' (new)']);
-    assert.equal(chat.line.spans[0].style.color, '#ff69b4');
+    // The stylesheet supplies the default colour for each Twitch theme.
+    assert.equal(chat.line.spans[0].style.color, '');
   }
 });
 

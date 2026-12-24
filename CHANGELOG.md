@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-24
+
+### Added
+- Free Google now sends up to 40 waiting messages in one request. After a burst of 20 requests, it spreads the rest over the hour so a busy chat keeps translating instead of stopping. In a very busy chat, a message can wait up to about 46 seconds.
+- The toolbar panel shows which engine is ready and how many Free Google requests are left. If nothing can translate, the toolbar icon shows **!** and the panel explains why and when translation resumes.
+- After GGTranslate is updated, open Twitch tabs show a message asking you to refresh them.
+
+### Changed
+- **Detect plain Latin text** now recognises most Spanish, Portuguese, French, German and similar chat. It is on by default for new installations. It skips likely English on your device, but an unclear message, including some English, can go to your chosen engine. Upgrades keep their previous choice.
+- Google, Azure and DeepL report the language they find. GGTranslate uses it to hide translations of languages you already read.
+- Up to 40 messages can wait when the next engine accepts batches, and Google Cloud and Azure take up to 40 at a time. Engines that translate one message at a time keep the ten newest.
+- The default translation colour is darker on Twitch’s light theme.
+
+### Fixed
+- Correcting a key or engine setting now lifts its pause and retries recent failed lines even if the extension was asleep when you saved.
+- A slow local model used as **Busy chat backup** no longer holds up Free Google. It is skipped when it was slower last time than waiting for the next request. Testing a slow local engine no longer blocks chat.
+- English messages containing a text face or an accented word, such as “I love Pokémon”, are usually skipped without using a request.
+
+### Upgrading
+- Replace files in the same unpacked folder, reload the extension once and refresh Twitch. Keys, usage, limits and engine order are preserved. To translate more Latin-script chat, turn on **Detect plain Latin text** under **Translation**.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

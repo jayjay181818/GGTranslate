@@ -47,14 +47,14 @@ test('a busy chat keeps only the newest messages', async () => {
   const world = createWorld();
   const background = startBackground(world, offline);
   const responses = await sendAll(world, background, numbered(50));
-  assert.ok(responses.filter((r) => r.skipped === 'overflow').length >= 39);
-  assert.ok(responses.at(-1).success);
-  assert.ok(Math.max(...responses.filter((r) => r.success).map((r) => r.took)) <= 61000);
+  assert.deepEqual(responses.map((r) => r.skipped === 'overflow'), Array.from({ length: 50 }, (_, i) => i < 10));
+  assert.deepEqual(background.requests.map((r) => r.text), [numbered(50).slice(10)]);
+  assert.deepEqual(responses.slice(10).map((r) => r.translation), numbered(50).slice(10).map((text) => 'EN ' + text));
 });
 
 test('messages that waited over a minute are dropped', async () => {
-  const world = createWorld({ sync: { gtxRpm: 2 } });
-  const responses = await sendAll(world, startBackground(world, offline), numbered(6));
+  const world = createWorld({ sync: { priority1: 'local' } });
+  const responses = await sendAll(world, startBackground(world, () => ({ delay: 25000 })), numbered(6));
   assert.ok(responses.some((r) => r.skipped === 'stale'));
 });
 
@@ -68,7 +68,7 @@ test('repeated messages are only requested once', async () => {
 
 test('an unchanged result is not shown', async () => {
   const world = createWorld();
-  const background = startBackground(world, () => ({ json: [[['Café là', '']]] }));
+  const background = startBackground(world, () => ({ json: [['Café là', 'fr']] }));
   const [response] = await sendAll(world, background, ['café là']);
   assert.deepEqual([response.success, response.translation], [true, '']);
 });
@@ -82,8 +82,10 @@ test('switching off, hiding the tab and closing it all stop queued messages', as
   for (const [name, action] of Object.entries(actions)) {
     const world = createWorld();
     const background = startBackground(world, offline);
-    const pending = Promise.all(numbered(6).map((text) => background.translate(text)));
+    const first = background.translate('첫째');
     await world.run(1000);
+    const pending = Promise.all([first, ...numbered(5).map((text) => background.translate(text))]);
+    await world.run(100);
     action(background);
     await world.run();
     const responses = await pending;

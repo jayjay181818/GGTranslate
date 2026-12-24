@@ -21,6 +21,25 @@ function display(settings, saved = false) {
     'Translation is off globally. Turn it on in All settings.', !settings.enabled);
 }
 
+// Show this on every page. A limit can stop translation long after its chat
+// notice has faded.
+async function showRoute() {
+  const status = await chrome.runtime.sendMessage({ type: 'route_status' }).catch(() => null);
+  if (!status || status.state === 'off') return;
+  const line = get('route');
+  if (status.state === 'ready') {
+    line.textContent = 'Ready · ' + status.message +
+      (status.limit ? ` · ${status.left} of ${status.limit} requests left this hour` : '');
+    return;
+  }
+  const time = status.retryAt && new Date(status.retryAt).toLocaleString([], {
+    ...(new Date(status.retryAt).toDateString() !== new Date().toDateString() && { weekday: 'short' }),
+    hour: '2-digit', minute: '2-digit'
+  });
+  line.className = 'warning';
+  line.textContent = (time ? `Paused until ${time} · ` : 'Not translating · ') + status.message;
+}
+
 async function save(event) {
   const enabled = get('channel').checked;
   const hint = get('source').value;
@@ -63,7 +82,9 @@ async function load() {
   const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = current?.id;
   channel = tabId == null ? '' : await identify();
-  if (!channel) return feedback('Open a Twitch channel or replay for quick controls.');
+  if (!channel) {
+    return feedback('Open a Twitch channel or replay for quick controls. Already on one? Refresh the tab to reconnect GGTranslate.');
+  }
   const state = await chrome.storage.sync.get({ ...CONTENT_DEFAULTS, sourceHints: {} });
   for (const [code, name] of Object.entries(LANGUAGES)) get('source').add(new Option(name, code));
   get('login').textContent = 'Translate #' + channel;
@@ -72,4 +93,5 @@ async function load() {
   get('controls').hidden = get('controls').disabled = false;
 }
 
+showRoute();
 load().catch(() => feedback('Could not read channel settings. Try again.', true));

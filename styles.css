@@ -1,8 +1,13 @@
 .pink-translation {
-  /* Default color fallback, but JS will override inline */
+  /* Used for the default colour. A chosen colour is set inline. */
   color: #ff69b4;
   font-weight: bold !important;
   margin-left: 5px;
+}
+
+/* The default pink is too pale to read on Twitch's light theme. */
+.tw-root--theme-light .pink-translation {
+  color: #c2186b;
 }
 
 .pink-translation.gg-show-engine[data-gg-engine]::after {
@@ -27,4 +32,9 @@
   background: #201c26;
   box-shadow: 0 3px 16px #0004;
   font: 500 13px/1.45 system-ui, sans-serif;
+}
+
+.ggtranslate-notice.gg-stays {
+  pointer-events: auto;
+  cursor: pointer;
 }

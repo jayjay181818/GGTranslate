@@ -33,12 +33,17 @@ test('an English greeting does not suppress the foreign part of a message', asyn
   assert.equal(await classify('神回'), 'ja');
 });
 
-test('an unreliable Latin guess cannot trigger a provider and reliable predictions are normalised', async () => {
-  for (const text of ['gg wp', 'Nice!', 'LOL 😂', 'https://example.test/日本語', '@준수', '  !song 다음', '🎉 8888']) {
+test('noise and likely English stay on the device, and uncertain lines keep a usable guess', async () => {
+  for (const text of ['Nice!', 'I love Pokémon', 'that café scene was so good', 'idk ¯\\_(ツ)_/¯', 'ಠ_ಠ bro what', 'he is so bad at this game']) {
+    assert.equal(await classifier({ prediction: 'cs' }).classify(text), 'en', text);
+  }
+  for (const text of ['gg wp', 'jajaja', '༼ つ ◕_◕ ༽つ', 'ʕ•ᴥ•ʔ', '(ง •̀_•́)ง', 'LOL 😂', 'https://example.test/日本語', '@준수', '  !song 다음', '🎉 8888']) {
     assert.equal(await classifier().classify(text), null);
   }
   assert.equal(await classifier({ detectLatin: false }).classify('hola amigos'), null);
-  assert.equal(await classifier({ prediction: 'ceb' }).classify('amazing play today'), null);
+  assert.equal(await classifier({ prediction: 'ceb' }).classify('amazing play today'), 'en');
+  assert.equal(await classifier({ prediction: 'ceb' }).classify('ang galing mo naman'), '');
+  assert.equal(await classifier({ prediction: 'es' }).classify('que buena jugada'), 'es');
   assert.equal(await classifier({ reliable: true, prediction: 'pt-BR' }).classify('como voce esta hoje'), 'pt');
   assert.equal(await classifier({ prediction: 'en', targetLanguage: 'fr' }).classify('what are we doing now'), 'en');
   assert.equal(await classifier({ prediction: 'und' }).classify('café'), '');
@@ -56,7 +61,7 @@ test('a prepared language detector is used only when available, without triggeri
     };
   }
   const offline = classifier({ detector: mock('downloadable') });
-  assert.equal(await offline.classify('come stai oggi'), null);
+  assert.equal(await offline.classify('come stai oggi'), 'es');
   assert.equal(offline.calls(), 1);
   assert.equal(created, 0);
   const ready = classifier({ detector: mock('available') });
@@ -92,7 +97,8 @@ test('channel hints only fill uncertain sources and respect existing filters', a
   assert.equal(classify('初見', hint({ foo: 'ja' }, 'foo')), 'ja');
   assert.equal(classify('안녕하세요', 'ja'), 'ko');
   assert.equal(classify('!song 神回', 'ja'), null);
-  assert.equal(classify('normal english line', 'ja'), null);
+  assert.equal(classify('uncertain plain words', 'ja'), '');
+  assert.equal(classify('uncertain plain words', 'es'), 'es');
   assert.equal(await run("resolveLanguage(planLanguage('初見', CONTENT_DEFAULTS, 'ja'), async () => ({isReliable:true,languages:[{language:'zh',percentage:100}]}))"), 'zh');
 });
 

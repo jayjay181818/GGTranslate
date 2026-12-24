@@ -1,7 +1,7 @@
 // Shared language and channel rules. No network calls or downloaded code.
 const CONTENT_DEFAULTS = {
   enabled: true, color: '#ff69b4', ignoredUsers: '', channelMode: 'exclude', channels: '',
-  detectLatin: false, targetLanguage: 'en', skippedLanguages: '', showEngine: false,
+  detectLatin: true, targetLanguage: 'en', skippedLanguages: '', showEngine: false,
   slangEnabled: false, slangDictionary: '草 = lol\nㅋㅋㅋ = hahaha\n8888 = applause', slangTarget: 'en'
 };
 
@@ -108,6 +108,35 @@ function languageHint(text) {
 
 const FOREIGN_LETTER = /(?![A-Za-z])\p{L}/u;
 
+// The browser detector calls ordinary English chat Welsh, Danish or Hausa. Look
+// for common English words first. Words that other languages share count half.
+const ENGLISH_WORDS = new Set((
+  'the this that these those there they them their then than what when where which who whos why how with without ' +
+  'would wont wouldnt was were wasnt isnt arent aint dont doesnt didnt cant couldnt shouldnt im ive ill its youre ' +
+  'youve hes shes theyre thats whats lets gonna wanna gotta gimme kinda i you your yours he she we my mine our his ' +
+  'her is are am be been being have has had having does could should must and but of to from by about into after ' +
+  'before again off out up down just really very too only even still already never always ever now here back like ' +
+  'love need know think see look watch play playing played games streamer streaming dude guys guy boys girl lmao ' +
+  'omg wtf idk tbh ngl imo rn pls plz please thanks thank hello yes yeah yep nope not got getting going coming ' +
+  'came make made makes take took say said says tell told give let keep feel win won winning lose losing killed ' +
+  'dead good bad best better worst worse nice great clean crazy insane sick awesome amazing funny sad happy hard ' +
+  'easy new old first last next time today tomorrow tonight day night music more most much many some any every ' +
+  'everyone anyone someone nobody something anything nothing thing things people two way actually literally ' +
+  'imagine skill issue high low health right top window').split(' '));
+const SHARED_WORDS = new Set((
+  'no a me on in at do did done can will one for or so over go gone come game song chat bro man boss die kill lost ' +
+  'hate want hi hey lol stream clip old cool fr top all sub raid level mid fight gun').split(' '));
+
+// A hint for one of these can't explain a line written only in Latin letters.
+const OTHER_SCRIPTS = new Set(['ar', 'bg', 'zh', 'el', 'he', 'hi', 'ja', 'ko', 'ru', 'th', 'uk']);
+
+function looksEnglish(text, share) {
+  const words = text.toLowerCase().replace(/[’']/g, '').match(/\p{L}+/gu) || [];
+  const strong = words.filter((word) => ENGLISH_WORDS.has(word)).length;
+  const weak = words.filter((word) => SHARED_WORDS.has(word)).length;
+  return strong > 0 && (strong + weak / 2) / words.length >= share;
+}
+
 // Helium exposes chrome.i18n even where Chrome's newer models aren't present.
 // Only consult the richer API if the browser already has a detector available.
 // During chat, never call create() for a model that would need a download.
@@ -134,13 +163,16 @@ async function detectLocally(sample) {
 }
 
 // Strip non-message text before either the live burst cap or language detection.
+// Faces borrow letters from many scripts, such as ¯\_(ツ)_/¯ and ༼ つ ◕_◕ ༽つ. Drop
+// a bracketed group only if it has a drawing character and no ordinary word.
+const FACE_GROUP = /[¯\\_/ヽノﾉづつง٩╯┻━┳ლ]*\s*([(（༼])([^()（）༼༽]{1,24})[)）༽]\s*[¯\\_/ノﾉづつง۶╯彡┻━┳︵ლ]*/gu;
+const FACE_MARK = /[ಠಥຈ◕•°͜͡ʖω‿﹏╥ᴥ益｡´｀\x60≧≦^]/u;
 function chatSample(text) {
-  const sample = text.normalize('NFC').replace(/(?:https?:\/\/|www\.|@)\S+/giu, ' ').trim();
-  if (!/\p{L}/u.test(sample) || /^![\w-]+(?:\s|$)/.test(sample)) return '';
-  // A single Japanese letter can be a real message. Only reject whole faces.
-  if (/^[ಠಥ눈]_+[ಠಥ눈]$/u.test(sample) ||
-      /^[¯\\_\/]*\((?:ツ|ノ[ಠಥ]益[ಠಥ]|[´｀・ω\x60]+|\s*͡°\s*͜ʖ\s*͡°\s*)\)[¯\\_\/ノ彡┻━┳]*$/u.test(sample)) return '';
-  return sample;
+  const sample = text.normalize('NFC').replace(/(?:https?:\/\/|www\.|@)\S+/giu, ' ')
+    .replace(FACE_GROUP, (face, open, inside) =>
+      inside.trim() === 'ツ' || (FACE_MARK.test(inside) && !/\p{L}{3}/u.test(inside.replace(/[ಠಥຈʖω益ᴥノ]/gu, ' '))) ? ' ' : face)
+    .replace(/ʕ[^\sʔ]{1,8}ʔ|[ಠಥ눈][_.ʖ益]+[ಠಥ눈]/gu, ' ').trim();
+  return !/\p{L}/u.test(sample) || /^![\w-]+(?:\s|$)/.test(sample) ? '' : sample;
 }
 
 // Only start detector work for rows that survive the live burst cap.
@@ -153,11 +185,15 @@ function planLanguage(text, settings, hintSource = '') {
   const hint = languageHint(sample);
   if (hint) return hint;
   const words = sample.match(/\p{L}+/gu) || [];
-  const looksLikeSentence = words.length >= 2 && words.join('').length >= 10;
-  if (!foreign && !looksLikeSentence) return hintSource && words.join('').length >= 5 && words.length >= 2 ? hintSource : null;
-  // Most short Latin chat is slang. Only send uncertain Latin sentences when
-  // translating from likely English to another target, never automatically to English.
-  const fallback = hintSource || (foreign || settings.targetLanguage !== 'en' ? '' : null);
+  // Accents also appear in English, as in Pokémon, but one English word in a
+  // short line does not outweigh them.
+  const latin = /^[\p{Script=Latin}\P{L}]+$/u.test(sample);
+  if (latin && looksEnglish(sample, foreign ? 0.55 : 0.3)) return 'en';
+  // One plain word is usually a name, an emote or slang.
+  if (!foreign && (words.length < 2 || words.join('').length < 6)) return null;
+  // An empty source leaves an uncertain line to the engine. Providers report the
+  // language they find, so English that got this far is not shown.
+  const fallback = latin && OTHER_SCRIPTS.has(hintSource) ? '' : hintSource;
   return (detect) => detectSample(sample, foreign, fallback, detect);
 }
 
@@ -173,9 +209,9 @@ function detectSample(sample, foreign, fallback, detect) {
     const code = baseLanguage(best.language);
     if (isReliable && best.percentage >= 75) return code;
     if (!foreign && code === 'en' && best.percentage >= 90) return 'en';
-    // CLD marks even short single-script words as unreliable. Only use a weak
-    // prediction to disambiguate a known script, never to approve plain ASCII.
-    if (foreign && best.percentage >= 90 &&
+    // CLD marks almost all chat as unreliable. Its best guess is still useful
+    // for choosing between languages that share a script.
+    if (best.percentage >= 90 &&
         (/\p{Script=Cyrillic}/u.test(sample) && ['ru', 'uk', 'bg'].includes(code) ||
          /\p{Script=Latin}/u.test(sample) && code !== 'en' && Object.hasOwn(LANGUAGES, code))) return code;
     return fallback;

@@ -37,7 +37,7 @@ async function translateOnDevice([{ source, text }], signal) {
       return chrome.runtime.sendMessage({ type: 'model_translate', id, source, target: settings.targetLanguage, text });
     })]);
     if (result?.error) throw new EngineError(result.error);
-    return [result?.translation];
+    return [{ text: result?.translation }];
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);

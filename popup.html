@@ -54,7 +54,7 @@
             <input id="skippedLanguages" type="hidden">
           </details>
           <label class="row switch">
-            <span><strong>Detect plain Latin text</strong><small id="latin-help">Include phrases like “hola amigos”. Uncertain short messages are skipped to conserve requests.</small></span>
+            <span><strong>Detect plain Latin text</strong><small id="latin-help">Include phrases like “hola amigos”. Likely English and single words are skipped on this device. An unclear message can still be sent to your engine.</small></span>
             <input id="detectLatin" type="checkbox" role="switch">
           </label>
         </div>
@@ -136,7 +136,7 @@
           </details>
           <details class="row" id="config-gtx">
             <summary><strong>Free Google</strong><span class="muted">No key</span></summary>
-            <p>This unofficial endpoint may stop working. Requests are spaced evenly and pause for 15 minutes if Google blocks them.</p>
+            <p>This unofficial endpoint may stop working. Each request carries up to 40 waiting messages. After 20 quick requests, the rest are spread over the hour. Requests pause for 15 minutes if Google blocks them.</p>
             <div class="grid three">
               <label>Hourly requests<input id="gtxHourlyLimit" type="number" min="0"></label>
               <label>Daily requests<input id="gtxDailyLimit" type="number" min="0"></label>

@@ -1,11 +1,12 @@
 // Providers are selected explicitly. Only APIs with per-item array responses
-// can receive a batch. Local LLM, browser and GTX always get one line.
+// can receive a batch. Local LLM and browser always get one line. The DeepL
+// helper accepts ten lines, and it is updated separately from the extension.
 const PROVIDERS = {
   browser: { send: translateOnDevice, maxPause: 60000 },
-  gtx: { send: translateFree, maxPause: 15 * 60000 },
-  official: { send: translateCloud, batch: true, maxPause: 5 * 60000 },
-  azure: { send: translateAzure, batch: true, maxPause: 5 * 60000 },
-  deepl: { send: translateDeepL, batch: true, maxPause: 5 * 60000 },
+  gtx: { send: translateFree, batch: 40, maxPause: 15 * 60000 },
+  official: { send: translateCloud, batch: 40, maxPause: 5 * 60000 },
+  azure: { send: translateAzure, batch: 40, maxPause: 5 * 60000 },
+  deepl: { send: translateDeepL, batch: 10, maxPause: 5 * 60000 },
   local: { send: translateLocal, maxPause: 60000 }
 };
 
@@ -73,12 +74,17 @@ function post(body, headers = {}) {
   return { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) };
 }
 
-async function translateFree([job], signal) {
+// Each answer is a translation and the language the provider detected. That
+// second opinion lets deliver() hide lines the reader already understands.
+async function translateFree(jobs, signal) {
   const target = { zh: 'zh-CN', he: 'iw' }[settings.targetLanguage] || settings.targetLanguage;
-  const endpoint = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=`;
-  const data = await requestJson('gtx', endpoint + encodeURIComponent(job.text), {}, signal);
-  if (!Array.isArray(data?.[0])) throw new EngineError('unexpected answer');
-  return [data[0].map((part) => typeof part?.[0] === 'string' ? part[0] : '').join('')];
+  const data = await requestJson('gtx', `https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl=${target}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: jobs.map((job) => 'q=' + encodeURIComponent(job.text)).join('&')
+  }, signal);
+  if (!Array.isArray(data)) throw new EngineError('unexpected answer');
+  return data.map((row) => ({ text: row?.[0], detected: row?.[1] }));
 }
 
 async function translateCloud(jobs, signal) {
@@ -86,7 +92,7 @@ async function translateCloud(jobs, signal) {
   const q = jobs.length === 1 ? jobs[0].text : jobs.map((job) => job.text);
   const data = await requestJson('official', 'https://translation.googleapis.com/language/translate/v2',
     post({ q, target, format: 'text' }, { 'X-Goog-Api-Key': device.googleApiKey }), signal);
-  return data?.data?.translations?.map((row) => row?.translatedText);
+  return data?.data?.translations?.map((row) => ({ text: row?.translatedText, detected: row?.detectedSourceLanguage }));
 }
 
 async function translateAzure(jobs, signal) {
@@ -95,14 +101,14 @@ async function translateAzure(jobs, signal) {
   if (settings.azureRegion) headers['Ocp-Apim-Subscription-Region'] = settings.azureRegion;
   const data = await requestJson('azure', `${AZURE_ORIGIN}/translate?api-version=3.0&to=${to}`,
     post(jobs.map(({ text }) => ({ Text: text })), headers), signal);
-  return data?.map((row) => row?.translations?.[0]?.text);
+  return data?.map((row) => ({ text: row?.translations?.[0]?.text, detected: row?.detectedLanguage?.language }));
 }
 
 async function translateDeepL(jobs, signal) {
   const target = { en: 'EN-US', pt: 'PT-BR', no: 'NB', zh: 'ZH-HANS' }[settings.targetLanguage] || settings.targetLanguage.toUpperCase();
   const data = await requestJson('deepl', 'http://127.0.0.1:17863/translate',
     post({ text: jobs.map((job) => job.text), target_lang: target }), signal);
-  return data?.translations?.map((row) => row?.text);
+  return data?.translations?.map((row) => ({ text: row?.text, detected: row?.detected_source_language }));
 }
 
 function localMessages({ text, source }) {
@@ -139,5 +145,5 @@ async function translateLocal([job], signal) {
   if (choice.finish_reason === 'length' || /<\/?(?:think|thinking|reasoning|analysis)\b/i.test(answer)) {
     throw new EngineError('incomplete answer');
   }
-  return [answer];
+  return [{ text: answer }];
 }

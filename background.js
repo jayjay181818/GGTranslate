@@ -21,6 +21,13 @@ let stats = {};
 // Before 0.2.1, not saving any settings meant Local LLM was the third engine.
 // Use a device-only flag so this upgrade doesn't opt in another installation.
 chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
+  // Latin detection became the default in 0.5.0. It can send more chat to an
+  // online engine, so an existing installation has to choose it.
+  if (reason === 'update' && /^0\.[1-4]\./.test(previousVersion)) {
+    chrome.storage.sync.get('detectLatin').then(({ detectLatin }) => {
+      if (detectLatin === undefined) return chrome.storage.sync.set({ detectLatin: false });
+    }).catch((error) => console.warn('Could not keep the language filter:', error));
+  }
   if (reason === 'update' && ['0.1.0', '0.2.0'].includes(previousVersion)) {
     chrome.storage.sync.get('priority3').then(({ priority3 }) => {
       if (priority3 === undefined) return chrome.storage.local.set({ legacyLocalFallback: true });
@@ -66,11 +73,12 @@ async function loadState() {
     // Only aggregate diagnostics survive worker sleep. Never persist chat text.
     stats = (await chrome.storage.session.get('engineStats').catch(() => ({}))).engineStats || {};
   }
+  updateBadge();
 }
 
-function effectiveSettings() {
-  const offline = device.offlineOnly !== undefined && device.offlineOnly !== false;
-  return resolveSettings(savedSettings, device.legacyLocalFallback, offline);
+function effectiveSettings(saved = savedSettings, local = device) {
+  const offline = local.offlineOnly !== undefined && local.offlineOnly !== false;
+  return resolveSettings(saved, local.legacyLocalFallback, offline);
 }
 
 // v0.1.0 kept the API key and usage counts in synced storage. Move them to this computer.
@@ -118,6 +126,37 @@ function scheduleRecovery() {
   }, 150);
 }
 
+// Keep a lasting sign that nothing can translate, since the chat notice fades.
+let badge;
+function updateBadge() {
+  const status = routeStatus();
+  const text = status.state === 'blocked' ? '!' : '';
+  if (badge === text || !chrome.action?.setBadgeText) return;
+  badge = text;
+  Promise.all([
+    chrome.action.setBadgeText({ text }),
+    chrome.action.setBadgeBackgroundColor({ color: '#b45309' }),
+    chrome.action.setTitle({ title: text ? `GGTranslate · ${status.message}` : 'GGTranslate' })
+  ]).catch(() => { badge = undefined; });
+}
+
+function routeStatus() {
+  if (!settings.enabled) return { state: 'off' };
+  const checks = engineOrder(settings).map((engine) => ({ engine, problem: findProblem(engine, 1) }));
+  const ready = checks.find(({ problem }) => !problem);
+  if (ready) {
+    const left = ready.engine === 'gtx' && Math.max(0, settings.gtxHourlyLimit - currentUsage(usage).gtxTimestamps.length);
+    return { state: 'ready', message: ENGINE_NAMES[ready.engine], ...(ready.engine === 'gtx' && { left, limit: settings.gtxHourlyLimit }) };
+  }
+  const shown = checks.find(({ problem }) => !problem.notSetUp) || checks[0];
+  if (!shown) return { state: 'blocked', message: 'No translation engine selected' };
+  const times = checks.map(({ problem }) => problem.retryAt).filter(Boolean);
+  return {
+    state: 'blocked', message: `${ENGINE_NAMES[shown.engine]}: ${shown.problem.reason}`,
+    ...(times.length && { retryAt: Math.min(...times) })
+  };
+}
+
 function invalidate() {
   translationCache.clear();
   cancelJobs(() => true);
@@ -129,9 +168,30 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const changed = fields.filter((key) => changes[key]);
   if (!changed.length) return;
   settingsRevision++;
-  if (!settings) return;
+  if (!settings) {
+    // Saving often wakes a sleeping worker. The new values are loaded with the
+    // rest of its state, but a pause saved earlier must still be lifted. Lines
+    // that arrived meanwhile already use the new settings, so keep them.
+    ensureReady().then((ready) => ready && settingsChanged(changes, changed, area, scheduleRecovery));
+    return;
+  }
   const target = area === 'sync' ? savedSettings : device;
-  const previous = settings;
+  for (const key of changed) {
+    if (changes[key].newValue === undefined) delete target[key];
+    else target[key] = changes[key].newValue;
+  }
+  settings = effectiveSettings();
+  settingsChanged(changes, changed, area);
+});
+
+// The previous values come from the event, so this also works after a restart.
+function settingsChanged(changes, changed, area, refresh = invalidate) {
+  const before = { ...(area === 'sync' ? savedSettings : device) };
+  for (const key of changed) {
+    if (changes[key].oldValue === undefined) delete before[key];
+    else before[key] = changes[key].oldValue;
+  }
+  const previous = area === 'sync' ? effectiveSettings(before) : effectiveSettings(savedSettings, before);
   // A first save writes empty key fields and unchecked switches explicitly.
   // Treat those as unchanged. A malformed privacy guard still fails closed.
   const deviceValue = (key, value) => {
@@ -140,12 +200,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     return Object.values(SECRET_KEYS).includes(key) ? '' : false;
   };
   const different = area === 'sync' ? [] : changed.filter((key) =>
-    deviceValue(key, target[key]) !== deviceValue(key, changes[key].newValue));
-  for (const key of changed) {
-    if (changes[key].newValue === undefined) delete target[key];
-    else target[key] = changes[key].newValue;
-  }
-  settings = effectiveSettings();
+    deviceValue(key, before[key]) !== deviceValue(key, changes[key].newValue));
   for (const key of Object.keys(DEFAULTS)) {
     if (settings[key] !== previous[key]) different.push(key);
   }
@@ -154,11 +209,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (different.some((key) => ['localUrl', 'localModel', 'localPrompt', 'localPreset'].includes(key))) resume('local');
   if (different.includes('relayEnabled')) resume('deepl');
   if (different.some((key) => !['showEngine', 'color', 'legacyLocalFallback', 'channels', 'channelMode'].includes(key))) {
-    invalidate();
+    refresh();
   } else if (different.some((key) => ['channels', 'channelMode'].includes(key))) {
     cancelJobs((waiter) => waiter.channel !== undefined && !allowedChannel(settings, waiter.channel));
   }
-});
+  updateBadge();
+}
 
 function permissionChanged({ origins }, allowed) {
   if (!origins?.includes(AZURE_PERMISSION.origins[0])) return;
@@ -212,6 +268,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     scheduleRecovery();
     sendResponse(true);
     return;
+  }
+  if (request.type === 'route_status' && sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL('quick.html')) {
+    ensureReady().then((ready) => {
+      if (ready) updateBadge();
+      sendResponse(ready ? routeStatus() : null);
+    });
+    return true;
   }
   // Only our standalone settings page can ask for diagnostics or send a test.
   if (!['engine_status', 'engine_test'].includes(request.type) || sender.id !== chrome.runtime.id ||

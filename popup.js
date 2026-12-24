@@ -133,7 +133,7 @@ function renderOrder(backup = byId('busyEngine').value) {
   busy.value = [...busy.options].some((opt) => opt.value === backup) ? backup : '';
   byId('busy-help').textContent = busy.disabled ?
     'Put Free Google first and add another engine to use this option.' :
-    'On this device, send messages to the chosen engine between Free Google requests. This can use paid quota. Local only and limits still apply.';
+    'On this device, send messages to the chosen engine between Free Google requests when it is likely to answer sooner. This can use paid quota. Local only and limits still apply.';
 }
 
 function preview() {
@@ -153,7 +153,7 @@ function preview() {
   result.textContent = `(${SAMPLES[target]})` + (byId('showEngine').checked && route.length ? ' · ' + ENGINE_NAMES[route[0]] : '');
   result.hidden = !byId('enabled').checked || !route.length;
   document.querySelector('.sample p span').textContent = target === 'ja' ? 'Hello everyone' : 'こんにちは！';
-  byId('latin-help').textContent = target === 'en' ? 'Include phrases like “hola amigos”. Uncertain short messages are skipped to conserve requests.' :
+  byId('latin-help').textContent = target === 'en' ? 'Include phrases like “hola amigos”. Likely English and single words are skipped on this device. An unclear message can still be sent to your engine.' :
     'Latin text is also checked for English when your target is not English.';
   byId('detectLatin').disabled = target !== 'en';
   byId('cost-warning').hidden = Number(byId('officialMonthlyLimit').value) <= FREE_TIER_CHARS;
@@ -227,7 +227,7 @@ async function checkSample() {
     if (prefs.targetLanguage === 'en' && !prefs.detectLatin && !FOREIGN_LETTER.test(chatSample(text))) {
       return show('Skipped because Detect plain Latin text is off.');
     }
-    return show('Skipped because the phrase is too short to identify confidently.');
+    return show('Skipped because a single plain word is usually a name, an emote or slang.');
   }
   const source = await resolveLanguage(plan, detectLocally);
   if (source === null) return show('Skipped because the language is uncertain.');

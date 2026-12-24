@@ -12,7 +12,7 @@ test('a toolbar channel exclusion releases only matching waiters and retains oth
   await world.run();
   assert.equal((await first).skipped, 'cancelled');
   assert.ok((await other).success && (await queued).success);
-  assert.equal(requests.length, 2);
+  assert.deepEqual(requests.map((r) => r.text), [['공유', '다른']]);
   assert.equal((await worker.translate('공유', 1, { channel: 'alice' })).skipped, 'filtered');
 });
 
@@ -393,7 +393,7 @@ test('a full waiting queue does not evict an active failure, a batch fallback or
     if (order.length === 1) assert.match(results[0].error, /too many requests/);
     else assert.ok(results.every((r) => r.engine === order[1]), JSON.stringify(results));
     assert.equal((await Promise.all(waiting)).length, 10);
-    for (const request of requests) assert.ok([request.text].flat().length <= 10);
+    for (const request of requests) assert.ok([request.text].flat().length <= 40);
   }
 });
 
@@ -418,7 +418,7 @@ test('materialising unchanged synced defaults and changing display colours keeps
   const result = worker.translate('before');
   await world.run(10);
   await worker.set({ targetLanguage: 'en', gtxRpm: 12, enabled: true, channels: '',
-    detectLatin: false, officialMonthlyLimit: 495000, color: '#abcdef', showEngine: true });
+    detectLatin: true, officialMonthlyLimit: 495000, color: '#abcdef', showEngine: true });
   await world.run();
   assert.ok((await result).success);
   assert.ok((await send('before'))[0].cached);

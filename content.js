@@ -12,6 +12,8 @@ const AUTHORS = ['.chat-author__display-name', '.chat-author__intl-login', '[dat
 const OUTPUT = '.pink-translation, .translation-failure';
 const REJECTED_TEXT = 'a, .mention-fragment, .chat-line__message--emote, .seventv-chat-user, .emote-token, ' + OUTPUT;
 const CATCH_UP = 10;
+// Matches the worker's queue, so a raid or a hype moment reaches one request.
+const LIVE_BURST = 40;
 let settings = { ...CONTENT_DEFAULTS, enabled: false };
 let ignoredUsers = new Set();
 let dictionary = new Map();
@@ -96,6 +98,21 @@ function clearNotices() {
   notice = noticeTimer = undefined;
 }
 
+function showNotice(text) {
+  notice?.remove();
+  if (noticeTimer) clearTimeout(noticeTimer);
+  notice = document.createElement('div');
+  notice.className = 'ggtranslate-notice';
+  notice.setAttribute('role', 'status');
+  notice.textContent = text;
+  document.body.appendChild(notice);
+}
+
+function paint(span) {
+  // The stylesheet picks a readable default for the light and dark themes.
+  span.style.color = settings.color === CONTENT_DEFAULTS.color ? '' : settings.color;
+}
+
 function showProblem(response) {
   const error = response?.error || 'Translation failed';
   const key = response?.issue || error;
@@ -105,14 +122,8 @@ function showProblem(response) {
   outages.set(key, retry || Infinity);
   noticeRoute = response?.routeToken;
   if (!document.body) return;
-  notice?.remove();
-  if (noticeTimer) clearTimeout(noticeTimer);
-  notice = document.createElement('div');
-  notice.className = 'ggtranslate-notice';
-  notice.setAttribute('role', 'status');
   const time = retry && new Date(retry).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  notice.textContent = 'GGTranslate · ' + error + (time ? ' · Retry at ' + time : ' · Check settings');
-  document.body.appendChild(notice);
+  showNotice('GGTranslate · ' + error + (time ? ' · Retry at ' + time : ' · Check settings'));
   noticeTimer = setTimeout(() => notice?.remove(), 8000);
 }
 
@@ -121,7 +132,7 @@ function append(node, text, response) {
   const span = document.createElement('span');
   span.className = 'pink-translation';
   span.textContent = ` (${text})`;
-  span.style.color = settings.color;
+  paint(span);
   if (response.engine) {
     const name = { official: 'Google Cloud', gtx: 'Free Google', local: 'Local LLM', browser: 'On-device',
       azure: 'Azure', deepl: 'DeepL', dictionary: 'Dictionary' }[response.engine];
@@ -215,7 +226,7 @@ function scan(nodes, catchingUp = false) {
   // Joining still looks back exactly ten rows. During live bursts, ineligible
   // lines must not push translations out. Also clear stale output on reused rows.
   const candidates = catchingUp ? rows.slice(-CATCH_UP) : rows;
-  candidates.map(prepareRow).filter(Boolean).slice(-CATCH_UP).forEach(processMessageNode);
+  candidates.map(prepareRow).filter(Boolean).slice(-LIVE_BURST).forEach(processMessageNode);
 }
 
 function catchUp() {
@@ -287,11 +298,20 @@ function watchChat() {
   catchUp();
 }
 
+// The page keeps this old script after an update, but it can no longer reach the
+// extension. Only a refresh loads the new one, so say so until it is dismissed.
+let stopped = false;
 function stop() {
   clearNotices();
   observer?.disconnect();
   clearInterval(chatCheck);
   pending.clear();
+  if (stopped || !settings.enabled || !chatContainer || !document.body) return;
+  stopped = true;
+  showNotice('GGTranslate was updated or turned off · Refresh this tab to translate chat');
+  notice.classList.add('gg-stays');
+  notice.title = 'Dismiss';
+  notice.addEventListener('click', ({ currentTarget }) => currentTarget.remove());
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -312,7 +332,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (changed.includes('color') || changed.includes('showEngine')) {
     document.querySelectorAll('.pink-translation').forEach((span) => {
-      span.style.color = settings.color;
+      paint(span);
       span.classList.toggle('gg-show-engine', settings.showEngine);
     });
   }
@@ -332,6 +352,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 document.addEventListener('visibilitychange', () => {
+  if (stopped) return;
   if (document.hidden) cancelPending();
   else {
     watchChat();

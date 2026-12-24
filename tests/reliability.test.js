@@ -40,7 +40,7 @@ function chat(world, worker, settings = {}) {
   return { add, remove, rendered, notices };
 }
 
-test('one hour of steady chat shows one quota notice and resumes when the oldest slot expires', async () => {
+test('one hour of steady chat shares paced requests and stays under the cap', async () => {
   const world = createWorld();
   const worker = startBackground(world, () => ({}));
   const page = chat(world, worker);
@@ -48,13 +48,29 @@ test('one hour of steady chat shows one quota notice and resumes when the oldest
     page.add(['こんにちは ' + i]);
     await world.run(4000);
   }
-  assert.equal(page.rendered.length, 99);
+  assert.ok(page.rendered.length >= 880, String(page.rendered.length));
+  assert.equal(page.notices.length, 0);
+  assert.ok(worker.requests.length <= 99);
+  for (const { at } of worker.requests) {
+    assert.ok(worker.requests.filter((r) => r.at > at - 3600000 && r.at <= at).length <= 99);
+  }
+});
+
+test('a low hourly cap is used up quickly, shows one notice and resumes when the oldest slot expires', async () => {
+  const world = createWorld({ sync: { gtxHourlyLimit: 40, gtxRpm: 15 } });
+  const worker = startBackground(world, () => ({}));
+  const page = chat(world, worker);
+  for (let i = 0; i < 900; i++) {
+    page.add(['こんにちは ' + i]);
+    await world.run(4000);
+  }
+  assert.equal(page.rendered.length, 40);
   assert.equal(page.notices.length, 1);
   assert.match(page.notices[0], /hourly limit reached.*Retry at/);
-  assert.equal(worker.requests.length, 99);
+  assert.equal(worker.requests.length, 40);
   page.add(['こんにちは again']);
   await world.run(1000);
-  assert.equal(page.rendered.length, 100);
+  assert.equal(page.rendered.length, 41);
 });
 
 test('one block produces one notice across all countdown minutes, then a new block can notify', async () => {
@@ -76,9 +92,11 @@ test('removed rows never spend an unsent slot, including a row waiting on the ra
   const world = createWorld();
   const worker = startBackground(world, () => ({}));
   const page = chat(world, worker);
+  page.add(['こんにちは']);
+  await world.run(250);
   const rows = page.add(Array.from({ length: 10 }, (_, i) => 'こんにちは ' + i));
   await world.run(250);
-  page.remove(rows.slice(1));
+  page.remove(rows);
   await world.run();
   assert.equal(worker.requests.length, 1);
   assert.equal(world.local.usage.gtxDaily, 1);
@@ -104,7 +122,7 @@ test('commands, faces, mentions and skipped languages cannot evict a useful live
   const page = chat(world, worker, { skippedLanguages: 'ja', detectLatin: true });
   page.add([['hola', ' amigos'], '안녕', ...Array(3).fill(['こんにちは', '!song 次', '@준수', '¯\\_(ツ)_/¯', 'ಠ_ಠ']).flat()]);
   await world.run();
-  assert.deepEqual(worker.requests.map((r) => r.text), ['hola amigos', '안녕']);
+  assert.deepEqual(worker.requests.map((r) => r.text), [['hola amigos', '안녕']]);
 });
 
 test('ambiguous ideographs and mixed Latin messages can reach a detector', async () => {
@@ -119,7 +137,7 @@ test('ambiguous ideographs and mixed Latin messages can reach a detector', async
   assert.equal(plan('你好'), 'zh');
 });
 
-test('a sustained Free Google backlog favours recent lines without paid overflow', async () => {
+test('a sustained Free Google backlog shares slots without paid overflow', async () => {
   const world = createWorld({ local: { googleApiKey: 'fixture' } });
   const worker = startBackground(world, () => ({}));
   const pending = [];
@@ -129,9 +147,9 @@ test('a sustained Free Google backlog favours recent lines without paid overflow
   }
   await world.run();
   const answers = (await Promise.all(pending)).filter((r) => r.success);
-  assert.ok(answers.length >= 60);
+  assert.equal(answers.length, 75);
   assert.ok(answers.every((r) => r.engine === 'gtx' && r.took === r.waitMs + r.ms));
-  assert.ok(answers.sort((a, b) => a.took - b.took)[Math.floor(answers.length / 2)].took < 10000);
+  assert.ok(Math.max(...answers.map((r) => r.took)) < 50000);
 });
 
 test('new and extended legacy prompt templates follow non-English targets', async () => {

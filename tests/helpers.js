@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const clone = (value) => JSON.parse(JSON.stringify(value));
+const clone = (value) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 
 function createWorld({ sync = {}, local = {}, start = Date.UTC(2026, 0, 15, 20) } = {}) {
   const timers = [];
@@ -65,9 +65,12 @@ function startBackground(world, respond) {
     async set(items) {
       await world.onWrite?.(name, items);
       if (name === 'local' && world.failLocalWrites) throw new Error('disk full');
-      const changes = Object.fromEntries(Object.keys(items).map((k) => [k, { newValue: clone(items[k]) }]));
+      const old = world[name];
+      const changes = Object.fromEntries(Object.keys(items)
+        .filter((k) => !(k in old) || JSON.stringify(old[k]) !== JSON.stringify(items[k]))
+        .map((k) => [k, { ...(k in old && { oldValue: clone(old[k]) }), newValue: clone(items[k]) }]));
       Object.assign(world[name], clone(items));
-      listeners.storage?.(changes, name);
+      if (Object.keys(changes).length) listeners.storage?.(changes, name);
     },
     async remove(keys) { keys.forEach((k) => delete world[name][k]); },
     async setAccessLevel(options) {
@@ -99,8 +102,10 @@ function startBackground(world, respond) {
     async fetch(url, options) {
       const engine = url.includes('translate.googleapis.com') ? 'gtx' : url.includes('translation.googleapis.com') ? 'official' :
         url.includes('microsofttranslator.com') ? 'azure' : url.includes('127.0.0.1:17863') ? 'deepl' : 'local';
-      const body = options.body && JSON.parse(options.body);
-      const text = engine === 'gtx' ? new URL(url).searchParams.get('q') : engine === 'official' ? body.q :
+      const form = engine === 'gtx' && new URLSearchParams(options.body).getAll('q');
+      const body = !form && options.body && JSON.parse(options.body);
+      // A single free line stays a string, like a single Google Cloud line.
+      const text = form ? (form.length === 1 ? form[0] : form) : engine === 'official' ? body.q :
         engine === 'azure' ? body.map((row) => row.Text) : engine === 'deepl' ? body.text : body.messages.at(-1).content;
       const request = { engine, url, options, text, at: world.now };
       requests.push(request);
@@ -108,7 +113,7 @@ function startBackground(world, respond) {
       await world.wait(delay, options.signal);
       if (networkError) throw new TypeError('Failed to fetch');
       const answers = {
-        gtx: [[[`EN ${text}`, text]], null, 'ko'],
+        gtx: [text].flat().map((item) => [`EN ${item}`, 'ko']),
         official: { data: { translations: [text].flat().map((item) => ({ translatedText: `EN ${item}` })) } },
         azure: [text].flat().map((item) => ({ translations: [{ text: `EN ${item}` }] })),
         deepl: { translations: [text].flat().map((item) => ({ text: `EN ${item}` })) },
@@ -137,8 +142,17 @@ function startBackground(world, respond) {
         getContexts: async () => world.documents ? [{}] : [],
         sendMessage: async (message) => world.model(message)
       },
-      action: { onClicked: event('click') },
-      tabs: { onRemoved: event('tabRemoved'), sendMessage() {} }
+      action: {
+        onClicked: event('click'),
+        setBadgeText: async ({ text }) => { world.badge = text; },
+        setBadgeBackgroundColor: async () => {},
+        setTitle: async ({ title }) => { world.title = title; }
+      },
+      tabs: {
+        onRemoved: event('tabRemoved'),
+        query: world.signals && (async () => [{ id: 1 }]),
+        sendMessage: async (id, message) => { world.signals?.push(message.type); }
+      }
     }
   });
   vm.runInContext(read('background.js'), context);
