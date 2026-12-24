@@ -233,7 +233,7 @@ function deliver(job, answer, engine, ms) {
   const raw = answer?.text;
   const result = typeof raw === 'string' && raw.trim().slice(0, 1000);
   if (!result) {
-    job.problems.push({ engine, reason: typeof raw === 'string' ? 'empty answer' : 'unexpected answer' });
+    job.problems.push({ engine, reason: answer?.error || (typeof raw === 'string' ? 'empty answer' : 'unexpected answer') });
     return;
   }
   const same = result.toLowerCase() === job.text.toLowerCase();

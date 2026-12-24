@@ -4,7 +4,7 @@ GGTranslate adds translations next to messages in Twitch live chat, 7TV chat and
 
 ## Install or upgrade
 
-1. Download **GGTranslate-0.5.0.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.5.0) and extract it.
+1. Download **GGTranslate-0.6.0.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.6.0) and extract it.
 2. In Helium or Chrome, open `chrome://extensions` and enable **Developer mode**.
 3. For a new installation, choose **Load unpacked** and select the **GGTranslate** folder containing `manifest.json`. For an update, close old settings, replace the files in your existing folder and click the extension’s reload icon **once**. Keeping the same folder preserves the extension ID and device settings.
 4. Refresh Twitch tabs. Click the GGTranslate toolbar icon on any page and select **All settings** to open the standalone settings tab. **Save changes** or Ctrl+S applies your choices.
@@ -21,9 +21,9 @@ A channel hint supplies a source language for otherwise ambiguous text, such as 
 
 On a fresh install, **Free Google** is first, **Google Cloud** is second and requires a key, and the target is English. A new engine is added at the end. Under **Engines**, use the up and down arrows to move it, or **Remove** to exclude it. An unavailable engine, a failed request or a limit can send the same text to the next configured engine. A successful translation ends the process.
 
-- **Helium.** The tested Helium 159 build supports the local language filter. Its on-device Translator API was unavailable. Use Free Google for a quick start, Azure or Google Cloud for shorter waits in busy chats, or a local LLM for offline use.
+- **Helium.** The tested Helium 159 build supports the local language filter. Its on-device Translator API was unavailable. Use Free Google for a quick start and put **Offline packs** first for Japanese and Korean. Azure or Google Cloud give shorter waits for other languages in busy chats.
 - **Chrome.** For browser translation, add **On-device translator**, prepare your language pairs, move it to the top and save. A missing pack can trigger your next configured engine.
-- **Local only.** This switch is specific to this device. It blocks Google, Azure and the DeepL helper, including their test buttons. It leaves installed browser packs, the local dictionary and your configured loopback LLM available. Prepare packs first and use a server you trust. GGTranslate cannot control whether another program forwards text online.
+- **Local only.** This switch is specific to this device. It blocks Google, Azure and the DeepL helper, including their test buttons. It leaves offline packs, installed browser packs, the local dictionary and your configured loopback LLM available. Download packs first and use a server you trust. GGTranslate cannot control whether another program forwards text online.
 - **Busy chat backup.** Off by default. Under **Engines**, put Free Google first and choose one of your other selected engines as the backup. While waiting for the next Free Google time slot, GGTranslate can send eligible text to that engine. A local model works beside Free Google, one message at a time. A backup is skipped if its last response took longer than waiting would. This can send messages online and increase paid usage. The choice stays on this device. Limits, Local only and the usual order on failures still apply. Set it to **Off** to return to normal spacing.
 - **Check filters.** In **Usage & tests**, expand **Would this message translate?** to try an example against the current filters, dictionary and any current channel hint. This check does not save the text or contact a translation provider. It cannot guarantee a working engine or remaining quota.
 - **Usage & tests.** Save changes, choose a test language and press **Test**. A fixed sample greeting goes only to that engine and counts towards its limits. A paused engine can be retried here, except during a Free Google block. Last response times and attempts cover the current browser session.
@@ -35,6 +35,18 @@ Disabling translation, changing a route or switching on Local only cancels pendi
 ### Free Google
 
 This unofficial endpoint needs no API key and can change or stop working. Defaults are 99 attempts per rolling hour, 1,000 per local day and 12 per minute. Requests are at least five seconds apart at this speed. After a burst of 20, they are spread out so the hourly cap lasts the whole hour, about 46 seconds apart by default. A higher hourly cap shortens that wait but makes a block more likely. Caps below 80 are used up without spreading. Blocks, redirects and HTML error pages cause a 15-minute pause. Refused attempts count. Each request carries up to 40 waiting messages, up to 5,000 characters in total.
+
+### Offline packs
+
+These translate Japanese and Korean into English on your computer, in any supported browser. There is no key or request limit.
+
+1. Open **Engines → Offline packs** and choose **Download** beside a language. Each is about 38 MB, or 55 MB once unpacked.
+2. Your browser asks for access to storage.googleapis.com, where Mozilla publishes its translation models. GGTranslate gives this access up when the download ends. Files that don’t match their expected checksum are rejected.
+3. Add **Offline packs**, move it to the top and save. Messages in other languages, or too short to identify, go to your next engine. A toolbar language hint helps with short Japanese messages.
+
+Quality is good for ordinary sentences and weaker for slang. Common laughter and stream phrases have fixed translations. The engine can use up to about 800 MB of memory while translating and releases it after two quiet minutes. If both languages appear in a chat, it switches between them, which takes about a quarter of a second. Use **Remove** to delete a pack.
+
+The engine is [Bergamot](https://github.com/browsermt/bergamot-translator), with models from [Mozilla’s Firefox Translations project](https://github.com/mozilla/translations). Both use the Mozilla Public License 2.0. See [offline/NOTICE.md](offline/NOTICE.md). GGTranslate is not affiliated with Mozilla.
 
 ### On-device translator
 
@@ -59,7 +71,7 @@ Enter a Cloud Translation Basic key. Defaults are 50,000 characters per local da
 3. For general models use **Chat completions**. A custom system prompt may use `{target}`. For a compatible [Ollama TranslateGemma](https://ollama.com/library/translategemma) model choose **TranslateGemma** and use its identifier, such as `translategemma:4b`. This preset uses a single user message and requires a recognised source language.
 4. Move the engine into place, save and test. Use **Local only** if you want to block online fallbacks.
 
-No model is bundled. The local timeout is 60 seconds. After connection, timeout or HTTP failures, further attempts pause for one minute. Truncated completions and unfinished reasoning blocks are withheld.
+No language model is bundled. The local timeout is 60 seconds. After connection, timeout or HTTP failures, further attempts pause for one minute. Truncated completions and unfinished reasoning blocks are withheld.
 
 ### DeepL through the optional helper
 
@@ -85,7 +97,7 @@ try {
 
 Set an hourly, daily, monthly or total cap to zero to turn off the associated engine. GGTranslate reserves quota before dispatch and stops that engine if the write fails. For conservative counting it uses JavaScript string lengths, so some characters may count twice. The counters are estimates, not a billing statement.
 
-Free Google, Google Cloud and Azure can group up to 40 waiting messages and 5,000 characters when they reach the same provider. DeepL groups up to ten. Each message has its own entry. Batching saves round trips. Providers still count the text. A response with the wrong number of entries is rejected. The on-device translator and local models translate individual messages.
+Free Google, Google Cloud and Azure can group up to 40 waiting messages and 5,000 characters when they reach the same provider. DeepL groups up to ten. Each message has its own entry. Batching saves round trips. Providers still count the text. A response with the wrong number of entries is rejected. Offline packs also take up to 40 messages at a time. The on-device translator and local models translate individual messages.
 
 ## Chat rules
 
@@ -98,9 +110,9 @@ Free Google, Google Cloud and Azure can group up to 40 waiting messages and 5,00
 
 ## Privacy and development
 
-Synced preferences include the engine order, language rules, channel rules, language hints, ignored chatters, dictionary, local address, model and prompt. Keep secrets out of these fields. Google Cloud and Azure keys, the Local only switch, busy chat backup, relay permission and usage counts stay in local extension storage. This is not a password vault. Session diagnostics contain counts, timings and error categories. GGTranslate does not persist a transcript of chat.
+Synced preferences include the engine order, language rules, channel rules, language hints, ignored chatters, dictionary, local address, model and prompt. Keep secrets out of these fields. Google Cloud and Azure keys, the Local only switch, busy chat backup, relay permission, the list of offline packs and usage counts stay in local extension storage. This is not a password vault. Session diagnostics contain counts, timings and error categories. GGTranslate does not persist a transcript of chat.
 
-In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.5.0), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.5.0/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
+In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.6.0), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.6.0/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
 
 ## License
 

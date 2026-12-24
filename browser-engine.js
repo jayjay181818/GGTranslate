@@ -1,4 +1,5 @@
-// An extension document owns Translator sessions. Workers have no Window APIs.
+// An extension document owns Translator sessions and the offline engine's worker.
+// Service workers have neither.
 // Settings and the offscreen document share the extension origin and localStorage.
 let openingModels;
 async function openModelDocument() {
@@ -10,15 +11,14 @@ async function openModelDocument() {
   if (contexts.length) return;
   if (!openingModels) {
     openingModels = chrome.offscreen.createDocument({
-      url, reasons: ['LOCAL_STORAGE'],
-      justification: 'Check prepared language pairs in extension localStorage and run the on-device Translator in a document.'
+      url, reasons: ['LOCAL_STORAGE', 'WORKERS'],
+      justification: 'Check prepared language pairs in extension localStorage, and run the on-device Translator and the offline engine.'
     }).finally(() => { openingModels = null; });
   }
   await openingModels;
 }
 
-async function translateOnDevice([{ source, text }], signal) {
-  if (!source) throw new EngineError('source language unknown');
+async function askModels(message, signal) {
   const id = crypto.randomUUID();
   let stopped = false;
   let stop;
@@ -34,12 +34,23 @@ async function translateOnDevice([{ source, text }], signal) {
   try {
     const result = await Promise.race([timeout, openModelDocument().then(() => {
       if (stopped || signal.aborted) throw new EngineError('cancelled');
-      return chrome.runtime.sendMessage({ type: 'model_translate', id, source, target: settings.targetLanguage, text });
+      return chrome.runtime.sendMessage({ ...message, id });
     })]);
     if (result?.error) throw new EngineError(result.error);
-    return [{ text: result?.translation }];
+    return result;
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);
   }
+}
+
+async function translateOnDevice([{ source, text }], signal) {
+  if (!source) throw new EngineError('source language unknown');
+  const result = await askModels({ type: 'model_translate', source, target: settings.targetLanguage, text }, signal);
+  return [{ text: result?.translation }];
+}
+
+async function translateOffline(jobs, signal) {
+  const lines = jobs.map(({ source, text }) => ({ source, text }));
+  return (await askModels({ type: 'offline_translate', lines }, signal))?.answers;
 }

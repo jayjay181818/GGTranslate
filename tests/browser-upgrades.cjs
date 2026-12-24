@@ -50,8 +50,10 @@ async function upgrade(browser, previous) {
     for (const file of fs.readdirSync(next).filter((name) => /\.(js|html|json|css)$/.test(name))) {
       write(file, fs.readFileSync(path.join(next, file)));
     }
-    for (const icon of fs.readdirSync(path.join(next, 'icons'))) {
-      write('icons/' + icon, fs.readFileSync(path.join(next, 'icons', icon)));
+    for (const folder of ['icons', 'offline']) {
+      for (const file of fs.readdirSync(path.join(next, folder))) {
+        write(folder + '/' + file, fs.readFileSync(path.join(next, folder, file)));
+      }
     }
     const restarted = context.waitForEvent('serviceworker', { predicate: (next) => next.url() === worker.url(), timeout: 15000 });
     await worker.evaluate(() => { chrome.runtime.reload(); }).catch((e) => {
@@ -74,7 +76,8 @@ async function upgrade(browser, previous) {
     assert.equal(state.enabled, false);
     assert.equal(state.backup, '');
     assert.equal(state.color, '#113355');
-    assert.equal(state.detector, false);
+    // On by default since 0.5.0. Older installations keep it off.
+    assert.equal(state.detector, version === '0.5.0');
     assert.equal(state.local.googleApiKey, 'synthetic-fixture-key-only');
     assert.equal(state.local.usage.gtxDaily, 8);
     if (version === '0.1.0') assert.equal(state.synced.officialMonthlyLimit, 495000);
@@ -97,6 +100,6 @@ async function upgrade(browser, previous) {
 
 (async () => {
   for (const browser of process.argv.slice(2)) {
-    for (const tag of process.env.TAGS?.split(',') || ['v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of process.env.TAGS?.split(',') || ['v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

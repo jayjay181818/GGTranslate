@@ -1,0 +1,2 @@
+# Keep the bundled engine byte for byte, so its published checksums still match.
+offline/** -text

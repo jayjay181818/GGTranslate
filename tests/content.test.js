@@ -31,6 +31,10 @@ test('the manifest version matches the changelog, and its files exist', () => {
   const files = [manifest.action.default_popup, manifest.options_page, manifest.background.service_worker,
     ...manifest.content_scripts[0].js, ...manifest.content_scripts[0].css, ...Object.values(manifest.icons)];
   for (const file of files) assert.ok(fs.existsSync(path.join(root, file)), file);
+  // Content scripts can't load shared.js, so they repeat the engine names.
+  for (const [, engine] of read('providers.js').matchAll(/^  (\w+): \{ send:/gm)) {
+    assert.match(read('content.js'), new RegExp(`\\b${engine}: '`), engine);
+  }
 });
 
 function chatFixture({ failedRead = false } = {}) {

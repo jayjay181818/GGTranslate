@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-24
+
+### Added
+- **Offline packs** translate Japanese and Korean into English on this computer, with no account, request limit or server. They work in Helium and Chrome. Download a language once (about 38 MB) under **Engines → Offline packs**, then add the engine to your order.
+- Chat laughter, abbreviations and common stream phrases, such as “www”, “ㅋㅋㅋ” and “ㄱㅅ”, have fixed translations in offline packs. Other slang can still come out wrong.
+
+### Security and privacy
+- A download needs access to storage.googleapis.com, where Mozilla publishes its models. Your browser asks when you choose **Download**, and GGTranslate gives the access up afterwards. Every file is checked before use. No chat is part of the download.
+- Extension pages can now run the bundled WebAssembly engine. Remote scripts are still blocked.
+
+### Upgrading
+- Replace files in the same unpacked folder, including the new **offline** folder. Reload the extension once and refresh Twitch. Your settings and engine order are preserved. Offline packs are off until you add them.
+- The engine can use up to about 800 MB of memory while it is translating. This is released after two quiet minutes.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

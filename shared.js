@@ -1,12 +1,12 @@
 // Shared by the settings page and worker. The order also defines the choices in the UI.
 const ENGINE_NAMES = {
-  browser: 'On-device translator', azure: 'Azure Translator', official: 'Google Cloud',
+  browser: 'On-device translator', offline: 'Offline packs', azure: 'Azure Translator', official: 'Google Cloud',
   local: 'Local LLM', deepl: 'DeepL', gtx: 'Free Google'
 };
 const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${index + 1}`);
-const DEVICE_ENGINES = new Set(['browser', 'local']);
+const DEVICE_ENGINES = new Set(['browser', 'offline', 'local']);
 const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
-const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine'];
+const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine', 'offlinePacks'];
 const DEFAULT_PROMPT = 'You are a professional translator. Translate the following text to {target}. Return only the translated text, no explanations.';
 const LEGACY_PROMPT = DEFAULT_PROMPT.replace('{target}', 'English');
 
@@ -28,6 +28,7 @@ const DEFAULTS = {
   priority4: 'none',
   priority5: 'none',
   priority6: 'none',
+  priority7: 'none',
 
   // Free Google Translate (counted in requests). A limit of 0 turns the engine off.
   gtxHourlyLimit: 99,

@@ -134,7 +134,7 @@ function append(node, text, response) {
   span.textContent = ` (${text})`;
   paint(span);
   if (response.engine) {
-    const name = { official: 'Google Cloud', gtx: 'Free Google', local: 'Local LLM', browser: 'On-device',
+    const name = { official: 'Google Cloud', gtx: 'Free Google', local: 'Local LLM', browser: 'On-device', offline: 'Offline packs',
       azure: 'Azure', deepl: 'DeepL', dictionary: 'Dictionary' }[response.engine];
     span.title = `${name} · ${response.cached ? 'cached' : response.ms + ' ms'}`;
     if (response.waitMs > 0) span.title += ` · waited ${response.waitMs} ms`;

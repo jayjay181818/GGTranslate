@@ -1,5 +1,5 @@
-// No chat text is stored here. Only explicit pair preparation in settings may
-// start a download. Sessions and the hidden document retire when idle.
+// No chat text is stored here. Only an explicit choice in settings may start a
+// download. Sessions, the offline engine and this document retire when idle.
 const sessions = new Map();
 const pending = new Map();
 let idleTimer;
@@ -30,20 +30,58 @@ async function translate({ source, target, text }, signal) {
   }
 }
 
+// The offline engine can't be interrupted, so a stuck or failed one is replaced.
+// Its timeout is shorter than the background worker's, which would only stop
+// waiting for the answer.
+const OFFLINE_TIMEOUT = 14000;
+let offlineEngine;
+let offlineId = 0;
+const offlineCalls = new Map();
+
+function stopOffline(reason) {
+  offlineEngine?.terminate();
+  offlineEngine = undefined;
+  for (const finish of [...offlineCalls.values()]) finish({ error: reason });
+}
+
+function translateOffline({ lines }) {
+  if (!offlineEngine) {
+    offlineEngine = new Worker('offline-worker.js');
+    offlineEngine.onmessage = ({ data }) => {
+      offlineCalls.get(data.id)?.(data);
+      if (data.error) stopOffline(data.error);
+    };
+    offlineEngine.onerror = () => stopOffline('offline engine failed');
+  }
+  return new Promise((resolve) => {
+    const id = ++offlineId;
+    const timer = setTimeout(() => stopOffline('offline engine took too long'), OFFLINE_TIMEOUT);
+    offlineCalls.set(id, ({ answers, error }) => {
+      clearTimeout(timer);
+      offlineCalls.delete(id);
+      resolve(error ? { error } : { answers });
+    });
+    offlineEngine.postMessage({ id, lines });
+  });
+}
+
+const HANDLERS = { model_translate: translate, offline_translate: translateOffline };
+
 chrome.runtime.onMessage.addListener((request, sender, respond) => {
   if (sender.id !== chrome.runtime.id || sender.tab) return;
   if (request.type === 'model_cancel') {
     pending.get(request.id)?.abort();
     return;
   }
-  if (request.type !== 'model_translate') return;
+  if (!Object.hasOwn(HANDLERS, request.type)) return;
   clearTimeout(idleTimer);
   const controller = new AbortController();
   pending.set(request.id, controller);
-  translate(request, controller.signal).then(respond, () => respond({ error: 'model unavailable' })).finally(() => {
+  HANDLERS[request.type](request, controller.signal).then(respond, () => respond({ error: 'model unavailable' })).finally(() => {
     pending.delete(request.id);
     if (!pending.size) idleTimer = setTimeout(() => {
       for (const key of sessions.keys()) release(key);
+      stopOffline('stopped');
       window.close();
     }, 120000);
   });

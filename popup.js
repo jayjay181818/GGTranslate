@@ -1,8 +1,9 @@
 // Standalone settings page. No form data or control messages pass through Twitch.
 const all = (selector) => [...document.querySelectorAll(selector)];
 const browserCapable = !!globalThis.Translator && !!chrome.offscreen;
+const unavailable = (engine) => engine === 'browser' ? !browserCapable : engine === 'offline' && !chrome.offscreen;
 const labels = {
-  browser: 'Prepared language packs', gtx: 'Unofficial Google endpoint', official: 'Cloud Translation v2',
+  browser: 'Prepared language packs', offline: 'Japanese and Korean to English', gtx: 'Unofficial Google endpoint', official: 'Cloud Translation v2',
   azure: 'Microsoft Translator', local: 'This computer', deepl: 'Via a local helper'
 };
 let order = [];
@@ -13,6 +14,8 @@ let activePage = 'translation';
 let diagnosticTimer;
 let packCheck = 0;
 let packDownload;
+let offlinePacks = [];
+let offlineDownload;
 let channelSnapshot = {};
 let sampleRevision = 0;
 
@@ -86,7 +89,7 @@ function renderOrder(backup = byId('busyEngine').value) {
     const name = element('div', undefined, 'name');
     const label = ENGINE_NAMES[engine];
     const blocked = byId('offlineOnly').checked && !DEVICE_ENGINES.has(engine);
-    const hint = blocked ? 'Blocked by Local only' : engine === 'browser' && !browserCapable ? 'Unavailable in this browser' : labels[engine];
+    const hint = blocked ? 'Blocked by Local only' : unavailable(engine) ? 'Unavailable in this browser' : labels[engine];
     name.append(button(label, `Configure ${label}`, () => {
       const detail = byId(`config-${engine}`);
       detail.open = true;
@@ -114,7 +117,7 @@ function renderOrder(backup = byId('busyEngine').value) {
   select.replaceChildren();
   for (const engine of available) {
     const option = new Option(ENGINE_NAMES[engine], engine);
-    if (engine === 'browser' && !browserCapable) {
+    if (unavailable(engine)) {
       option.disabled = true;
       option.textContent += ' · unavailable';
     }
@@ -126,7 +129,7 @@ function renderOrder(backup = byId('busyEngine').value) {
   busy.replaceChildren(new Option('Off', ''));
   if (order[0] === 'gtx') {
     for (const engine of order.slice(1)) {
-      if (engine !== 'browser' || browserCapable) busy.add(new Option(ENGINE_NAMES[engine], engine));
+      if (!unavailable(engine)) busy.add(new Option(ENGINE_NAMES[engine], engine));
     }
   }
   busy.disabled = busy.options.length === 1;
@@ -139,14 +142,15 @@ function renderOrder(backup = byId('busyEngine').value) {
 function preview() {
   const target = byId('targetLanguage').value;
   const offline = byId('offlineOnly').checked;
-  const route = order.filter((e) => (!offline || DEVICE_ENGINES.has(e)) && (e !== 'browser' || browserCapable));
+  const route = order.filter((e) => (!offline || DEVICE_ENGINES.has(e)) && !unavailable(e) &&
+    (e !== 'offline' || target === 'en'));
   byId('route').textContent = route.map((e) => {
     const key = { official: 'apiKey', azure: 'azureApiKey' }[e];
-    return ENGINE_NAMES[e] + (key && !byId(key).value.trim() ? ' (needs key)' : '');
+    return ENGINE_NAMES[e] + (key && !byId(key).value.trim() ? ' (needs key)' : e === 'offline' && !offlinePacks.length ? ' (needs download)' : '');
   }).join(' → ') || 'No available engine selected';
   const missing = byId('offline-warning');
   missing.hidden = route.length > 0 || !byId('enabled').checked;
-  missing.textContent = offline ? 'Local only will block every selected engine here. Add a supported on-device translator or Local LLM.' : 'Add a supported engine to translate messages.';
+  missing.textContent = offline ? 'Local only will block every selected engine here. Add Offline packs, a supported on-device translator or Local LLM.' : 'Add a supported engine to translate messages.';
   byId('color-value').textContent = byId('color').value.toUpperCase();
   const result = byId('preview-result');
   result.style.color = byId('color').value;
@@ -236,7 +240,8 @@ async function checkSample() {
   if (skipLanguage(prefs, source)) return show(label + ' is in Languages I read.');
   if (entry) return show('Local dictionary → ' + entry);
   const engines = order.filter((key) => (!byId('offlineOnly').checked || DEVICE_ENGINES.has(key)) &&
-    (key !== 'browser' || (browserCapable && source)) &&
+    !unavailable(key) && (key !== 'browser' || source) &&
+    (key !== 'offline' || (prefs.targetLanguage === 'en' && offlinePacks.includes(source))) &&
     (key !== 'local' || byId('localPreset').value !== 'translategemma' || LANGUAGES[source]));
   show(label + (engines.length ? ' · Passes filters. Engine availability and limits still apply.' :
     ' · Passes filters, but no selected engine can handle this source here.'));
@@ -379,6 +384,104 @@ async function preparePack() {
   }
 }
 
+const offlineBlocked = () => savedOffline || byId('offlineOnly').checked;
+
+function renderOffline() {
+  const target = byId('targetLanguage').value;
+  byId('offline-state').textContent = unavailable('offline') ? 'Unavailable here' :
+    offlinePacks.map((code) => LANGUAGES[code]).join(', ') || 'Download required';
+  byId('offline-packs').replaceChildren(...Object.keys(OFFLINE_PACKS).map((code) => {
+    const name = LANGUAGES[code];
+    const ready = offlinePacks.includes(code);
+    const active = offlineDownload?.code === code;
+    const row = element('div', undefined, 'row');
+    const label = element('span');
+    label.append(element('strong', `${name} → English`),
+      element('small', ready ? 'Ready on this device' : `${Math.round(packSize(code) / 1e6)} MB download`));
+    const action = active ? button('Cancel', `Cancel ${name} download`, () => offlineDownload?.controller.abort()) :
+      ready ? button('Remove', `Remove ${name} pack`, () => removeOffline(code)) :
+        button('Download', `Download ${name} pack`, () => downloadOffline(code));
+    action.disabled = !active && !ready && (Boolean(offlineDownload) || offlineBlocked() || unavailable('offline'));
+    action.id = 'offline-' + code;
+    row.append(label, action);
+    return row;
+  }));
+  if (offlineDownload) return;
+  if (!offlinePacks.length && offlineBlocked()) byId('offline-status').textContent = 'Downloads are blocked by Local only.';
+  else if (target !== 'en') byId('offline-status').textContent = 'These packs only translate into English. Your target is ' + LANGUAGES[target] + '.';
+  else byId('offline-status').textContent = '';
+}
+
+async function savePack(code, ready) {
+  const { offlinePacks: saved } = await chrome.storage.local.get('offlinePacks');
+  offlinePacks = Object.keys(OFFLINE_PACKS).filter((key) => key === code ? ready : Array.isArray(saved) && saved.includes(key));
+  await chrome.storage.local.set({ offlinePacks });
+}
+
+// The browser can clear stored files to free space. Correct the list if so.
+async function checkOffline() {
+  const { offlinePacks: saved } = await chrome.storage.local.get('offlinePacks');
+  offlinePacks = Array.isArray(saved) ? saved.filter((code) => Object.hasOwn(OFFLINE_PACKS, code)) : [];
+  for (const code of offlinePacks) if (!await readPack(code).catch(() => null)) await savePack(code, false);
+  renderOffline();
+}
+
+function finishOffline(code, message) {
+  renderOffline();
+  preview();
+  byId('offline-status').textContent = message;
+  byId('offline-' + code).focus();
+}
+
+async function downloadOffline(code) {
+  if (offlineDownload || offlineBlocked()) return;
+  // Ask first, while the browser still counts this as part of the click.
+  const allowed = chrome.permissions.request(PACK_PERMISSION).catch(() => false);
+  const name = LANGUAGES[code];
+  const controller = new AbortController();
+  const status = byId('offline-status');
+  let message;
+  let shown;
+  offlineDownload = { code, controller };
+  renderOffline();
+  status.textContent = 'If your browser asks, allow access to storage.googleapis.com.';
+  byId('offline-' + code).focus();
+  try {
+    // The browser's question can stay open, so Cancel must work without an answer.
+    const cancelled = new Promise((resolve) => { controller.signal.onabort = () => resolve(false); });
+    if (!await Promise.race([allowed, cancelled])) throw new Error('Not allowed');
+    status.textContent = `Downloading ${name}. Keep this tab open.`;
+    await downloadPack(code, controller.signal, (part) => {
+      const percent = Math.floor(part * 100);
+      if (percent === shown) return;
+      shown = percent;
+      // Another change can redraw the list, so find the row each time.
+      byId('offline-' + code).previousSibling.querySelector('small').textContent = `Downloading · ${percent}%`;
+    });
+    await savePack(code, true);
+    message = order.includes('offline') ? `${name} is ready.` : `${name} is ready. Add Offline packs to your engine order and save to use it.`;
+  } catch (error) {
+    message = controller.signal.aborted ? 'Download cancelled. Finished files are kept.' :
+      error.message === 'Not allowed' ? 'Allow access to storage.googleapis.com to download the pack.' :
+      error.message === 'Unexpected file' ? 'The downloaded file did not match its checksum, so it was not used. Try again later.' :
+        'Could not download the pack. Check your connection and disk space, then try again.';
+  }
+  offlineDownload = undefined;
+  // Nothing else needs this access.
+  chrome.permissions.remove(PACK_PERMISSION).catch(() => {});
+  finishOffline(code, message);
+}
+
+async function removeOffline(code) {
+  try {
+    await savePack(code, false);
+    await deletePack(code);
+    finishOffline(code, LANGUAGES[code] + ' was removed from this device.');
+  } catch {
+    byId('offline-status').textContent = 'Could not remove the pack. Try again.';
+  }
+}
+
 async function azurePermission() {
   const permitted = await chrome.permissions.contains(AZURE_PERMISSION);
   byId('allow-azure').textContent = permitted ? 'Remove access' : 'Allow Azure';
@@ -517,6 +620,7 @@ async function saveOptions() {
     makeDiagnostics();
     preview();
     checkPack();
+    renderOffline();
     if (activePage === 'usage') await refreshDiagnostics();
   } catch (error) {
     showStatus(error.message, 'error');
@@ -545,7 +649,8 @@ async function restoreOptions() {
     await Promise.all([channelHint(), azurePermission(), updateUsage()]);
     renderOrder(savedBackup);
     makeDiagnostics();
-    await checkPack();
+    await Promise.all([checkPack(), checkOffline()]);
+    preview();
     byId('save').disabled = false;
     byId('options').disabled = false;
   } catch {
@@ -579,7 +684,11 @@ byId('options').addEventListener('input', ({ target }) => {
   if (target.id === 'channel-toggle') setCurrentChannel();
   if (target.id === 'offlineOnly') renderOrder();
   changed();
-  if (['offlineOnly', 'targetLanguage'].includes(target.id)) checkPack();
+  if (['offlineOnly', 'targetLanguage'].includes(target.id)) {
+    if (byId('offlineOnly').checked) offlineDownload?.controller.abort();
+    checkPack();
+    renderOffline();
+  }
 });
 byId('check-sample').addEventListener('click', () => checkSample().catch(() => {
   byId('sample-feedback').textContent = 'Could not check filters. Try again.';

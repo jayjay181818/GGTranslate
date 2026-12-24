@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="settings.css">
   <script defer src="languages.js"></script>
   <script defer src="shared.js"></script>
+  <script defer src="offline-packs.js"></script>
   <script defer src="form.js"></script>
   <script defer src="popup.js"></script>
 </head>
@@ -37,7 +38,7 @@
             <input id="enabled" type="checkbox" role="switch">
           </label>
           <label class="row switch">
-            <span><strong>Local only</strong><small>Block online translation on this device, including the DeepL helper. Use prepared packs or a trusted local model.</small></span>
+            <span><strong>Local only</strong><small>Block online translation on this device, including the DeepL helper. Use downloaded packs or a trusted local model.</small></span>
             <input id="offlineOnly" type="checkbox" role="switch">
           </label>
           <div class="row route"><span><strong>Engine order</strong><small id="route"></small></span><button data-go="engines">Edit order</button></div>
@@ -85,6 +86,13 @@
             <div class="inline"><label>Translate from<select id="pack-source"></select></label><span class="pair-target"></span><button id="prepare" disabled>Prepare pack</button><button id="cancel-pack" hidden>Cancel</button></div>
             <p id="pack-status" role="status"></p>
             <small id="pack-list"></small>
+          </details>
+          <details class="row" id="config-offline">
+            <summary><strong>Offline packs</strong><span class="muted" id="offline-state"></span></summary>
+            <p>Translate Japanese or Korean into English on this computer, with no request limits. Slang and very short messages can come out wrong.</p>
+            <div id="offline-packs"></div>
+            <p id="offline-status" role="status"></p>
+            <small>Each language is downloaded once from Mozilla’s public storage, hosted by Google. Your browser asks for access to storage.googleapis.com, which GGTranslate gives up after the download. No chat is sent. Messages in other languages go to your next engine.</small>
           </details>
           <details class="row" id="config-azure">
             <summary><strong>Azure Translator</strong><span class="muted">API key</span></summary>

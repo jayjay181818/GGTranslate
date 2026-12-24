@@ -36,6 +36,14 @@ function findProblem(engine, chars, source) {
     if (!chrome.offscreen || !chrome.runtime.getContexts) return missing('not available in this browser');
     if (source === '') return missing('source language unknown');
   }
+  if (engine === 'offline') {
+    const packs = Array.isArray(device.offlinePacks) ? device.offlinePacks : [];
+    if (!chrome.offscreen || !chrome.runtime.getContexts) return missing('not available in this browser');
+    if (settings.targetLanguage !== 'en') return missing('only translates into English');
+    if (!packs.length) return missing('download a language in settings');
+    if (source === '') return missing('source language unknown');
+    if (source !== undefined && !packs.includes(source)) return missing('language not downloaded');
+  }
   if (engine === 'local') {
     if (!settings.localUrl) return missing('no server address');
     if (!isAllowedLocalUrl(settings.localUrl)) return { reason: 'server must be on localhost or 127.0.0.1' };

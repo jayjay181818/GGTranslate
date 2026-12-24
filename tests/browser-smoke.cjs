@@ -70,6 +70,12 @@ async function check(name) {
     await page.click('#skip-details summary');
     assert.ok(await page.isVisible('#offline-warning'));
     await page.click('[data-go=engines]');
+    await page.click('#config-offline summary');
+    assert.equal(await page.isDisabled('#offline-ja'), true);
+    assert.match(await page.textContent('#offline-status'), /Local only/);
+    // Start the real engine under the extension's own security policy.
+    assert.deepEqual(await worker.evaluate(() => translateOffline([{ source: 'ja', text: 'test' }], new AbortController().signal)),
+      [{ error: 'language pack missing, download it again' }]);
     await page.selectOption('#add-choice', 'local');
     await page.click('#add-engine');
     await page.selectOption('#busyEngine', 'local');

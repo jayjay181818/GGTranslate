@@ -1,8 +1,10 @@
 // Providers are selected explicitly. Only APIs with per-item array responses
-// can receive a batch. Local LLM and browser always get one line. The DeepL
+// can receive a batch. Local LLM and browser always get one line. Offline packs
+// answer in milliseconds, so a batch only saves messages between contexts. The DeepL
 // helper accepts ten lines, and it is updated separately from the extension.
 const PROVIDERS = {
   browser: { send: translateOnDevice, maxPause: 60000 },
+  offline: { send: translateOffline, batch: 40, maxPause: 60000 },
   gtx: { send: translateFree, batch: 40, maxPause: 15 * 60000 },
   official: { send: translateCloud, batch: 40, maxPause: 5 * 60000 },
   azure: { send: translateAzure, batch: 40, maxPause: 5 * 60000 },
