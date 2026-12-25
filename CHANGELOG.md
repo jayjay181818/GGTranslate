@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-25
+
+### Added
+- **Local LLM** can use a server on another of your computers, such as LM Studio on a desktop PC. Enter its private network or Tailscale address under **Engines → Local LLM**. Public addresses are still refused.
+- A short server address, such as `192.168.1.20:1234` or one ending in `/v1`, is completed for you.
+
+### Security and privacy
+- Your browser asks for access to that one address when you check the server or save. GGTranslate gives it up when you save a different address. A synced address does nothing on another device until you allow it there.
+- **Local only** still means this computer, so it blocks a server on another one.
+- Messages to another computer are not encrypted on an ordinary network. Tailscale encrypts them.
+
+### Upgrading
+- Replace files in the same unpacked folder, reload the extension once and refresh Twitch. Your settings and engine order are preserved.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

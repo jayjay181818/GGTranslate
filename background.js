@@ -9,7 +9,7 @@ importScripts('queue.js');
 let settings;
 let savedSettings;
 let device;
-let azureAllowed = false;
+let grantedOrigins = new Set();
 let usage;
 let pausedUntil = {};
 let startup;
@@ -54,16 +54,16 @@ function ensureReady() {
 async function loadState() {
   await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
   await migrateFromV010();
-  let revision, saved, local, allowed;
+  let revision, saved, local, granted;
   do {
     revision = settingsRevision;
-    [saved, local, allowed] = await Promise.all([
+    [saved, local, granted] = await Promise.all([
       chrome.storage.sync.get(Object.keys(DEFAULTS)),
       chrome.storage.local.get([...LOCAL_FIELDS, 'usage', 'providerUsage', 'pausedUntil']),
-      chrome.permissions?.contains(AZURE_PERMISSION)
+      chrome.permissions?.getAll()
     ]);
   } while (revision !== settingsRevision);
-  azureAllowed = Boolean(allowed);
+  grantedOrigins = new Set(granted?.origins);
   usage = { ...local.usage, ...local.providerUsage };
   pausedUntil = local.pausedUntil || {};
   savedSettings = saved;
@@ -217,9 +217,11 @@ function settingsChanged(changes, changed, area, refresh = invalidate) {
 }
 
 function permissionChanged({ origins }, allowed) {
-  if (!origins?.includes(AZURE_PERMISSION.origins[0])) return;
+  if (!origins?.length) return;
   settingsRevision++;
-  azureAllowed = allowed;
+  for (const origin of origins) grantedOrigins[allowed ? 'add' : 'delete'](origin);
+  // A pack download borrows access briefly. It must not cancel waiting chat.
+  if (!origins.some((origin) => origin === AZURE_PERMISSION.origins[0] || origin === serverOrigin(settings.localUrl))) return;
   invalidate();
 }
 chrome.permissions?.onAdded.addListener((permissions) => permissionChanged(permissions, true));
@@ -284,7 +286,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.type === 'engine_status') return sendResponse(engineStatus());
     const engine = request.engine;
     if (!engineOrder(settings).includes(engine)) return sendResponse({ error: 'Choose this engine and save first' });
-    if (settings.offlineOnly && !DEVICE_ENGINES.has(engine)) return sendResponse({ error: 'Blocked by Local only' });
+    if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return sendResponse({ error: 'Blocked by Local only' });
     if (request.retry && engine !== 'gtx') await resume(engine);
     const source = Object.hasOwn(SAMPLES, request.source) ? request.source : 'ja';
     if (source === settings.targetLanguage) return sendResponse({ error: 'Choose a different source language' });

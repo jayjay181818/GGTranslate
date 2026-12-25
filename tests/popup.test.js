@@ -91,6 +91,16 @@ test('an invalid legacy address does not prevent turning off translation', async
   assert.equal(sync.localUrl, '');
 });
 
+test('a server on your own network is completed, saved and shown again', async () => {
+  const { fields, sync, local, save } = await openSettings();
+  fields.localUrl.value = 'http://100.101.102.103:1234/v1';
+  await save();
+  assert.equal(sync.localUrl, 'http://100.101.102.103:1234/v1/chat/completions');
+  const reopened = await openSettings({ sync, local });
+  assert.equal(reopened.fields.localUrl.value, sync.localUrl);
+  assert.equal(reopened.fields['local-url-warning'].hidden, true);
+});
+
 test('a failed save distinguishes a rejected form from a failed local write', async () => {
   for (const failWrite of ['local', 'sync']) {
     const { fields, sync, save } = await openSettings({ failWrite });

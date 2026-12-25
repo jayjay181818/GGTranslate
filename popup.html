@@ -38,7 +38,7 @@
             <input id="enabled" type="checkbox" role="switch">
           </label>
           <label class="row switch">
-            <span><strong>Local only</strong><small>Block online translation on this device, including the DeepL helper. Use downloaded packs or a trusted local model.</small></span>
+            <span><strong>Local only</strong><small>Block online translation on this device, including the DeepL helper. Use downloaded packs or a trusted model on this computer.</small></span>
             <input id="offlineOnly" type="checkbox" role="switch">
           </label>
           <div class="row route"><span><strong>Engine order</strong><small id="route"></small></span><button data-go="engines">Edit order</button></div>
@@ -117,12 +117,12 @@
           </details>
           <details class="row" id="config-local">
             <summary><strong>Local LLM</strong><span class="muted">OpenAI-compatible</span></summary>
-            <p>Use a server you trust on this computer. GGTranslate can’t control whether the server itself connects to the internet.</p>
+            <p>Use a server you trust on this computer or another of your own. GGTranslate can’t control whether the server itself connects to the internet.</p>
             <div class="buttons presets">
               <button id="lm-studio">Use LM Studio</button><button id="ollama">Use Ollama</button>
             </div>
-            <label>Chat completions URL<input id="localUrl" spellcheck="false" placeholder="http://localhost:1234/v1/chat/completions"></label>
-            <small id="local-url-warning" class="warning" hidden>Saving will remove the blocked legacy address unless you replace it with a loopback URL.</small>
+            <label>Chat completions URL<input id="localUrl" spellcheck="false" placeholder="http://localhost:1234/v1/chat/completions"><small>For another computer, use its private network or Tailscale address, such as http://192.168.1.20:1234. Your browser asks for access to it. Messages are not encrypted on an ordinary network.</small></label>
+            <small id="local-url-warning" class="warning" hidden>Saving will remove the blocked legacy address unless you replace it with a supported one.</small>
             <div class="grid">
               <label>Model identifier<input id="localModel" spellcheck="false"></label>
               <label>Prompt format<select id="localPreset"><option value="chat">Chat completions</option><option value="translategemma">TranslateGemma · Ollama</option></select></label>

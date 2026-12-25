@@ -77,7 +77,7 @@ async function upgrade(browser, previous) {
     assert.equal(state.backup, '');
     assert.equal(state.color, '#113355');
     // On by default since 0.5.0. Older installations keep it off.
-    assert.equal(state.detector, version === '0.5.0');
+    assert.equal(state.detector, !/^0\.[1-4]\./.test(version));
     assert.equal(state.local.googleApiKey, 'synthetic-fixture-key-only');
     assert.equal(state.local.usage.gtxDaily, 8);
     if (version === '0.1.0') assert.equal(state.synced.officialMonthlyLimit, 495000);
@@ -100,6 +100,6 @@ async function upgrade(browser, previous) {
 
 (async () => {
   for (const browser of process.argv.slice(2)) {
-    for (const tag of process.env.TAGS?.split(',') || ['v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of process.env.TAGS?.split(',') || ['v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

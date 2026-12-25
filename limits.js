@@ -28,9 +28,9 @@ function limitProblem(engine, chars) {
 function findProblem(engine, chars, source) {
   const missing = (reason) => ({ reason, notSetUp: true });
   if (!Object.hasOwn(PROVIDERS, engine)) return missing('unknown engine');
-  if (settings.offlineOnly && !DEVICE_ENGINES.has(engine)) return missing('blocked by Local only');
+  if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return missing('blocked by Local only');
   if (SECRET_KEYS[engine] && !device[SECRET_KEYS[engine]]) return missing('no API key');
-  if (engine === 'azure' && !azureAllowed) return missing('allow Azure access in settings');
+  if (engine === 'azure' && !grantedOrigins.has(AZURE_PERMISSION.origins[0])) return missing('allow Azure access in settings');
   if (engine === 'deepl' && device.relayEnabled !== true) return missing('enable the DeepL helper on this device');
   if (engine === 'browser') {
     if (!chrome.offscreen || !chrome.runtime.getContexts) return missing('not available in this browser');
@@ -46,7 +46,10 @@ function findProblem(engine, chars, source) {
   }
   if (engine === 'local') {
     if (!settings.localUrl) return missing('no server address');
-    if (!isAllowedLocalUrl(settings.localUrl)) return { reason: 'server must be on localhost or 127.0.0.1' };
+    if (!isAllowedLocalUrl(settings.localUrl)) return { reason: 'server must be on localhost or your own network' };
+    if (isNetworkServer(settings.localUrl) && !grantedOrigins.has(serverOrigin(settings.localUrl))) {
+      return missing('allow access to your server in settings');
+    }
     if (!settings.localModel) return missing('no model name');
     if (settings.localPreset === 'translategemma' && source !== undefined && !Object.hasOwn(LANGUAGES, source)) {
       return missing('source language unknown');

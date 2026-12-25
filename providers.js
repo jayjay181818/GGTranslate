@@ -44,7 +44,7 @@ function httpError(engine, status, redirected) {
 
 async function requestJson(engine, url, options, signal) {
   // Defence in depth. Even the loopback DeepL relay forwards text online.
-  if (signal.aborted || (settings.offlineOnly && !DEVICE_ENGINES.has(engine))) throw new EngineError('blocked');
+  if (signal.aborted || (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl))) throw new EngineError('blocked');
   if (engine === 'local' && !isAllowedLocalUrl(url)) throw new EngineError('invalid local address');
   const controller = new AbortController();
   const abort = () => controller.abort();

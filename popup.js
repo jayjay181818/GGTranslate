@@ -6,6 +6,8 @@ const labels = {
   browser: 'Prepared language packs', offline: 'Japanese and Korean to English', gtx: 'Unofficial Google endpoint', official: 'Cloud Translation v2',
   azure: 'Microsoft Translator', local: 'This computer', deepl: 'Via a local helper'
 };
+const serverField = () => completeLocalUrl(byId('localUrl').value);
+const blockedHere = (engine) => byId('offlineOnly').checked && !staysOnDevice(engine, serverField());
 let order = [];
 let currentChannel = '';
 let dirty = false;
@@ -88,8 +90,9 @@ function renderOrder(backup = byId('busyEngine').value) {
     const row = element('div', undefined, 'row');
     const name = element('div', undefined, 'name');
     const label = ENGINE_NAMES[engine];
-    const blocked = byId('offlineOnly').checked && !DEVICE_ENGINES.has(engine);
-    const hint = blocked ? 'Blocked by Local only' : unavailable(engine) ? 'Unavailable in this browser' : labels[engine];
+    const blocked = blockedHere(engine);
+    const place = engine === 'local' && isNetworkServer(serverField()) ? serverHost(serverField()) : labels[engine];
+    const hint = blocked ? 'Blocked by Local only' : unavailable(engine) ? 'Unavailable in this browser' : place;
     name.append(button(label, `Configure ${label}`, () => {
       const detail = byId(`config-${engine}`);
       detail.open = true;
@@ -142,7 +145,7 @@ function renderOrder(backup = byId('busyEngine').value) {
 function preview() {
   const target = byId('targetLanguage').value;
   const offline = byId('offlineOnly').checked;
-  const route = order.filter((e) => (!offline || DEVICE_ENGINES.has(e)) && !unavailable(e) &&
+  const route = order.filter((e) => !blockedHere(e) && !unavailable(e) &&
     (e !== 'offline' || target === 'en'));
   byId('route').textContent = route.map((e) => {
     const key = { official: 'apiKey', azure: 'azureApiKey' }[e];
@@ -150,7 +153,7 @@ function preview() {
   }).join(' → ') || 'No available engine selected';
   const missing = byId('offline-warning');
   missing.hidden = route.length > 0 || !byId('enabled').checked;
-  missing.textContent = offline ? 'Local only will block every selected engine here. Add Offline packs, a supported on-device translator or Local LLM.' : 'Add a supported engine to translate messages.';
+  missing.textContent = offline ? 'Local only will block every selected engine here. Add Offline packs, a supported on-device translator or a Local LLM on this computer.' : 'Add a supported engine to translate messages.';
   byId('color-value').textContent = byId('color').value.toUpperCase();
   const result = byId('preview-result');
   result.style.color = byId('color').value;
@@ -239,7 +242,7 @@ async function checkSample() {
   if (source === prefs.targetLanguage) return show(label + ' is the target language.');
   if (skipLanguage(prefs, source)) return show(label + ' is in Languages I read.');
   if (entry) return show('Local dictionary → ' + entry);
-  const engines = order.filter((key) => (!byId('offlineOnly').checked || DEVICE_ENGINES.has(key)) &&
+  const engines = order.filter((key) => !blockedHere(key) &&
     !unavailable(key) && (key !== 'browser' || source) &&
     (key !== 'offline' || (prefs.targetLanguage === 'en' && offlinePacks.includes(source))) &&
     (key !== 'local' || byId('localPreset').value !== 'translategemma' || LANGUAGES[source]));
@@ -266,19 +269,46 @@ function useLocalServer(port) {
   changed();
 }
 
+// The browser only asks soon after a click. It answers at once if access was
+// already given.
+function requestServer(url) {
+  if (!isNetworkServer(url)) return Promise.resolve(true);
+  return chrome.permissions.request({ origins: [serverOrigin(url)] }).catch(() => false);
+}
+
+// Give back access to servers that are no longer in use.
+async function forgetServers(url) {
+  const { origins = [] } = await chrome.permissions.getAll();
+  const old = origins.filter((origin) => isNetworkServer(origin.replace('*', '')) && origin !== serverOrigin(url));
+  if (old.length) await chrome.permissions.remove({ origins: old });
+}
+
 async function listModels() {
-  const url = byId('localUrl').value.trim();
+  const url = serverField();
   const result = byId('model-result');
   resetModels();
   if (!isAllowedLocalUrl(url)) {
-    result.textContent = 'Use a local HTTP address first.';
+    result.textContent = 'Enter an http:// address on this computer or your own network first.';
     return;
   }
+  if (blockedHere('local')) {
+    result.textContent = 'Local only allows a server on this computer only.';
+    return;
+  }
+  const access = requestServer(url);
   const controller = modelCheck = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
-  result.textContent = 'Checking local server…';
+  let timer;
+  result.textContent = isNetworkServer(url) ? `If your browser asks, allow access to ${serverHost(url)}.` : 'Checking local server…';
   byId('list-models').disabled = true;
   try {
+    const allowed = await access;
+    if (controller !== modelCheck) return;
+    if (!allowed) {
+      result.textContent = `Allow access to ${serverHost(url)} to use this server.`;
+      return;
+    }
+    result.textContent = 'Checking server…';
+    timer = setTimeout(() => controller.abort(), 5000);
     const response = await fetch(new URL('/v1/models', url), {
       signal: controller.signal, redirect: 'error', cache: 'no-store', credentials: 'omit'
     });
@@ -296,7 +326,8 @@ async function listModels() {
     byId('model-choice').hidden = false;
     result.textContent = 'Connected. Choose a chat model, save and use the greeting test to verify translation.';
   } catch {
-    if (controller === modelCheck) result.textContent = 'Could not read /v1/models. Check the server or enter a model identifier manually.';
+    if (controller === modelCheck) result.textContent = 'Could not read /v1/models. Check that the server is running' +
+      (isNetworkServer(url) ? ' and accepts connections from your network.' : ' or enter a model identifier manually.');
   } finally {
     clearTimeout(timer);
     if (controller === modelCheck) byId('list-models').disabled = false;
@@ -610,17 +641,23 @@ async function saveOptions() {
       if (channelsEdited()) throw new Error('Channel rules changed elsewhere. Reopen settings to review the current list.');
       Object.assign(form.settings, current);
     }
+    // Do not wait for an answer here. Local only has to apply straight away.
+    const url = form.settings.localUrl;
+    const access = form.local.offlineOnly || !order.includes('local') ? Promise.resolve(true) : requestServer(url);
     await storeForm(form);
     rememberChannels();
     savedOffline = form.local.offlineOnly;
     dirty = false;
     byId('local-url-warning').hidden = true;
     for (const id of Object.keys(NUMBER_FIELDS)) byId(id).value = form.settings[id];
+    byId('localUrl').value = url;
     showStatus('Settings saved', 'good');
     makeDiagnostics();
     preview();
     checkPack();
     renderOffline();
+    await forgetServers(url).catch(() => {});
+    if (!await access) showStatus(`Saved. Local LLM still needs access to ${serverHost(url)}.`, 'error');
     if (activePage === 'usage') await refreshDiagnostics();
   } catch (error) {
     showStatus(error.message, 'error');
@@ -682,7 +719,7 @@ byId('options').addEventListener('input', ({ target }) => {
   if (['add-choice', 'pack-source', 'test-source', 'local-models'].includes(target.id)) return;
   if (target.closest('.checks')) byId('skippedLanguages').value = all('.checks input:checked').map((check) => check.value).join(',');
   if (target.id === 'channel-toggle') setCurrentChannel();
-  if (target.id === 'offlineOnly') renderOrder();
+  if (['offlineOnly', 'localUrl'].includes(target.id)) renderOrder();
   changed();
   if (['offlineOnly', 'targetLanguage'].includes(target.id)) {
     if (byId('offlineOnly').checked) offlineDownload?.controller.abort();

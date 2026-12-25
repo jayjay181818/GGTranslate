@@ -45,6 +45,7 @@ function readForm(order) {
       settings[id] = n;
     } else settings[id] = typeof DEFAULTS[id] === 'boolean' ? field.checked : field.value.trim();
   }
+  settings.localUrl = completeLocalUrl(settings.localUrl);
   ENGINE_SLOTS.forEach((slot, i) => { settings[slot] = order[i] || 'none'; });
   const local = {
     offlineOnly: byId('offlineOnly').checked,
@@ -58,7 +59,7 @@ function readForm(order) {
   if (local.azureApiKey && local.azureApiKey.length < 20) throw new Error('That Azure API key looks too short.');
   if (!/^[a-z0-9-]{0,60}$/i.test(settings.azureRegion)) throw new Error('Use the Azure region identifier, such as uksouth.');
   if (settings.localUrl && !isAllowedLocalUrl(settings.localUrl)) {
-    throw new Error('The local server address must start with http://localhost or http://127.0.0.1.');
+    throw new Error('Use an http:// address for a server on this computer (localhost) or your own network, such as 192.168.1.20 or a Tailscale address.');
   }
   if (![...parseNames(settings.channels)].every((s) => /^[a-z0-9_]{1,25}$/.test(s))) {
     throw new Error('Use Twitch channel logins separated by commas or line breaks.');

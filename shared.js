@@ -122,13 +122,37 @@ function utcMonth(date = new Date()) {
   return date.getUTCFullYear() * 12 + date.getUTCMonth();
 }
 
-// The manifest only grants access to these two hosts.
-function isAllowedLocalUrl(value) {
+// The manifest grants access to a server on this computer. A server on one of
+// your other computers needs permission for its own address. Public hosts are
+// never accepted. 100.64.0.0/10 and ts.net are Tailscale addresses.
+const PRIVATE_HOST = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)[\d.]+$|^[a-z0-9.-]+\.(?:ts\.net|local)$/;
+function serverHost(value) {
   try {
     const url = new URL(value);
-    return url.protocol === 'http:' && !url.username && !url.password &&
-      (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+    if (url.protocol !== 'http:' || url.username || url.password) return '';
+    const host = url.hostname;
+    return host === 'localhost' || host === '127.0.0.1' || PRIVATE_HOST.test(host) ? host : '';
   } catch {
-    return false;
+    return '';
+  }
+}
+const isAllowedLocalUrl = (value) => serverHost(value) !== '';
+const isNetworkServer = (value) => !['', 'localhost', '127.0.0.1'].includes(serverHost(value));
+const serverOrigin = (value) => `http://${serverHost(value)}/*`;
+
+// Local only means this computer, so it also blocks a server on another one.
+const staysOnDevice = (engine, localUrl) => DEVICE_ENGINES.has(engine) && !(engine === 'local' && isNetworkServer(localUrl));
+
+// People often paste the server's base address. Fill in the rest.
+function completeLocalUrl(value) {
+  const text = value.trim();
+  if (!text) return '';
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : 'http://' + text);
+    if (!/^\/(?:v1\/?)?$/.test(url.pathname) || url.search || url.hash) return url.href;
+    url.pathname = '/v1/chat/completions';
+    return url.href;
+  } catch {
+    return text;
   }
 }

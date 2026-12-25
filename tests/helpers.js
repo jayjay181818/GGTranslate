@@ -132,7 +132,7 @@ function startBackground(world, respond) {
     chrome: {
       storage: { sync: area('sync'), local: area('local'), session: area('session'), onChanged: event('storage') },
       permissions: {
-        contains: async () => !!world.azureAllowed,
+        getAll: async () => ({ origins: [...(world.azureAllowed ? ['https://api.cognitive.microsofttranslator.com/*'] : []), ...(world.origins || [])] }),
         onAdded: event('allowed'), onRemoved: event('revoked')
       },
       offscreen: world.model && { createDocument: async () => { world.documents = (world.documents || 0) + 1; } },
@@ -160,6 +160,10 @@ function startBackground(world, respond) {
   return {
     requests,
     send,
+    permit(origin, allowed) {
+      world.origins = allowed ? [origin] : [];
+      listeners[allowed ? 'allowed' : 'revoked']({ origins: [origin] });
+    },
     permitAzure(allowed) {
       world.azureAllowed = allowed;
       listeners[allowed ? 'allowed' : 'revoked']({ origins: ['https://api.cognitive.microsofttranslator.com/*'] });
