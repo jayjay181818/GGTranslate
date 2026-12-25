@@ -36,6 +36,9 @@ async function upgrade(browser, previous) {
       await chrome.storage.sync.set({
         enabled: false, ignoredUsers: 'test_user', color: '#113355', gtxRpm: 7,
         ...(custom && { priority1: 'local', priority2: 'gtx', priority3: 'none' }),
+        // What the settings form of that version saved without the prompt being edited.
+        localPrompt: 'You are a professional translator. Translate the following text to ' +
+          (/^0\.([12]\.|3\.0)/.test(version) ? 'English' : '{target}') + '. Return only the translated text, no explanations.',
         ...(version === '0.1.0' && {
           googleApiKey: key, officialMonthlyLimit: 500000,
           gtxStats: { lastResetDay: new Date().toDateString(), dailyUsage: 8 }
@@ -67,6 +70,7 @@ async function upgrade(browser, previous) {
       selected: [...document.querySelectorAll('#ranks .name button')].map((node) => node.textContent),
       local: await chrome.storage.local.get(['usage', 'pausedUntil', 'googleApiKey']),
       backup: document.querySelector('#busyEngine').value,
+      prompt: document.querySelector('#localPrompt').value,
       synced: await chrome.storage.sync.get(['googleApiKey', 'gtxStats', 'ignoredUsers', 'gtxRpm', 'officialMonthlyLimit']),
       enabled: document.querySelector('#enabled').checked,
       color: document.querySelector('#color').value,
@@ -75,6 +79,7 @@ async function upgrade(browser, previous) {
     assert.equal(state.version, JSON.parse(fs.readFileSync(path.join(next, 'manifest.json'), 'utf8')).version);
     assert.equal(state.enabled, false);
     assert.equal(state.backup, '');
+    assert.match(state.prompt, /^You translate live Twitch chat .*\{target\}/);
     assert.equal(state.color, '#113355');
     // On by default since 0.5.0. Older installations keep it off.
     assert.equal(state.detector, !/^0\.[1-4]\./.test(version));
@@ -100,6 +105,6 @@ async function upgrade(browser, previous) {
 
 (async () => {
   for (const browser of process.argv.slice(2)) {
-    for (const tag of process.env.TAGS?.split(',') || ['v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of process.env.TAGS?.split(',') || ['v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

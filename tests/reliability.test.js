@@ -152,6 +152,29 @@ test('a sustained Free Google backlog shares slots without paid overflow', async
   assert.ok(Math.max(...answers.map((r) => r.took)) < 50000);
 });
 
+test('old default prompts move to the Twitch prompt and custom ones stay', async () => {
+  const [current, plain, legacy] = loadContent()(read('shared.js') + '\n[DEFAULT_PROMPT, PLAIN_PROMPT, LEGACY_PROMPT]');
+  const promptFor = async (sync) => {
+    const world = createWorld({ sync: { priority1: 'local', targetLanguage: 'fr', ...sync } });
+    const worker = startBackground(world, () => ({}));
+    const result = worker.translate('こんにちは');
+    await world.run();
+    assert.ok((await result).success);
+    return JSON.parse(worker.requests[0].options.body).messages[0].content;
+  };
+  const start = (prompt) => prompt.replaceAll('{target}', 'French') + '\n';
+  for (const sync of [{}, { localPrompt: '' }, { localPrompt: plain }, { localPrompt: legacy }, { localPrompt: current }]) {
+    assert.ok((await promptFor(sync)).startsWith(start(current)), JSON.stringify(sync));
+  }
+  assert.ok((await promptFor({ localPrompt: plain + ' Keep names.' })).startsWith(start(plain + ' Keep names.')));
+  assert.ok((await promptFor({ localPrompt: 'Mine {target}' })).startsWith(start('Mine {target}')));
+  // TranslateGemma repeats a long prompt in its answer, but a custom prompt is still the user's choice.
+  for (const localModel of ['translategemma-12b-it', 'translate-gemma:4b']) {
+    assert.ok((await promptFor({ localModel })).startsWith(start(plain)));
+    assert.ok((await promptFor({ localModel, localPrompt: 'Mine {target}' })).startsWith(start('Mine {target}')));
+  }
+});
+
 test('new and extended legacy prompt templates follow non-English targets', async () => {
   const legacy = loadContent()(read('shared.js') + '\nLEGACY_PROMPT');
   for (const localPrompt of [legacy, legacy + ' Keep names.', 'Write in {target}.']) {

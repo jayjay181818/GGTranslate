@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-25
+
+### Changed
+- **Local LLM** has a new default system prompt, written for Twitch chat. Slang such as “草”, “チーター” and “катка” is translated by meaning, and messages already in your language are left alone. Tested most with Hy-MT3-7B, translating into English.
+- TranslateGemma models keep the previous short prompt, because they can repeat a long one in the translation.
+
+### Upgrading
+- If you never edited the system prompt, you get the new one automatically. A prompt you changed stays as it is.
+- Replace files in the same unpacked folder, reload the extension once and refresh Twitch. Your settings and engine order are preserved.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added

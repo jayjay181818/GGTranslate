@@ -4,7 +4,7 @@ GGTranslate adds translations next to messages in Twitch live chat, 7TV chat and
 
 ## Install or upgrade
 
-1. Download **GGTranslate-0.7.0.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.7.0) and extract it.
+1. Download **GGTranslate-0.7.1.zip** from the [GitHub release](https://github.com/jayjay181818/GGTranslate/releases/tag/v0.7.1) and extract it.
 2. In Helium or Chrome, open `chrome://extensions` and enable **Developer mode**.
 3. For a new installation, choose **Load unpacked** and select the **GGTranslate** folder containing `manifest.json`. For an update, close old settings, replace the files in your existing folder and click the extension’s reload icon **once**. Keeping the same folder preserves the extension ID and device settings.
 4. Refresh Twitch tabs. Click the GGTranslate toolbar icon on any page and select **All settings** to open the standalone settings tab. **Save changes** or Ctrl+S applies your choices.
@@ -68,7 +68,7 @@ Enter a Cloud Translation Basic key. Defaults are 50,000 characters per local da
 
 1. Start an OpenAI-compatible chat completions server. For LM Studio the usual URL is `http://127.0.0.1:1234/v1/chat/completions`. For Ollama use `http://127.0.0.1:11434/v1/chat/completions`. For a server on another of your computers, use its private network or Tailscale address, such as `http://192.168.1.20:1234`, and turn on **Serve on Local Network** in LM Studio. Your browser asks for access to that address. Messages are not encrypted on an ordinary network. Public addresses, HTTPS and redirects are rejected.
 2. Add **Local LLM** and choose **Use LM Studio** or **Use Ollama**, or enter a custom address. **Check server** reads only the server’s /v1/models endpoint. Select an available chat model or type its identifier. A listed model may still need to load. If Ollama rejects the browser origin, [allow your extension’s origin](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama).
-3. For general models use **Chat completions**. A custom system prompt may use `{target}`. For a compatible [Ollama TranslateGemma](https://ollama.com/library/translategemma) model choose **TranslateGemma** and use its identifier, such as `translategemma:4b`. This preset uses a single user message and requires a recognised source language.
+3. For general models use **Chat completions**. The default system prompt is written for Twitch chat and slang. You can replace it, and `{target}` stands for the selected language. [Hy-MT3-7B](https://huggingface.co/tencent/Hy-MT3-7B-GGUF) is a good first choice for a graphics card with about 7 GB of free memory. For a compatible [Ollama TranslateGemma](https://ollama.com/library/translategemma) model choose **TranslateGemma** and use its identifier, such as `translategemma:4b`. This preset uses a single user message and requires a recognised source language.
 4. Move the engine into place, save and test. Use **Local only** if you want to block online fallbacks. It also blocks a server on another computer.
 
 No language model is bundled. The local timeout is 60 seconds. After connection, timeout or HTTP failures, further attempts pause for one minute. Truncated completions and unfinished reasoning blocks are withheld.
@@ -112,7 +112,7 @@ Free Google, Google Cloud and Azure can group up to 40 waiting messages and 5,00
 
 Synced preferences include the engine order, language rules, channel rules, language hints, ignored chatters, dictionary, local address, model and prompt. Keep secrets out of these fields. Google Cloud and Azure keys, the Local only switch, busy chat backup, relay permission, the list of offline packs and usage counts stay in local extension storage. This is not a password vault. Session diagnostics contain counts, timings and error categories. GGTranslate does not persist a transcript of chat.
 
-In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.7.0), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.7.0/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
+In the [source checkout](https://github.com/jayjay181818/GGTranslate/tree/v0.7.1), run `node --test "tests/*.test.js"` with Node.js 22+ for offline tests. The optional [browser checks](https://github.com/jayjay181818/GGTranslate/blob/v0.7.1/tests/browser-smoke.cjs) use `playwright-core` and disposable profiles. See [Summary.md](Summary.md) for architecture and test commands.
 
 ## License
 

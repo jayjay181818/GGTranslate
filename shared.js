@@ -7,8 +7,17 @@ const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${inde
 const DEVICE_ENGINES = new Set(['browser', 'offline', 'local']);
 const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
 const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine', 'offlinePacks'];
-const DEFAULT_PROMPT = 'You are a professional translator. Translate the following text to {target}. Return only the translated text, no explanations.';
-const LEGACY_PROMPT = DEFAULT_PROMPT.replace('{target}', 'English');
+// Written for Twitch chat and measured with Hy-MT3. The rules against adding laughter
+// and for messages already in the target language each fix a mistake seen in testing.
+const DEFAULT_PROMPT = 'You translate live Twitch chat from gaming streams into {target}. ' +
+  'Messages are short, casual and full of slang, and usually talk to or about the streamer playing the game. ' +
+  'Write what a native {target} chatter would type. ' +
+  'Translate laughter such as 草, ww, ㅋㅋ or jajaja as lol, and never add it to other messages. ' +
+  '配信 means live stream, 初見 means first time here, катка means match. ' +
+  'If a message is already in {target}, repeat it unchanged. Return only the {target} text, no explanations.';
+// The default before 0.7.1, and its English-only form before 0.3.1.
+const PLAIN_PROMPT = 'You are a professional translator. Translate the following text to {target}. Return only the translated text, no explanations.';
+const LEGACY_PROMPT = PLAIN_PROMPT.replace('{target}', 'English');
 
 function engineOrder(settings) {
   return [...new Set(ENGINE_SLOTS.map((slot) => settings[slot]))].filter((engine) => Object.hasOwn(ENGINE_NAMES, engine));
@@ -60,7 +69,8 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 function resolveSettings(saved, legacyLocalFallback, offlineOnly = false) {
   // The privacy switch is device-only. A sync update must never lift it.
   const resolved = { ...DEFAULTS, ...(legacyLocalFallback && { priority3: 'local' }), ...saved, offlineOnly };
-  if (resolved.localPrompt === LEGACY_PROMPT) resolved.localPrompt = DEFAULT_PROMPT;
+  // The form saves every field, so an unedited old default is not a custom prompt.
+  if ([PLAIN_PROMPT, LEGACY_PROMPT].includes(resolved.localPrompt)) resolved.localPrompt = DEFAULT_PROMPT;
   return resolved;
 }
 

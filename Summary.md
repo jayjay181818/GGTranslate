@@ -1,4 +1,4 @@
-# How GGTranslate 0.7.0 works
+# How GGTranslate 0.7.1 works
 
 ## Twitch and the queue
 
@@ -27,7 +27,7 @@ node tests/browser-smoke.cjs helium chrome
 node tests/browser-upgrades.cjs helium chrome
 ```
 
-These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.6.0. Optional environment variables:
+These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.7.0. Optional environment variables:
 
 - `GGT_EXTENSION` selects an extracted package instead of the source tree.
 - `TAGS` limits the upgrade check to a comma-separated list, such as `v0.5.0`.
