@@ -10,6 +10,7 @@ output/playwright/
 # Production
 build/
 dist/
+site-dist/
 
 # Misc
 .DS_Store

@@ -20,7 +20,7 @@ async function launch(name, extension = root, options = {}) {
       ...(!options.downloads ? ['--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : []),
       ...(branded ? ['--enable-unsafe-extension-debugging'] : ['--disable-extensions-except=' + extension, '--load-extension=' + extension])],
     ignoreDefaultArgs: ['--disable-extensions', ...(options.downloads ? ['--disable-background-networking', '--disable-component-update'] : [])],
-    viewport: { width: 1240, height: 910 }
+    viewport: { width: 1240, height: 910 }, deviceScaleFactor: options.scale
   });
   try {
     if (branded) {

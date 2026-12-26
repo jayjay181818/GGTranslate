@@ -1,0 +1,6 @@
+[
+  { "title": "Get started", "pages": ["index", "install", "engines"] },
+  { "title": "Set up an engine", "pages": ["on-device", "offline-packs", "local-llm", "google", "azure", "deepl"] },
+  { "title": "Use it in chat", "pages": ["chat", "corrections"] },
+  { "title": "Help", "pages": ["limits", "problems"] }
+]

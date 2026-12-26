@@ -77,4 +77,4 @@ GGTranslate's use of information complies with the [Chrome Web Store User Data P
 
 ## Changes and questions
 
-Changes to this policy are listed in the [changelog](CHANGELOG.md), and earlier versions stay in this repository's history. For questions, [open an issue](https://github.com/jayjay181818/GGTranslate/issues). Issues are public, so leave out API keys and personal details.
+Changes to this policy are listed in the [changelog](CHANGELOG.md), and earlier versions stay in the project's history on GitHub. For questions, [open an issue](https://github.com/jayjay181818/GGTranslate/issues). Issues are public, so leave out API keys and personal details.

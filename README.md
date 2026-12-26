@@ -2,6 +2,8 @@
 
 **Read Twitch chat in your own language.** Translations appear beside each message in live chat, 7TV chat and video replays. For Chrome, Helium and other Chromium browsers.
 
+[Website](https://jayjay181818.github.io/GGTranslate/) · [Guide](https://jayjay181818.github.io/GGTranslate/guide/) · [Download](https://github.com/jayjay181818/GGTranslate/releases/latest)
+
 ![Twitch-style chat with pink translations beside messages in Japanese, Korean, Spanish and Russian](docs/images/1-chat.png)
 
 - **Private where possible.** Uses your browser’s own translator first if it has one, so chat can stay on your computer.
@@ -37,7 +39,7 @@ A new installation checks your browser. If it can translate on your computer, th
 
 ![Settings, with the engine order](docs/images/2-engines.png)
 
-The [guide](docs/guide.md) covers each engine, limits, chat rules and troubleshooting.
+The [guide](https://jayjay181818.github.io/GGTranslate/guide/) covers each engine, limits, chat rules and troubleshooting.
 
 ## Privacy
 

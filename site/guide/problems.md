@@ -1,0 +1,40 @@
+# Fix a problem
+
+Start with the GGTranslate icon in your toolbar. If it shows an exclamation mark, click it to see what’s wrong and when it’ll clear.
+
+## Nothing is translated
+
+1. Refresh the Twitch tab. This is needed after installing or updating.
+2. Click the GGTranslate icon and check the channel is on.
+3. Open **All settings** and check **Translate Twitch chat** is on.
+4. If it says **Needs your agreement**, answer the question at the top of **Engines**.
+5. Open **Usage & tests** and test your engine.
+
+## One message was missed
+
+Open **Usage & tests**, then **Would this message translate?**, and paste it in. It tells you whether a filter skipped it. The text isn’t saved or sent anywhere.
+
+![The message checker explaining that a French message was skipped because French is in Languages I read](images/checker.webp)
+
+## Free Google is paused
+
+It reached a limit or Google blocked it. The toolbar panel shows when it’ll try again. For busy chats, add another engine below it, or put [one on your computer](engines.md) first.
+
+## The language is wrong or missing
+
+Short messages are easy to misread. Set a [hint for the channel](chat.md#help-with-short-messages).
+
+## Local LLM doesn’t answer
+
+- Check the server is running and the model is loaded, then press **Check server**.
+- If it’s on another computer, check **Serve on Local Network** is on and that your browser allowed the address.
+- After a failed request, GGTranslate waits a minute before trying again. **Retry** in **Usage & tests** skips the wait.
+- If it’s slow, choose a smaller model or one that doesn’t think first.
+
+## On-device translator is unavailable
+
+Your browser doesn’t include one, or the pack was removed to free up space. See [On-device translator](on-device.md#what-it-cant-do).
+
+## Still stuck
+
+[Open an issue](https://github.com/jayjay181818/GGTranslate/issues) and say which browser and version you use. Issues are public, so leave out API keys and personal details.

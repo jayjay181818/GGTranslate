@@ -1,0 +1,95 @@
+<!-- GGTranslate: read Twitch chat in your own language | A free, open-source browser extension that shows translations beside each Twitch chat message. Translate on your own computer, with your own AI model or with an online service. -->
+<!-- page -->
+  <main id="main">
+    <section class="hero">
+      <div>
+        <h1>Read Twitch chat in your own language</h1>
+        <p class="lede">GGTranslate puts a translation beside each message, in live chat and video replays. Use your browser’s own translator, your own AI model or an online service.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/jayjay181818/GGTranslate/releases/latest">Download</a>
+          <a class="button" href="guide/">Read the guide</a>
+        </div>
+        <p class="fine">Free and open source. For Chrome, Helium and other Chromium browsers.</p>
+      </div>
+      <figure class="chat">
+        <figcaption>Example chat</figcaption>
+        <ul>
+          <li><b style="color:#ff9d5c">mochi_cat</b>: <span lang="ja">初見です！配信楽しいですね</span> <em>(First time here! This stream is fun)</em></li>
+          <li><b style="color:#5cd6a9">RioPlays</b>: gg that was so close</li>
+          <li><b style="color:#7fb2ff">haneul_02</b>: <span lang="ko">와 방금 플레이 진짜 미쳤다</span> <em>(Wow, that last play was insane)</em></li>
+          <li><b style="color:#f58ad1">lucia_vlc</b>: <span lang="es">¿A qué hora empieza el torneo mañana?</span> <em>(What time does the tournament start tomorrow?)</em></li>
+          <li><b style="color:#a99bff">MoonlitFox</b>: save the potion for phase two</li>
+          <li><b style="color:#d7c85c">north_wolf</b>: <span lang="ru">Удачи в финальном бою, ты справишься</span> <em>(Good luck in the final fight, you’ve got this)</em></li>
+          <li><b style="color:#6fd3e8">clara_bzh</b>: <span lang="fr">Je regarde depuis le début, quel niveau !</span> <em>(I’ve been watching from the start, what skill!)</em></li>
+        </ul>
+      </figure>
+    </section>
+
+    <section class="section" id="engines">
+      <h2>Choose what does the translating</h2>
+      <p class="section-lede">Put engines in the order you like. If one can’t handle a message or reaches a limit, the next one takes over.</p>
+      <div class="groups">
+        <div>
+          <h3>On your computer</h3>
+          <p>Messages stay on your computer.</p>
+          <ul>
+            <li><a href="guide/on-device.html">On-device translator</a><span>Built into Chrome. One language pack for each language.</span></li>
+            <li><a href="guide/offline-packs.html">Offline packs</a><span>Japanese and Korean into English, in any supported browser.</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Your own AI model</h3>
+          <p>Messages go only to the server you choose.</p>
+          <ul>
+            <li><a href="guide/local-llm.html">Local LLM</a><span>LM Studio, Ollama or similar, on this computer or another of yours. It’s told which game is on, which helps with names.</span></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Online</h3>
+          <p>Messages go to the provider. Off until you agree.</p>
+          <ul>
+            <li><a href="guide/google.html">Free Google</a><span>No key. Unofficial and limited.</span></li>
+            <li><a href="guide/google.html#google-cloud">Google Cloud</a><span>Your own key.</span></li>
+            <li><a href="guide/azure.html">Azure Translator</a><span>Your own Microsoft key.</span></li>
+            <li><a href="guide/deepl.html">DeepL</a><span>A paid API plan and a small helper program.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section split" id="features">
+      <div>
+        <h2>Made for chat</h2>
+        <ul class="marks">
+          <li><b>Click to correct.</b> Fix a translation once. The same message uses your version from then on.</li>
+          <li><b>Skips what you can read.</b> Tick the languages you know and those messages are left alone.</li>
+          <li><b>Knows chat slang.</b> 草, ㅋㅋ and jajaja are laughter, not plants or noise.</li>
+          <li><b>Your channels, your rules.</b> Turn it off for a channel from the toolbar, or ignore bots by name.</li>
+          <li><b>Watches the limits.</b> Set your own caps for each online engine. Counts cover this browser only.</li>
+          <li><b>Works with 7TV.</b> Also in pop-out chat and replays.</li>
+        </ul>
+      </div>
+      <figure class="shot"><img src="correct.webp" width="600" height="346" loading="lazy" alt="A Korean chat message with its translation open in a small editor, with Cancel and Save buttons"></figure>
+    </section>
+
+    <section class="section split flip" id="privacy">
+      <div>
+        <h2>Nothing goes online until you say so</h2>
+        <p>After you install it, GGTranslate asks whether chat can be sent to online services. If you say no, it only uses translators on your computer or your own AI server.</p>
+        <p>There’s no GGTranslate account, server, advertising or tracking. Usernames aren’t added to requests, and your API keys stay in your browser and go only to the service they belong to.</p>
+        <p><a href="privacy.html">Read the privacy policy</a></p>
+      </div>
+      <figure class="shot"><img src="question.webp" width="566" height="245" loading="lazy" alt="The question GGTranslate asks before sending chat online, with buttons to agree or say no"></figure>
+    </section>
+
+    <section class="section" id="install">
+      <h2>Install it</h2>
+      <ol class="steps">
+        <li>Download the ZIP from the <a href="https://github.com/jayjay181818/GGTranslate/releases/latest">latest release</a> and extract it into a folder you’ll keep.</li>
+        <li>Open <code>chrome://extensions</code> and turn on <b>Developer mode</b>.</li>
+        <li>Choose <b>Load unpacked</b> and select the <b>GGTranslate</b> folder.</li>
+        <li>Answer the question about online translation, then refresh your Twitch tabs.</li>
+      </ol>
+      <p class="fine">The guide has <a href="guide/install.html">more on installing and updating</a>. The GG is gaming slang, as in “good game”.</p>
+    </section>
+  </main>

@@ -1,0 +1,39 @@
+# Choose an engine
+
+An engine is what does the translating. You can use one or several, in any order.
+
+## Compare them
+
+| Engine | Good for | You need | Messages go to |
+|---|---|---|---|
+| [On-device translator](on-device.md) | Private translation in Chrome | A language pack for each language | Nowhere |
+| [Offline packs](offline-packs.md) | Japanese and Korean into English | A 38 MB download for each | Nowhere |
+| [Local LLM](local-llm.md) | Slang and context | A model running in LM Studio, Ollama or similar | Your own server |
+| [Free Google](google.md) | Starting straight away | Nothing | Google |
+| [Google Cloud](google.md#google-cloud) | Busy chats | An API key | Google |
+| [Azure Translator](azure.md) | Busy chats | An API key | Microsoft |
+| [DeepL](deepl.md) | People with a paid API plan | A small helper program | DeepL |
+
+## Set the order
+
+Open **Engines** in settings. GGTranslate tries the first engine. If that one can’t handle a message, fails or reaches a limit, the same message goes to the next. Use the arrows to move an engine, **Remove** to stop using it, then save.
+
+![The engine list with On-device translator first, then Free Google and Google Cloud, each with arrows and a Remove button](images/engines.webp)
+
+A new installation checks whether your browser has its own translator. If it does, that comes first, then Free Google and Google Cloud. If it doesn’t, Free Google comes first. Chrome has one. Helium didn’t when we last checked, in version 159.
+
+## Keep chat off the internet
+
+Nothing goes to Google, Microsoft or DeepL until you agree. If you say no, those engines are skipped and the question stays at the top of **Engines** in case you change your mind.
+
+**Local only**, under **Translation**, is stricter. It also blocks downloads and any Local LLM on another computer. Prepare your languages before you turn it on. Both choices apply to this browser only.
+
+## Use a second engine in busy chats
+
+Free Google has to wait between requests. **Busy chat backup** lets another engine in your list take messages during that wait. It’s off by default and only works when Free Google is first. If the backup is a paid service, this uses more of your allowance.
+
+## Test an engine
+
+Save your changes, open **Usage & tests** and press **Test**. It sends a short greeting to that engine only, and counts towards its limits.
+
+![The engine test page showing a successful Local LLM test with its response time](images/tests.webp)

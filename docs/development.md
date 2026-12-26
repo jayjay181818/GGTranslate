@@ -36,4 +36,10 @@ These scripts run the extension in disposable profiles. They use fake chat and a
 
 `node tests/store-images.cjs` redraws the pictures in `docs/images/` from the real extension, with invented chat.
 
+## Website
+
+`node scripts/build-site.mjs` builds the website into `site-dist/`, which is ignored by Git. The home page is `site/home.html`, the guide's pages are the Markdown files in `site/guide/`, and the privacy page comes from `PRIVACY.md`. A link or picture that goes nowhere stops the build. Pushing a change to `main` publishes it through `.github/workflows/pages.yml`. `node scripts/capture-guide.cjs` retakes the guide's pictures from the real extension, with invented chat.
+
+## Test output
+
 Screenshots go to `output/playwright/`, which is ignored by Git. The checks do not install GGTranslate into personal profiles. For a live test use **Usage & tests** and select only a service you intend to contact. Tests use normal limits.

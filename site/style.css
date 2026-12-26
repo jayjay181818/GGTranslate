@@ -1,0 +1,106 @@
+/* The website. Colours come from the logo: a pink speech bubble with near-black letters. */
+:root {
+  --pink: #ff75b8;
+  --ink: #17131a;
+  --bg: #ffffff;
+  --fg: var(--ink);
+  --muted: #625a68;
+  --panel: #faf6f9;
+  --border: #e8dfe5;
+  --link: #a80f5f;
+  --button: var(--ink);
+  --button-fg: #ffffff;
+  --shadow: 0 18px 48px rgba(40, 16, 32, .16);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101014; --fg: #f6f4fb; --muted: #b1afbe; --panel: #1b1b22; --border: #303039;
+    --link: #ffabd3; --button: var(--pink); --button-fg: #290d1c; --shadow: 0 18px 48px rgba(0, 0, 0, .5);
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+a { color: var(--link); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; border-radius: 6px; }
+img { max-width: 100%; height: auto; }
+h1, h2 { text-wrap: balance; }
+code { font: .88em/1.5 ui-monospace, "Cascadia Mono", Menlo, monospace; background: var(--panel); border: 1px solid var(--border); padding: .1em .35em; border-radius: 5px; overflow-wrap: anywhere; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 16px; top: 12px; z-index: 10; background: var(--bg); padding: 8px 12px; }
+
+.top, .bottom, main > section { width: min(1120px, 100% - 48px); margin-inline: auto; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-size: 21px; font-weight: 700; letter-spacing: -.03em; }
+.top nav, .bottom nav { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 15px; }
+.top nav a, .bottom nav a { color: var(--muted); text-decoration: none; padding: 6px 0; }
+.top nav a:hover, .bottom nav a:hover { color: var(--fg); text-decoration: underline; }
+.top nav a[aria-current] { color: var(--fg); font-weight: 600; }
+.bottom { margin-top: 96px; padding: 24px 0 40px; border-top: 1px solid var(--border); }
+.bottom p { margin: 16px 0 0; max-width: 72ch; font-size: 14px; color: var(--muted); }
+
+h1 { margin: 0 0 20px; font-size: clamp(38px, 5.2vw, 60px); font-weight: 800; line-height: 1.05; letter-spacing: -.04em; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 56px; padding: 52px 0 32px; }
+.lede { margin: 0 0 28px; font-size: 19px; color: var(--muted); max-width: 34em; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.button { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--border); color: var(--fg); font-weight: 600; text-decoration: none; }
+.button:hover { background: var(--panel); }
+.button.primary { background: var(--button); border-color: transparent; color: var(--button-fg); }
+.button.primary:hover { filter: brightness(1.15); }
+.fine { margin: 16px 0 0; font-size: 15px; color: var(--muted); }
+
+/* The example chat keeps Twitch's dark look in both themes. Each translation arrives in turn. */
+.chat { margin: 0; padding: 18px 0 14px; border-radius: 16px; background: #18181b; color: #efeff1; box-shadow: var(--shadow); font-size: 16px; line-height: 1.5; }
+.chat figcaption { padding: 0 20px 12px; border-bottom: 1px solid #303039; color: #b1afbe; font-size: 14px; font-weight: 600; }
+.chat ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.chat li { padding: 6px 20px; }
+.chat em { font-style: normal; font-weight: 700; color: var(--pink); animation: arrive .35s both; }
+.chat li:nth-child(1) em { animation-delay: .5s; }
+.chat li:nth-child(3) em { animation-delay: .9s; }
+.chat li:nth-child(4) em { animation-delay: 1.3s; }
+.chat li:nth-child(6) em { animation-delay: 1.7s; }
+.chat li:nth-child(7) em { animation-delay: 2.1s; }
+@keyframes arrive { from { opacity: 0; } }
+
+.section { padding: 76px 0 0; }
+.section h2 { margin: 0 0 12px; font-size: clamp(27px, 3.2vw, 36px); font-weight: 750; line-height: 1.15; letter-spacing: -.03em; }
+.section-lede { margin: 0 0 30px; color: var(--muted); max-width: 42em; }
+.groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+.groups > div { padding: 24px 28px 0 0; }
+.groups > div + div { padding-left: 28px; border-left: 1px solid var(--border); }
+.groups h3 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+.groups p { margin: 2px 0 16px; font-size: 15px; color: var(--muted); }
+.groups ul { list-style: none; margin: 0; padding: 0; }
+.groups li { padding: 12px 0; border-top: 1px solid var(--border); }
+.groups li a { font-weight: 600; }
+.groups li span { display: block; font-size: 15px; color: var(--muted); }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+.split p { margin: 0 0 16px; max-width: 36em; }
+.flip > :first-child { order: 2; }
+.shot { margin: 0; }
+.shot img { display: block; border-radius: 14px; box-shadow: var(--shadow); }
+.marks { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 16px; max-width: 36em; }
+.marks li { position: relative; padding-left: 32px; color: var(--muted); }
+.marks b { color: var(--fg); }
+/* The logo's bubble. */
+.marks li::before { content: ''; position: absolute; left: 0; top: .32em; width: 18px; height: 17px; background: var(--pink); clip-path: polygon(0 0, 100% 0, 100% 74%, 56% 74%, 30% 100%, 30% 74%, 0 74%); border-radius: 3px; }
+
+.steps { margin: 20px 0 0; padding-left: 1.4em; display: grid; gap: 12px; max-width: 44em; }
+.steps li::marker { font-weight: 700; color: var(--link); }
+
+@media (max-width: 860px) {
+  .hero, .split { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .hero { padding-top: 24px; }
+  .flip > :first-child { order: 0; }
+  .groups { grid-template-columns: minmax(0, 1fr); border-top: 0; gap: 28px; }
+  .groups > div, .groups > div + div { padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+}
+@media (max-width: 560px) {
+  .top, .bottom, main > section { width: calc(100% - 40px); }
+  .top nav a:not(.keep) { display: none; }
+  .section { padding-top: 56px; }
+  .chat { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .chat em { animation: none; } }
