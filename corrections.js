@@ -82,7 +82,7 @@ function openCorrection(span) {
 document.addEventListener('click', (event) => {
   const span = event.target?.closest?.('.pink-translation');
   // Someone selecting text to copy it does not want an editor.
-  if (!corrections.has(span) || !getSelection().isCollapsed) return;
+  if (!corrections.has(span) || event.target.closest('.gg-google') || !getSelection().isCollapsed) return;
   event.preventDefault();
   event.stopPropagation();
   openCorrection(span);

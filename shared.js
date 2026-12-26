@@ -6,7 +6,8 @@ const ENGINE_NAMES = {
 const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${index + 1}`);
 const DEVICE_ENGINES = new Set(['browser', 'offline', 'local']);
 const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
-const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine', 'offlinePacks'];
+const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine', 'offlinePacks',
+  'onDeviceFirst', 'browserPairs'];
 // Written for Twitch chat and measured with Hy-MT3 on real messages. The rules about
 // added slang, laughter, game names and unknown words each fix a mistake seen there.
 // {game} becomes a sentence about the stream's category, or nothing.
@@ -74,10 +75,15 @@ const FREE_TIER_CHARS = 500000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 // An upgrade may have used the old third slot without ever saving the form.
-// Keep that choice on this device only, until an explicit order is saved.
-function resolveSettings(saved, legacyLocalFallback, offlineOnly = false) {
+// Keep that choice on this device only, until an explicit order is saved. The same
+// goes for a new installation in a browser that has its own translator.
+const ON_DEVICE_FIRST = { priority1: 'browser', priority2: 'gtx', priority3: 'official' };
+function resolveSettings(saved, local = {}, offlineOnly = false) {
   // The privacy switch is device-only. A sync update must never lift it.
-  const resolved = { ...DEFAULTS, ...(legacyLocalFallback && { priority3: 'local' }), ...saved, offlineOnly };
+  const resolved = {
+    ...DEFAULTS, ...(local.legacyLocalFallback && { priority3: 'local' }), ...(local.onDeviceFirst && ON_DEVICE_FIRST),
+    ...saved, offlineOnly
+  };
   // The form saves every field, so an unedited old default is not a custom prompt.
   if ([CASUAL_PROMPT, PLAIN_PROMPT, LEGACY_PROMPT].includes(resolved.localPrompt)) resolved.localPrompt = DEFAULT_PROMPT;
   return resolved;

@@ -35,6 +35,12 @@ function findProblem(engine, chars, source) {
   if (engine === 'browser') {
     if (!chrome.offscreen || !chrome.runtime.getContexts) return missing('not available in this browser');
     if (source === '') return missing('source language unknown');
+    // Unknown until settings are opened once after an upgrade from before 0.9.0.
+    if (Array.isArray(device.browserPairs)) {
+      const pairs = device.browserPairs.filter((pair) => pair.endsWith(':' + settings.targetLanguage));
+      if (!pairs.length) return { ...missing('prepare a language in settings'), prepare: true };
+      if (source !== undefined && !pairs.includes(`${source}:${settings.targetLanguage}`)) return missing('language not prepared');
+    }
   }
   if (engine === 'offline') {
     const packs = Array.isArray(device.offlinePacks) ? device.offlinePacks : [];

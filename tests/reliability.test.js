@@ -10,7 +10,7 @@ function chat(world, worker, settings = {}) {
     setTimeout: world.setTimeout, clearTimeout: world.clearTimeout,
     document: {
       hidden: false, addEventListener() {}, querySelector: () => null, body: { appendChild: (span) => notices.push(span.textContent) },
-      createElement: () => ({ style: {}, dataset: {}, classList: { toggle() {} }, setAttribute() {}, remove() {} })
+      createElement: () => ({ style: {}, dataset: {}, classList: { toggle() {} }, setAttribute() {}, appendChild() {}, remove() {} })
     }
   });
   run(`(send, prefs, container) => {

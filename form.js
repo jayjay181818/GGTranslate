@@ -11,7 +11,7 @@ const NUMBER_FIELDS = {
 async function loadForm() {
   if (!await chrome.runtime.sendMessage({ type: 'settings_ready' })) throw new Error('Storage unavailable');
   const [local, sync] = await Promise.all([chrome.storage.local.get(LOCAL_FIELDS), chrome.storage.sync.get(Object.keys(DEFAULTS))]);
-  const settings = resolveSettings(sync, local.legacyLocalFallback);
+  const settings = resolveSettings(sync, local);
   if (!isAllowedLocalUrl(settings.localUrl) && settings.localUrl) {
     settings.localUrl = '';
     byId('local-url-warning').hidden = false;

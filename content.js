@@ -134,6 +134,22 @@ function showProblem(response) {
   noticeTimer = setTimeout(() => notice?.remove(), 8000);
 }
 
+// Google asks for its badge beside results. One link moves to the newest line,
+// because a badge on every message would drown out the chat.
+let googleCredit;
+function creditGoogle(span) {
+  if (!googleCredit) {
+    googleCredit = document.createElement('a');
+    googleCredit.className = 'gg-google';
+    googleCredit.href = 'https://translate.google.com';
+    googleCredit.target = '_blank';
+    googleCredit.rel = 'noopener noreferrer';
+    googleCredit.title = 'Translated by Google';
+    googleCredit.setAttribute('aria-label', 'Translated by Google');
+  }
+  span.appendChild(googleCredit);
+}
+
 function append(node, text, response) {
   if (!node.isConnected) return;
   const span = document.createElement('span');
@@ -149,6 +165,7 @@ function append(node, text, response) {
     span.classList.toggle('gg-show-engine', settings.showEngine);
     span.title += '\nClick to correct';
     corrections.set(span, { text: seen.get(node), translation: text });
+    if (response.engine === 'gtx' || response.engine === 'official') creditGoogle(span);
   }
   rendered.set(node, span);
   lineBody(node).appendChild(span);

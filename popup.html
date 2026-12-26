@@ -6,6 +6,7 @@
   <title>GGTranslate settings</title>
   <link rel="icon" href="icons/icon48.png">
   <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="google-badge.css">
   <script defer src="languages.js"></script>
   <script defer src="shared.js"></script>
   <script defer src="offline-packs.js"></script>
@@ -72,6 +73,7 @@
       </section>
 
       <section id="engines" hidden>
+        <div class="welcome" id="welcome" hidden><strong>Welcome to GGTranslate</strong><p id="welcome-text"></p><button id="welcome-go"></button></div>
         <p class="intro">Use the first available engine. If it fails or reaches a limit, the same message may be sent to the next one. Remove any services you don’t want to use.</p>
         <div class="panel">
           <div class="rank" id="ranks"></div>
@@ -109,6 +111,8 @@
             <summary><strong>Google Cloud</strong><span class="muted">API key</span></summary>
             <label>Cloud Translation API key<input type="password" autocomplete="off" id="apiKey"></label>
             <small>Stored only in this browser profile. Other apps and devices may use the same allowance.</small>
+            <p><a class="gg-google" href="https://translate.google.com" target="_blank" rel="noopener noreferrer" title="Translated by Google" aria-label="Translated by Google"></a></p>
+            <small>This service may contain translations powered by Google. Google disclaims all warranties related to the translations, express or implied, including any warranties of accuracy, reliability, and any implied warranties of merchantability, fitness for a particular purpose and noninfringement.</small>
             <div class="grid">
               <label>Daily characters<input type="number" min="0" id="officialDailyLimit"></label>
               <label>Monthly characters · Pacific time<input type="number" min="0" id="officialMonthlyLimit"></label>
@@ -143,11 +147,11 @@
             <p>The helper sends messages to DeepL. Run the bundled helper with a suitable paid API account. Keep the key in the helper. Check your plan’s data terms before using it for chat.</p>
             <label class="switch row"><strong>Allow the DeepL helper on this device</strong><input type="checkbox" role="switch" id="relayEnabled"></label>
             <label>Total characters on this device<input type="number" min="0" id="deeplTotalLimit"></label>
-            <small>The cap never resets automatically. Follow the README to connect the helper using this extension ID.</small><code id="extension-id"></code>
+            <small>The cap never resets automatically. Follow the guide to connect the helper using this extension ID.</small><code id="extension-id"></code>
           </details>
           <details class="row" id="config-gtx">
             <summary><strong>Free Google</strong><span class="muted">No key</span></summary>
-            <p>This unofficial endpoint may stop working. Each request carries up to 40 waiting messages. After 20 quick requests, the rest are spread over the hour. Requests pause for 15 minutes if Google blocks them.</p>
+            <p>Messages are sent to Google Translate without a key. This unofficial endpoint may stop working. Each request carries up to 40 waiting messages. After 20 quick requests, the rest are spread over the hour. Requests pause for 15 minutes if Google blocks them.</p>
             <div class="grid three">
               <label>Hourly requests<input id="gtxHourlyLimit" type="number" min="0"></label>
               <label>Daily requests<input id="gtxDailyLimit" type="number" min="0"></label>
@@ -195,6 +199,10 @@
         <p>Daily counters use local time. Monthly caps use Pacific time for Google Cloud and UTC for Azure. The DeepL cap is cumulative. Other apps and browsers can share your account’s allowance.</p>
       </section>
     </fieldset>
+    <footer>
+      <small>GGTranslate is an independent project. It is not affiliated with, endorsed by or sponsored by Twitch or Google.</small>
+      <small><a href="https://github.com/jayjay181818/GGTranslate/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy policy</a> · <a href="https://github.com/jayjay181818/GGTranslate/blob/main/docs/guide.md" target="_blank" rel="noopener noreferrer">Guide and source code</a></small>
+    </footer>
   </main>
 </body>
 </html>

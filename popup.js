@@ -16,6 +16,7 @@ let activePage = 'translation';
 let diagnosticTimer;
 let packCheck = 0;
 let packDownload;
+let browserPairs = [];
 let offlinePacks = [];
 let offlineDownload;
 let savedElsewhere = {};
@@ -154,7 +155,8 @@ function preview() {
     (e !== 'offline' || target === 'en'));
   byId('route').textContent = route.map((e) => {
     const key = { official: 'apiKey', azure: 'azureApiKey' }[e];
-    return ENGINE_NAMES[e] + (key && !byId(key).value.trim() ? ' (needs key)' : e === 'offline' && !offlinePacks.length ? ' (needs download)' : '');
+    return ENGINE_NAMES[e] + (key && !byId(key).value.trim() ? ' (needs key)' : e === 'offline' && !offlinePacks.length ? ' (needs download)' :
+      e === 'browser' && !browserPairs.some((pair) => pair.endsWith(':' + target)) ? ' (needs a language)' : '');
   }).join(' → ') || 'No available engine selected';
   const missing = byId('offline-warning');
   missing.hidden = route.length > 0 || !byId('enabled').checked;
@@ -341,6 +343,14 @@ async function listModels() {
   }
 }
 
+// The list tells the background worker which languages can stay on this device.
+async function listPairs() {
+  browserPairs = browserCapable ? Object.keys(localStorage)
+    .filter((key) => key.startsWith('pair:') && localStorage.getItem(key) === 'ready').map((key) => key.slice(5)).sort() : [];
+  const { browserPairs: saved } = await chrome.storage.local.get('browserPairs');
+  if (String(saved) !== String(browserPairs)) await chrome.storage.local.set({ browserPairs });
+}
+
 const pair = () => ({ sourceLanguage: byId('pack-source').value, targetLanguage: byId('targetLanguage').value });
 
 async function checkPack() {
@@ -370,8 +380,7 @@ async function checkPack() {
     btn.disabled = ready || current === 'unavailable' || blocked;
     text.textContent = ready ? 'Ready on this device.' : current === 'unavailable' ? 'This language pair is unavailable.' :
       blocked ? 'Downloads are blocked by Local only.' : current === 'available' ? 'Confirm this installed pack to use it.' : 'A language pack may need to be downloaded.';
-    const prepared = Object.keys(localStorage).filter((key) => key.startsWith('pair:') && localStorage.getItem(key) === 'ready')
-      .map((key) => key.split(':').slice(1).map((code) => LANGUAGES[code]).join(' → '));
+    const prepared = browserPairs.map((key) => key.split(':').map((code) => LANGUAGES[code]).join(' → '));
     byId('pack-list').textContent = prepared.length ? 'Prepared in this browser · ' + prepared.join(', ') : '';
   } catch {
     text.textContent = 'Could not check this language pair.';
@@ -406,6 +415,8 @@ async function preparePack() {
     }
     if (id !== packCheck || controller.signal.aborted) return;
     localStorage.setItem(key, 'ready');
+    await listPairs();
+    preview();
     chrome.runtime.sendMessage({ type: 'pack_ready' }).catch(() => {});
     packDownload = undefined;
     await checkPack();
@@ -685,6 +696,23 @@ function closeSettings() {
   window.close();
 }
 
+// Shown once, in the tab that opens after a new installation.
+function showWelcome() {
+  const onDevice = order[0] === 'browser';
+  byId('welcome-text').textContent = onDevice ?
+    'Your browser can translate on this computer. Pick a language you often see in chat and choose Prepare pack. Until then, and for other languages, messages are sent to Google through Free Google. Remove it from the list to keep chat on this computer.' :
+    'Your browser has no translator of its own, so messages are sent to Google through Free Google. To keep Japanese and Korean chat on this computer, download Offline packs, add them and move them to the top. Remove Free Google if you don’t want to use it.';
+  byId('welcome').hidden = false;
+  go('engines');
+  const detail = byId(onDevice ? 'config-browser' : 'config-offline');
+  detail.open = true;
+  byId('welcome-go').textContent = onDevice ? 'Choose a language' : 'Show offline packs';
+  byId('welcome-go').addEventListener('click', () => {
+    detail.scrollIntoView({ block: 'start' });
+    detail.querySelector('summary').focus({ preventScroll: true });
+  });
+}
+
 async function restoreOptions() {
   try {
     byId('version').textContent = 'v' + chrome.runtime.getManifest().version;
@@ -698,10 +726,12 @@ async function restoreOptions() {
     await Promise.all([channelHint(), azurePermission(), updateUsage()]);
     renderOrder(savedBackup);
     makeDiagnostics();
+    await listPairs();
     await Promise.all([checkPack(), checkOffline()]);
     preview();
     byId('save').disabled = false;
     byId('options').disabled = false;
+    if (location.hash === '#welcome') showWelcome();
   } catch {
     showStatus('Could not load settings. Close this tab and try again.', 'error');
   }

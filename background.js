@@ -36,8 +36,21 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
   }
   // Wait for an extension event before using storage. During an unpacked
   // reload the worker script can run before Chrome registers its APIs.
-  ensureReady();
+  const ready = ensureReady();
+  if (reason === 'install') ready.then(welcome).catch((error) => console.warn('Could not finish setting up:', error));
 });
+
+// Put the browser's own translator first on a new installation, if there is one.
+// It needs a language pack, which only a click can download, so open settings.
+// An engine order synced from another computer always wins.
+async function welcome(ready) {
+  if (!ready) return;
+  const { priority1 } = await chrome.storage.sync.get('priority1');
+  const { supported } = priority1 !== undefined ? {} :
+    await askModels({ type: 'model_support', target: settings.targetLanguage }, new AbortController().signal).catch(() => ({}));
+  await chrome.storage.local.set({ browserPairs: [], ...(supported && { onDeviceFirst: true }) });
+  if (priority1 === undefined) await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') + '#welcome' });
+}
 
 // Share one startup attempt. On failure, reject this batch without making
 // requests or writing empty counts. The next message can try storage again.
@@ -79,7 +92,7 @@ async function loadState() {
 
 function effectiveSettings(saved = savedSettings, local = device) {
   const offline = local.offlineOnly !== undefined && local.offlineOnly !== false;
-  return resolveSettings(saved, local.legacyLocalFallback, offline);
+  return resolveSettings(saved, local, offline);
 }
 
 // v0.1.0 kept the API key and usage counts in synced storage. Move them to this computer.
@@ -144,10 +157,11 @@ function updateBadge() {
 function routeStatus() {
   if (!settings.enabled) return { state: 'off' };
   const checks = engineOrder(settings).map((engine) => ({ engine, problem: findProblem(engine, 1) }));
+  const prepare = checks.some(({ problem }) => problem?.prepare);
   const ready = checks.find(({ problem }) => !problem);
   if (ready) {
     const left = ready.engine === 'gtx' && Math.max(0, settings.gtxHourlyLimit - currentUsage(usage).gtxTimestamps.length);
-    return { state: 'ready', message: ENGINE_NAMES[ready.engine], ...(ready.engine === 'gtx' && { left, limit: settings.gtxHourlyLimit }) };
+    return { state: 'ready', message: ENGINE_NAMES[ready.engine], ...(prepare && { prepare }), ...(ready.engine === 'gtx' && { left, limit: settings.gtxHourlyLimit }) };
   }
   const shown = checks.find(({ problem }) => !problem.notSetUp) || checks[0];
   if (!shown) return { state: 'blocked', message: 'No translation engine selected' };

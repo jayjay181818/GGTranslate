@@ -62,14 +62,20 @@ function trimQueue() {
   // A partially processed batch owns its place until its own fallbacks
   // finish. Limit the separate backlog of untouched lines.
   const waiting = requestQueue.filter((job) => !job.retry);
-  const next = settings && engineOrder(settings).find((engine) => !findProblem(engine, 1));
-  const limit = next && !PROVIDERS[next].batch ? MAX_SINGLE_QUEUE : MAX_QUEUE;
-  while (waiting.length > limit) {
-    const index = waiting.findIndex((job) => !job.test);
-    const oldest = waiting.splice(index < 0 ? waiting.length - 1 : index, 1)[0];
-    requestQueue.splice(requestQueue.indexOf(oldest), 1);
+  const order = settings ? engineOrder(settings) : [];
+  // One prepared language must not shorten the queue for all the others.
+  const single = waiting.filter((job) => {
+    const next = order.find((engine) => !findProblem(engine, 1, job.source));
+    return next && !PROVIDERS[next].batch;
+  });
+  const drop = (jobs) => {
+    const index = jobs.findIndex((job) => !job.test);
+    const oldest = jobs[index < 0 ? jobs.length - 1 : index];
+    for (const list of new Set([jobs, waiting, requestQueue])) list.splice(list.indexOf(oldest), 1);
     finish(oldest, OVERFLOW);
-  }
+  };
+  while (single.length > MAX_SINGLE_QUEUE) drop(single);
+  while (waiting.length > MAX_QUEUE) drop(waiting);
 }
 
 function finish(job, response) {

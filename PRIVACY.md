@@ -1,0 +1,78 @@
+# GGTranslate privacy policy
+
+Last updated: 26 December 2026. Applies to GGTranslate 0.9.0 and later.
+
+GGTranslate translates Twitch chat in your browser. There is no GGTranslate server and no account. The developer does not receive, collect or sell any of your data. There are no analytics, adverts or tracking.
+
+Some translation engines are online services run by other companies. When you use one, chat messages are sent to that company. This page explains what goes where.
+
+## What GGTranslate reads
+
+On twitch.tv only, it reads:
+
+- the text of chat messages, to translate them
+- the name of the channel, for your channel rules
+- the names of chatters, only to skip the people you chose to ignore
+- the name of the game being streamed, for the Local LLM
+
+It does not read your Twitch account, password, cookies, private messages or other websites.
+
+## Where messages go
+
+Each message goes to the first engine in your list that can handle it. If that engine fails or reaches a limit, the same message can go to the next one. You choose the engines and their order, and you can remove any of them.
+
+| Engine | Where the message goes | What is sent |
+|---|---|---|
+| On-device translator | Stays on your computer | Nothing |
+| Offline packs | Stays on your computer | Nothing |
+| Local LLM | The server address you enter, on this computer or your own network | The message, your target language, the model name, your prompt and the game being streamed |
+| Free Google | Google Translate (translate.googleapis.com) | The message and your target language |
+| Google Cloud | Google Cloud Translation (translation.googleapis.com) | The message, your target language and your API key |
+| Azure Translator | Microsoft (api.cognitive.microsofttranslator.com) | The message, your target language, your API key and its region |
+| DeepL | A helper program you run yourself, which forwards it to DeepL (api.deepl.com) | The message and your target language. The helper adds your API key. |
+
+On a new installation, GGTranslate checks whether your browser has its own translator. If it does, the on-device translator is first, Free Google is second and Google Cloud is third. If it doesn't, Free Google is first and Google Cloud is second. Google Cloud, Azure and DeepL do nothing until you set them up. The on-device translator needs a language pack for each language. **Until you prepare one, and for any language you have not prepared, messages are sent to Google through Free Google.** Remove Free Google, or turn on **Local only**, if you don't want that.
+
+Usernames, channel names and your Twitch identity are not added to these requests. A name that someone types inside a message can be sent as part of it. Online services also see your IP address and ordinary browser details, as any website does. Their own policies cover what they do with this: [Google](https://policies.google.com/privacy), [Google Cloud](https://cloud.google.com/terms/cloud-privacy-notice), [Microsoft](https://privacy.microsoft.com/privacystatement), [DeepL](https://www.deepl.com/privacy).
+
+Online services are contacted over HTTPS. A Local LLM uses ordinary HTTP, which is not encrypted. On another computer, use a network you trust, or an encrypted one such as Tailscale. GGTranslate cannot control what that server does with a message.
+
+**Local only** blocks every online engine, the DeepL helper and any Local LLM on another computer.
+
+## Downloads
+
+- Pressing **Prepare pack** lets your browser download a language pack from its maker.
+- Pressing **Download** under Offline packs gets files from Mozilla's public storage, hosted by Google at storage.googleapis.com. Access to that address is given up when the download ends.
+
+No chat is part of either download.
+
+## What is stored
+
+| Where | What |
+|---|---|
+| Browser sync, shared between your own browsers if you have sync turned on | Preferences, engine order and limits, channel rules, language hints, ignored chatters, chat dictionary (including messages you corrected), Local LLM address, model and prompt |
+| This browser only | Google Cloud and Azure keys, usage counts, Local only, busy chat backup, DeepL helper permission, the list of prepared languages, downloaded offline packs |
+| Memory, until the browser or extension restarts | Up to 500 recent translations, response times and error types, the last channel you opened settings from |
+
+GGTranslate does not keep a history of chat. API keys are stored in your browser's extension storage, which is not a password vault, and are sent only to the service they belong to.
+
+You can change or clear preferences and keys in settings. Removing the extension deletes what is stored in that browser. Copies in browser sync are managed by your browser.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| twitch.tv | Read chat and show translations beside it |
+| Storage | Save your settings |
+| Offscreen document | Run the on-device translator and offline packs, which need a hidden page |
+| translate.googleapis.com, translation.googleapis.com | Free Google and Google Cloud |
+| localhost and 127.0.0.1 | A Local LLM or the DeepL helper on this computer |
+| Microsoft's translator, storage.googleapis.com, an address on your own network | Optional. Your browser asks only when you turn on Azure, download an offline pack or enter that server. |
+
+## Limited use
+
+GGTranslate's use of information complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use), including the Limited Use requirements. Messages are used only to translate chat for you. They are never sold, used for advertising or credit decisions, or read by the developer.
+
+## Changes and questions
+
+Changes to this policy are listed in the [changelog](CHANGELOG.md), and earlier versions stay in this repository's history. For questions, [open an issue](https://github.com/jayjay181818/GGTranslate/issues). Issues are public, so leave out API keys and personal details.

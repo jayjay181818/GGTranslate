@@ -149,6 +149,7 @@ function startBackground(world, respond) {
         setTitle: async ({ title }) => { world.title = title; }
       },
       tabs: {
+        create: async ({ url }) => { (world.opened ||= []).push(url); },
         onRemoved: event('tabRemoved'),
         query: world.signals && (async () => [{ id: 1 }]),
         sendMessage: async (id, message) => { world.signals?.push(message.type); }

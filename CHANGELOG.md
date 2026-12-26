@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - Unreleased
+
+### Added
+- **On-device by default.** A new installation checks whether your browser has its own translator. If it does, that engine is first and Free Google covers languages you have not prepared. If it doesn't, Free Google is first as before.
+- Settings open after a new installation, with a note about where messages go and how to prepare a language.
+- A [privacy policy](PRIVACY.md), linked from settings.
+- Google's "translated by Google" badge on the newest message it translated, and its disclaimer beside the Google Cloud settings.
+- A note in settings that GGTranslate is not affiliated with Twitch or Google.
+
+### Changed
+- Lines in a language you have not prepared skip the on-device translator straight away. Preparing one language no longer shortens the waiting list for the others.
+- The README is shorter. Setup details moved to the [guide](docs/guide.md).
+
+### Upgrading
+- Your engine order does not change. To use the on-device translator, add it under **Engines** and move it to the top.
+- Replace files in the same unpacked folder, reload the extension once and refresh Twitch.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

@@ -58,8 +58,35 @@ async function check(name) {
         !document.querySelector('#notice').hidden);
       assert.equal(await page.isVisible('#notice'), false, await page.textContent('#notice'));
     }
+    // A new installation opens settings by itself, with the first engine chosen for this browser.
+    const isWelcome = (p) => p.url() === url + '#welcome';
+    const welcome = context.pages().find(isWelcome) || await context.waitForEvent('page', { predicate: async (p) => {
+      await p.waitForURL(/#welcome$/, { timeout: 5000 }).catch(() => {});
+      return isWelcome(p);
+    }, timeout: 20000 });
+    await welcome.waitForSelector('#welcome:visible', { timeout: 10000 });
+    const onDevice = name === 'chrome';
+    assert.deepEqual(await welcome.locator('#ranks .name button').allTextContents(),
+      [...(onDevice ? ['On-device translator'] : []), 'Free Google', 'Google Cloud']);
+    assert.match(await welcome.textContent('#welcome-text'), onDevice ? /can translate on this computer.*sent to Google/ : /no translator of its own.*sent to Google/);
+    assert.ok(await welcome.isVisible(onDevice ? '#prepare' : '#offline-ja'));
+    assert.match(await welcome.textContent('footer'), /not affiliated with.*Twitch or Google.*Privacy policy/s);
+    await screenshot(welcome, 'welcome');
+    await welcome.click('#welcome-go');
+    assert.ok(await welcome.locator(onDevice ? '#prepare' : '#offline-ja').evaluate((node) => {
+      const { top, bottom } = node.getBoundingClientRect();
+      return top > 0 && bottom < innerHeight;
+    }));
+    await welcome.close();
+
     await page.goto(url);
     await page.waitForFunction(() => !document.getElementById('save').disabled);
+    if (onDevice) {
+      assert.match(await page.textContent('#route'), /^On-device translator \(needs a language\) → Free Google/);
+      await tab('engines');
+      await page.getByRole('button', { name: 'Remove On-device translator' }).click();
+      await tab('translation');
+    }
     console.log(name, await page.evaluate(() => chrome.runtime.getManifest().version), 'ready');
     await screenshot(page, 'home');
     assert.equal(await page.inputValue('#targetLanguage'), 'en');

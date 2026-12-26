@@ -30,6 +30,9 @@ async function showRoute() {
   if (status.state === 'ready') {
     line.textContent = 'Ready · ' + status.message +
       (status.limit ? ` · ${status.left} of ${status.limit} requests left this hour` : '');
+    if (status.prepare) line.append(Object.assign(document.createElement('small'), {
+      textContent: 'To translate on this device, prepare a language in All settings.'
+    }));
     return;
   }
   const time = status.retryAt && new Date(status.retryAt).toLocaleString([], {

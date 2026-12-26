@@ -9,6 +9,16 @@ function release(key) {
   sessions.delete(key);
 }
 
+// The API can exist on a computer that can't run it, so ask about common languages.
+async function checkSupport({ target }) {
+  for (const sourceLanguage of globalThis.Translator ? ['ja', 'es', 'en'] : []) {
+    if (sourceLanguage === target) continue;
+    const state = await Translator.availability({ sourceLanguage, targetLanguage: target }).catch(() => 'unavailable');
+    if (state !== 'unavailable') return { supported: true };
+  }
+  return { supported: false };
+}
+
 async function translate({ source, target, text }, signal) {
   if (!globalThis.Translator) return { error: 'not available in this browser' };
   const pair = { sourceLanguage: source, targetLanguage: target };
@@ -65,7 +75,7 @@ function translateOffline({ lines }) {
   });
 }
 
-const HANDLERS = { model_translate: translate, offline_translate: translateOffline };
+const HANDLERS = { model_support: checkSupport, model_translate: translate, offline_translate: translateOffline };
 
 chrome.runtime.onMessage.addListener((request, sender, respond) => {
   if (sender.id !== chrome.runtime.id || sender.tab) return;

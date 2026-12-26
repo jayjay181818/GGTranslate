@@ -37,7 +37,7 @@ async function upgrade(browser, previous) {
         enabled: false, ignoredUsers: 'test_user', color: '#113355', gtxRpm: 7,
         ...(custom && { priority1: 'local', priority2: 'gtx', priority3: 'none' }),
         // What the settings form of that version saved without the prompt being edited.
-        localPrompt: version === '0.7.1' ? DEFAULT_PROMPT : 'You are a professional translator. Translate the following text to ' +
+        localPrompt: ['0.7.1', '0.8.0'].includes(version) ? DEFAULT_PROMPT : 'You are a professional translator. Translate the following text to ' +
           (/^0\.([12]\.|3\.0)/.test(version) ? 'English' : '{target}') + '. Return only the translated text, no explanations.',
         ...(version === '0.1.0' && {
           googleApiKey: key, officialMonthlyLimit: 500000,
@@ -105,6 +105,6 @@ async function upgrade(browser, previous) {
 
 (async () => {
   for (const browser of process.argv.slice(2)) {
-    for (const tag of process.env.TAGS?.split(',') || ['v0.7.1', 'v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of process.env.TAGS?.split(',') || ['v0.8.0', 'v0.7.1', 'v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });
