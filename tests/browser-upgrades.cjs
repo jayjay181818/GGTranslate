@@ -1,6 +1,6 @@
 // Exercise an unpacked extension upgrade at the same path, in a fresh profile.
 // Inputs come from tagged extension files, never from a user's browsing profile.
-const { launch, output, root } = require('./browser-fixture.cjs');
+const { launch, output, root, SLOW } = require('./browser-fixture.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -37,7 +37,7 @@ async function upgrade(browser, previous) {
         enabled: false, ignoredUsers: 'test_user', color: '#113355', gtxRpm: 7,
         ...(custom && { priority1: 'local', priority2: 'gtx', priority3: 'none' }),
         // What the settings form of that version saved without the prompt being edited.
-        localPrompt: ['0.7.1', '0.8.0'].includes(version) ? DEFAULT_PROMPT : 'You are a professional translator. Translate the following text to ' +
+        localPrompt: ['0.7.1', '0.8.0', '0.9.0'].includes(version) ? DEFAULT_PROMPT : 'You are a professional translator. Translate the following text to ' +
           (/^0\.([12]\.|3\.0)/.test(version) ? 'English' : '{target}') + '. Return only the translated text, no explanations.',
         ...(version === '0.1.0' && {
           googleApiKey: key, officialMonthlyLimit: 500000,
@@ -45,7 +45,7 @@ async function upgrade(browser, previous) {
         })
       });
       if (version !== '0.1.0') await chrome.storage.local.set({
-        googleApiKey: key, usage: { gtxDay: new Date().toDateString(), gtxDaily: 8 },
+        googleApiKey: key, ...(version === '0.9.0' && { onlineAllowed: false }), usage: { gtxDay: new Date().toDateString(), gtxDaily: 8 },
         pausedUntil: { gtx: Date.now() + 400000 }
       });
     }, { version, custom });
@@ -58,7 +58,7 @@ async function upgrade(browser, previous) {
         write(folder + '/' + file, fs.readFileSync(path.join(next, folder, file)));
       }
     }
-    const restarted = context.waitForEvent('serviceworker', { predicate: (next) => next.url() === worker.url(), timeout: 15000 });
+    const restarted = context.waitForEvent('serviceworker', { predicate: (next) => next.url() === worker.url(), timeout: 15000 * SLOW });
     await worker.evaluate(() => { chrome.runtime.reload(); }).catch((e) => {
       if (!/closed|destroyed|disconnected/i.test(e.message)) throw e;
     });
@@ -79,7 +79,8 @@ async function upgrade(browser, previous) {
     assert.equal(state.version, JSON.parse(fs.readFileSync(path.join(next, 'manifest.json'), 'utf8')).version);
     assert.equal(state.enabled, false);
     assert.equal(state.backup, '');
-    assert.equal(state.local.onlineAllowed, true);
+    // Versions before 0.9.0 never asked. A later one keeps the answer it was given.
+    assert.equal(state.local.onlineAllowed, version !== '0.9.0');
     assert.match(state.prompt, /^You are a professional translator for live Twitch chat.*\{target\}.*\{game\}/);
     assert.equal(state.color, '#113355');
     // On by default since 0.5.0. Older installations keep it off.
@@ -106,6 +107,6 @@ async function upgrade(browser, previous) {
 
 (async () => {
   for (const browser of process.argv.slice(2)) {
-    for (const tag of process.env.TAGS?.split(',') || ['v0.8.0', 'v0.7.1', 'v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of process.env.TAGS?.split(',') || ['v0.9.0', 'v0.8.0', 'v0.7.1', 'v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

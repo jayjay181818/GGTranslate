@@ -7,6 +7,9 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'output', 'playwright');
 fs.mkdirSync(output, { recursive: true });
 
+// GGT_SLOW=6 waits six times as long, for a busy computer.
+const SLOW = Number(process.env.GGT_SLOW) || 1;
+
 async function launch(name, extension = root, options = {}) {
   const binaries = {
     helium: process.env.HELIUM_PATH || path.join(process.env.LOCALAPPDATA || '', 'imput/Helium/Application/chrome.exe'),
@@ -30,11 +33,11 @@ async function launch(name, extension = root, options = {}) {
     }
     const isExtension = (w) => w.url().endsWith('/background.js');
     const worker = context.serviceWorkers().find(isExtension) ||
-      await context.waitForEvent('serviceworker', { predicate: isExtension, timeout: 12000 });
+      await context.waitForEvent('serviceworker', { predicate: isExtension, timeout: 12000 * SLOW });
     const url = worker.url().replace('background.js', 'popup.html');
     const page = context.pages()[0];
     const errors = [];
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(5000 * SLOW);
     context.on('weberror', ({ error }) => errors.push(String(error)));
     page.on('pageerror', (e) => errors.push(e.message));
     return { page, url, context, worker, errors };
@@ -44,4 +47,4 @@ async function launch(name, extension = root, options = {}) {
   }
 }
 
-module.exports = { launch, output, root };
+module.exports = { launch, output, root, SLOW };

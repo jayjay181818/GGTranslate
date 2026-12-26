@@ -27,10 +27,11 @@ node tests/browser-smoke.cjs helium chrome
 node tests/browser-upgrades.cjs helium chrome
 ```
 
-These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.8.0. Optional environment variables:
+These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.9.0. Optional environment variables:
 
 - `GGT_EXTENSION` selects an extracted package instead of the source tree.
 - `TAGS` limits the upgrade check to a comma-separated list, such as `v0.5.0`.
+- `GGT_SLOW=6` waits six times as long before giving up, for a busy computer.
 - `GGT_LONG_TEST=1` includes a 40-second simulated local model response.
 - `GGT_RELAY_TEST=1` exercises the helper on port 17863 with a simulated DeepL response. Stop any existing helper first or omit this option.
 

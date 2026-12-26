@@ -23,6 +23,20 @@ Your settings, keys, counts and engine order are kept. The [changelog](https://g
 
 If you used a version before 0.9.0, online translation stays on when you update.
 
+## Use your settings on another computer
+
+Chrome can carry your settings over for you. Sign in to the same Google account on both computers and turn on sync, including extensions. GGTranslate then shares your languages, engine order, limits, channel rules and [corrections](corrections.md).
+
+These stay on each computer:
+
+- API keys
+- usage counts
+- your answer about online translation
+- language packs and offline packs
+
+> [!NOTE]
+> Sync only works between copies your browser sees as the same extension. A copy loaded from a folder usually counts as a different one on each computer. Helium has no Google sync, so set it up once on each computer.
+
 ## Open settings
 
 Click the GGTranslate icon in your toolbar, then **All settings**. Press **Save changes** or <kbd>Ctrl</kbd> <kbd>S</kbd> to apply what you change.

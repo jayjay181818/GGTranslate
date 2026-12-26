@@ -174,7 +174,7 @@ test('Google is credited once, on the newest line it translated', () => {
 });
 
 test('settings link to the privacy policy, and every engine is covered by it', () => {
-  assert.match(read('popup.html'), /blob\/main\/PRIVACY\.md/);
+  assert.match(read('popup.html'), /github\.io\/GGTranslate\/privacy\.html/);
   const policy = read('PRIVACY.md');
   for (const name of ['On-device translator', 'Offline packs', 'Azure Translator', 'Google Cloud', 'Local LLM', 'DeepL', 'Free Google']) {
     assert.ok(policy.includes(name), name);

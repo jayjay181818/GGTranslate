@@ -1,6 +1,6 @@
 // Usage with Playwright Core installed outside the extension:
 // node tests/browser-smoke.cjs helium chrome
-const { launch, output, root } = require('./browser-fixture.cjs');
+const { launch, output, root, SLOW } = require('./browser-fixture.cjs');
 const { createHelper } = require('../tools/deepl-helper.cjs');
 const { once } = require('node:events');
 const { createServer } = require('node:http');
@@ -61,10 +61,10 @@ async function check(name) {
     // A new installation opens settings by itself, with the first engine chosen for this browser.
     const isWelcome = (p) => p !== page && p.url() === url;
     const welcome = context.pages().find(isWelcome) || await context.waitForEvent('page', { predicate: async (p) => {
-      await p.waitForURL(url, { timeout: 5000 }).catch(() => {});
+      await p.waitForURL(url, { timeout: 5000 * SLOW }).catch(() => {});
       return isWelcome(p);
-    }, timeout: 20000 });
-    await welcome.waitForSelector('#consent:visible', { timeout: 10000 });
+    }, timeout: 20000 * SLOW });
+    await welcome.waitForSelector('#consent:visible', { timeout: 10000 * SLOW });
     await welcome.waitForFunction(() => !document.getElementById('save').disabled);
     const onDevice = name === 'chrome';
     assert.deepEqual(await welcome.locator('#ranks .name button').allTextContents(),
@@ -216,7 +216,7 @@ async function check(name) {
     // has even been requested. Only replace an empty, unserved tab.
     for (let attempt = 0; attempt < 3; attempt++) {
       chat = await context.newPage();
-      chat.setDefaultTimeout(5000);
+      chat.setDefaultTimeout(5000 * SLOW);
       chat.on('pageerror', (e) => errors.push(e.message));
       try {
         await chat.goto('https://www.twitch.tv/fixture');
@@ -300,7 +300,7 @@ async function check(name) {
     await quick.setViewportSize({ width: 330, height: 440 });
     await chat.bringToFront();
     await quick.goto(url.replace('popup.html', 'quick.html'));
-    await quick.waitForSelector('#controls:visible', { timeout: 5000 });
+    await quick.waitForSelector('#controls:visible', { timeout: 5000 * SLOW });
     assert.equal(await quick.textContent('#login'), 'Translate #fixture');
     await quick.uncheck('#channel');
     await page.waitForFunction(() => document.querySelector('#channels').value.includes('fixture'));
@@ -371,7 +371,7 @@ async function check(name) {
     await replace(vod, '/videos/1111');
     await chat.waitForFunction(() => document.querySelectorAll('.vod-message .pink-translation').length === 10);
     assert.deepEqual(sent.filter((s) => s.startsWith('第')), Array.from({ length: 10 }, (_, i) => '第' + (i + 10)));
-    const slow = once(server, 'request', { signal: AbortSignal.timeout(5000) });
+    const slow = once(server, 'request', { signal: AbortSignal.timeout(5000 * SLOW) });
     await chat.evaluate(() => { document.querySelector('li:last-child [data-a-target]').textContent = '遅い'; });
     await slow;
     await chat.evaluate(() => { document.querySelector('li:last-child [data-a-target]').textContent = '新しい'; });
@@ -382,7 +382,7 @@ async function check(name) {
 
     if (process.env.GGT_LONG_TEST === '1') {
       await chat.evaluate((row) => document.querySelector('ul').insertAdjacentHTML('beforeend', row), replay('長い'));
-      await chat.getByText('(Result 長い)', { exact: true }).waitFor({ timeout: 50000 });
+      await chat.getByText('(Result 長い)', { exact: true }).waitFor({ timeout: 50000 * SLOW });
       console.log(name, '40s local model check passed');
     }
     await page.bringToFront();
@@ -424,20 +424,20 @@ async function check(name) {
       }
     }
     assert.deepEqual(errors, []);
-    const closed = page.waitForEvent('close', { timeout: 3000 });
+    const closed = page.waitForEvent('close', { timeout: 3000 * SLOW });
     // Escape closes the tab on keydown, before a keyup can be delivered.
     await page.keyboard.down('Escape').catch((error) => { if (!page.isClosed()) throw error; });
     await closed;
     const launcher = await context.newPage();
     await chat.bringToFront();
     await launcher.goto(url.replace('popup.html', 'quick.html'));
-    await launcher.waitForSelector('#controls:visible', { timeout: 5000 });
-    const opened = context.waitForEvent('page', { timeout: 5000 });
+    await launcher.waitForSelector('#controls:visible', { timeout: 5000 * SLOW });
+    const opened = context.waitForEvent('page', { timeout: 5000 * SLOW });
     await launcher.click('#open').catch((error) => { if (!launcher.isClosed()) throw error; });
     const options = await opened;
-    await options.waitForURL(url, { timeout: 5000 });
+    await options.waitForURL(url, { timeout: 5000 * SLOW });
     await options.waitForFunction(() => document.querySelector('#current-login')?.textContent === 'Translate #fixture',
-      null, { timeout: 5000 });
+      null, { timeout: 5000 * SLOW });
     assert.deepEqual(errors, []);
     console.log(name, 'toolbar, settings, local server, filters, priority, 7TV, VOD, reused rows, layout and Escape passed');
   } catch (error) {
