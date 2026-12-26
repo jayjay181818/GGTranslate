@@ -38,7 +38,7 @@ async function launch(name, extension = root, options = {}) {
     const page = context.pages()[0];
     const errors = [];
     page.setDefaultTimeout(5000 * SLOW);
-    context.on('weberror', ({ error }) => errors.push(String(error)));
+    context.on('weberror', (event) => errors.push(`${event.page()?.url()}: ${event.error().stack || event.error()}`));
     page.on('pageerror', (e) => errors.push(e.message));
     return { page, url, context, worker, errors };
   } catch (error) {

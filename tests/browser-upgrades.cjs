@@ -29,6 +29,13 @@ async function upgrade(browser, previous) {
     if (await toggle.getAttribute('aria-checked') !== 'true') await toggle.click();
     assert.equal(await toggle.getAttribute('aria-checked'), 'true');
     const version = previous.slice(1);
+    // From 0.9.0 a new installation opens its settings. Let that tab finish loading, or
+    // the reload below pulls the extension away from under it.
+    if (!/^0\.[1-8]\./.test(version)) {
+      const welcome = context.pages().find((tab) => tab.url() === url) || await context.waitForEvent('page', { timeout: 15000 * SLOW });
+      await welcome.waitForURL(url);
+      await welcome.waitForFunction(() => !document.getElementById('save').disabled);
+    }
     assert.equal(await worker.evaluate(() => chrome.runtime.getManifest().version), version);
     const custom = !['0.1.0', '0.2.0'].includes(version);
     await worker.evaluate(async ({ version, custom }) => {
