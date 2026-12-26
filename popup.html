@@ -127,7 +127,10 @@
               <label>Model identifier<input id="localModel" spellcheck="false"></label>
               <label>Prompt format<select id="localPreset"><option value="chat">Chat completions</option><option value="translategemma">TranslateGemma · Ollama</option></select></label>
             </div>
-            <label id="prompt-field">System prompt<textarea id="localPrompt" rows="3"></textarea><small>Use {target} for the selected language.</small></label>
+            <div id="prompt-field">
+              <label>System prompt<textarea id="localPrompt" rows="3"></textarea></label>
+              <div class="inline"><small>Use {target} for the selected language. {game} adds the game being streamed.</small><button id="restore-prompt">Restore default prompt</button></div>
+            </div>
             <small id="gemma-help" hidden>Use a loaded TranslateGemma model with Ollama’s chat endpoint. This preset needs a recognised source language.</small>
             <div class="inline">
               <button id="list-models">Check server</button>
@@ -166,7 +169,7 @@
         <div class="panel">
           <label class="row switch"><span><strong>Translate matching messages locally</strong><small>Match the whole message, ignoring case. Entries take priority over engines and don’t use a request.</small></span><input type="checkbox" id="slangEnabled" role="switch"></label>
           <label class="row"><strong>Dictionary language</strong><select id="slangTarget"></select></label>
-          <label class="block row">Custom translations<textarea rows="6" id="slangDictionary" spellcheck="false"></textarea><small id="dictionary-help">Write one phrase = translation per line.</small></label>
+          <label class="block row">Custom translations<textarea rows="6" id="slangDictionary" spellcheck="false"></textarea><small id="dictionary-help">Write one phrase = translation per line. You can also click a translation in chat to correct it.</small></label>
         </div>
       </section>
 

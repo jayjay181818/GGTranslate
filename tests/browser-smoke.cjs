@@ -23,6 +23,8 @@ const style = `<style>body{font:16px/2.2 system-ui;background:#18181b;color:#eee
 
 async function check(name) {
   const sent = [];
+  const prompts = [];
+  let thinking = false;
   const server = createServer(async (request, response) => {
     if (request.method === 'GET' && request.url === '/v1/models') {
       return response.writeHead(200, { 'Content-Type': 'application/json' })
@@ -34,10 +36,11 @@ async function check(name) {
     const body = JSON.parse(input);
     const text = body.messages.at(-1).content;
     sent.push(text);
+    prompts.push(body.messages[0].content);
     const wait = text === '遅い' ? 350 : text === '長い' ? 40000 : 0;
     setTimeout(() => {
       response.writeHead(200, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ choices: [{ message: { content: 'Result ' + text } }] }));
+      response.end(JSON.stringify({ choices: [{ message: { content: 'Result ' + text, ...(thinking && { reasoning_content: 'hmm' }) } }] }));
     }, wait);
   });
   server.listen(0, '127.0.0.1');
@@ -91,6 +94,12 @@ async function check(name) {
     await page.selectOption('#local-models', 'fixture');
     assert.equal(await page.inputValue('#localModel'), 'fixture');
     assert.equal(await page.inputValue('#localPreset'), 'chat');
+    const standard = await page.inputValue('#localPrompt');
+    assert.ok(await page.isDisabled('#restore-prompt'));
+    await page.fill('#localPrompt', 'Mine');
+    await page.click('#restore-prompt');
+    assert.equal(await page.inputValue('#localPrompt'), standard);
+    assert.ok(await page.isDisabled('#restore-prompt'));
     await save();
     const backup = await page.evaluate(async () => ({
       local: (await chrome.storage.local.get('busyEngine')).busyEngine,
@@ -132,6 +141,11 @@ async function check(name) {
     await page.waitForFunction(() => document.querySelector('#test-local .result').textContent.includes('Result'));
     assert.equal(await page.isDisabled('#test-gtx button'), true);
     assert.deepEqual(sent, ['こんにちは']);
+    assert.doesNotMatch(await page.textContent('#test-local .result'), /thinks/);
+    thinking = true;
+    await page.click('#test-local button');
+    await page.waitForFunction(() => document.querySelector('#test-local .result').textContent.includes('thinks before it answers'));
+    thinking = false;
     await screenshot(page, 'diagnostics');
     sent.length = 0;
 
@@ -140,7 +154,7 @@ async function check(name) {
       served = true;
       return route.fulfill({
       contentType: 'text/html',
-      body: `<!DOCTYPE html><meta charset="utf-8">${style}<main class="chat-scrollable-area__message-container">${
+      body: `<!DOCTYPE html><meta charset="utf-8">${style}<a data-a-target="stream-game-link" href="/directory/category/apex-legends">Apex Legends</a><main class="chat-scrollable-area__message-container">${
         [live('hola amigos'), live('草'), live('こんにちは'), live('hello friends'), live('bonjour tout le monde'),
           live('안녕', 'Nightbot'), live('8888'), live('nice play today'), live('こんにちは')].join('')
       }</main>`
@@ -176,6 +190,46 @@ async function check(name) {
     assert.equal(await chat.locator('.gg-show-engine').first().evaluate((span) => getComputedStyle(span).color), 'rgb(150, 249, 189)');
     assert.match(await chat.locator('.gg-show-engine').first().evaluate((span) => getComputedStyle(span, '::after').content), /Local LLM/);
     assert.equal(sent.length, callsBeforeStyle);
+    assert.match(prompts.at(-1), /showing Apex Legends, .*漁夫 = third party/);
+
+    // Correct a translation in chat. Only its own rows change, nothing is sent
+    // again, and the open settings page picks the entry up.
+    await chat.evaluate(() => {
+      window.keys = [];
+      document.addEventListener('keydown', (event) => window.keys.push(event.key));
+    });
+    await chat.getByText('(Result こんにちは)', { exact: true }).first().click();
+    assert.equal(await chat.inputValue('.ggtranslate-correction textarea'), 'Result こんにちは');
+    await screenshot(chat, 'correction');
+    const panel = await chat.locator('.ggtranslate-correction').boundingBox();
+    assert.ok(panel.x >= 0 && panel.y >= 0 && panel.x + panel.width <= chat.viewportSize().width && panel.y + panel.height <= chat.viewportSize().height);
+    await chat.keyboard.press('Escape');
+    assert.equal(await chat.locator('.ggtranslate-correction').count(), 0);
+    await chat.getByText('(Result こんにちは)', { exact: true }).last().click();
+    await chat.keyboard.type('Hi there!');
+    await chat.keyboard.press('Enter');
+    await chat.waitForFunction(() => document.querySelectorAll('.pink-translation').length === 5 &&
+      [...document.querySelectorAll('.pink-translation')].filter((node) => node.textContent === ' (Hi there!)').length === 2);
+    assert.equal(await chat.locator('.ggtranslate-correction').count(), 0);
+    assert.deepEqual(await chat.evaluate(() => window.keys), []);
+    assert.equal(sent.length, callsBeforeStyle);
+    await page.waitForFunction(() => document.querySelector('#slangDictionary').value.endsWith('\nこんにちは = Hi there!'));
+    await tab('chat');
+    await page.fill('#ignoredUsers', '@nightbot, @other');
+    await save();
+    assert.match(await page.evaluate(() => chrome.storage.sync.get('slangDictionary').then((s) => s.slangDictionary)), /こんにちは = Hi there!$/);
+    // An entry added while the same list is being edited is never overwritten.
+    await page.locator('#slangDictionary').press('End');
+    await page.fill('#slangDictionary', 'mine = yes');
+    await worker.evaluate(() => chrome.storage.sync.get('slangDictionary').then((s) =>
+      chrome.storage.sync.set({ slangDictionary: s.slangDictionary + '\nboa = nice' })));
+    await page.click('#save');
+    await page.waitForSelector('#notice:visible');
+    assert.match(await page.textContent('#notice'), /dictionary entries changed elsewhere/);
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.reload();
+    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    assert.match(await page.inputValue('#slangDictionary'), /Hi there!\nboa = nice$/);
     const burst = live('hello 친구') + live('gg').repeat(12);
     await chat.evaluate((rows) => document.querySelector('main').insertAdjacentHTML('beforeend', rows), burst);
     await chat.getByText('(Result hello 친구)', { exact: true }).waitFor();

@@ -84,6 +84,10 @@ details > label,details > small,details > p { margin-top:14px }
 details > .row:last-child { padding-bottom:2px }
 .inline { align-items:flex-end; flex-wrap:wrap; gap:12px; margin-top:15px }
 .inline label { flex:1; min-width:150px }
+#prompt-field { margin-top:14px }
+#prompt-field label { font-size:.93rem; display:block }
+#prompt-field .inline { align-items:center; margin-top:8px }
+#prompt-field small { flex:1; min-width:170px; margin:0 }
 .pair-target { padding-bottom:10px }
 .route small { color:#ccc9d7 }
 .buttons { gap:7px; flex-wrap:wrap; justify-content:flex-end }

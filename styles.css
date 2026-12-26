@@ -3,6 +3,7 @@
   color: #ff69b4;
   font-weight: bold !important;
   margin-left: 5px;
+  cursor: pointer;
 }
 
 /* The default pink is too pale to read on Twitch's light theme. */
@@ -37,4 +38,81 @@
 .ggtranslate-notice.gg-stays {
   pointer-events: auto;
   cursor: pointer;
+}
+
+.ggtranslate-correction {
+  position: fixed;
+  z-index: 2147483647;
+  width: min(320px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #514454;
+  border-radius: 8px;
+  color: #faf6fc;
+  background: #201c26;
+  box-shadow: 0 3px 16px #0006;
+  font: 500 13px/1.45 system-ui, sans-serif;
+}
+
+.ggtranslate-correction p {
+  max-height: 58px;
+  margin: 0 0 8px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.ggtranslate-correction textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid #6a5c6e;
+  border-radius: 6px;
+  color: inherit;
+  background: #121018;
+  font: inherit;
+  resize: vertical;
+}
+
+.ggtranslate-correction small {
+  display: block;
+  margin: 7px 0 10px;
+  color: #c3bac9;
+  font-size: 12px;
+}
+
+.ggtranslate-correction small.gg-error {
+  color: #ffb3a7;
+}
+
+.ggtranslate-correction .gg-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ggtranslate-correction button {
+  padding: 5px 13px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: #3a3342;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ggtranslate-correction button.gg-save {
+  color: #290d1c;
+  background: #ff83b8;
+}
+
+.ggtranslate-correction :focus-visible {
+  outline: 2px solid #ff83b8;
+  outline-offset: 1px;
+}
+
+.ggtranslate-correction button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }

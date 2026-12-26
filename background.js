@@ -1,6 +1,7 @@
 // MV3 worker. Keep network access and all credentials out of content scripts.
 importScripts('languages.js');
 importScripts('shared.js');
+importScripts('games.js');
 importScripts('browser-engine.js');
 importScripts('providers.js');
 importScripts('limits.js');
@@ -208,7 +209,9 @@ function settingsChanged(changes, changed, area, refresh = invalidate) {
   if (different.some((key) => ['azureApiKey', 'azureRegion'].includes(key))) resume('azure');
   if (different.some((key) => ['localUrl', 'localModel', 'localPrompt', 'localPreset'].includes(key))) resume('local');
   if (different.includes('relayEnabled')) resume('deepl');
-  if (different.some((key) => !['showEngine', 'color', 'legacyLocalFallback', 'channels', 'channelMode'].includes(key))) {
+  // The dictionary is read for every line, so a correction needs no fresh start.
+  if (different.some((key) => !['showEngine', 'color', 'legacyLocalFallback', 'channels', 'channelMode',
+    'slangEnabled', 'slangDictionary', 'slangTarget'].includes(key))) {
     refresh();
   } else if (different.some((key) => ['channels', 'channelMode'].includes(key))) {
     cancelJobs((waiter) => waiter.channel !== undefined && !allowedChannel(settings, waiter.channel));
@@ -257,7 +260,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ skipped: 'invalid' });
       return;
     }
-    enqueue({ text, source }, { tabId: sender.tab.id, documentId: sender.documentId,
+    enqueue({ text, source, game: readGame(request.game) }, { tabId: sender.tab.id, documentId: sender.documentId,
       rowId: request.id, channel: request.channel || '', sendResponse });
     return true;
   }

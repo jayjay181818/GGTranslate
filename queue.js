@@ -32,7 +32,9 @@ function accept(job, waiter) {
 }
 
 function enqueue(input, waiter) {
-  const key = `${input.source}:${input.text}`;
+  // Only a local model hears about the game, so other engines can share answers.
+  const game = !settings || engineOrder(settings).includes('local') ? input.game?.id || '' : '';
+  const key = `${input.source}:${game}:${input.text}`;
   if (!accept(input, waiter)) return;
   if (!input.test) {
     if (settings && dictionaryResponse(input, waiter.sendResponse)) return;
@@ -240,7 +242,7 @@ function deliver(job, answer, engine, ms) {
   const translation = same || alreadyReadable(job, answer.detected) ? '' : result;
   const response = { success: true, translation, engine, ms };
   if (!job.test) remember(job.key, response);
-  finish(job, { ...response, waitMs: Math.max(0, Date.now() - job.queuedAt - ms) });
+  finish(job, { ...response, ...(job.test && { thinks: answer.thinks }), waitMs: Math.max(0, Date.now() - job.queuedAt - ms) });
 }
 
 async function dispatch({ engine, jobs, controller: { signal } }) {

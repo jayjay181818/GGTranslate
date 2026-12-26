@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-26
+
+### Added
+- **Correct a translation from chat.** Click it, type the right one and press Enter. It is saved in your chat dictionary and used whenever that exact message appears again. Saving a correction turns the dictionary on.
+- **Local LLM** is told which game the stream is showing, so names such as Kayn or Wolverine survive. For eleven popular games it also gets a short list of words that models get wrong, such as “漁夫” in Apex Legends (third party, not fisherman). Pop-out chat does not show a game, so it is not used there.
+- **Restore default prompt** button for the Local LLM. Your own prompt can use `{game}`.
+- Testing a Local LLM warns you when the model thinks before it answers, which is slow for chat.
+
+### Changed
+- The default Local LLM prompt no longer invites the model to add slang, swearing or laughter that a message does not have. It was tested on real chat from live streams in six languages, translated into English with Hy-MT3-7B.
+- An English message that a Local LLM only repeats back is no longer shown as a translation.
+- Changing the chat dictionary updates only the matching lines, instead of translating the visible chat again.
+
+### Fixed
+- Some local answers repeated the original line above the translation.
+- Settings no longer refuse a second save of channel rules that ended in a space or a blank line.
+
+### Privacy
+- The game’s name goes only to your Local LLM, never to an online engine. Corrections are stored in browser sync with the rest of your dictionary.
+
+### Upgrading
+- If you never edited the system prompt, you get the new one automatically. A prompt you changed stays as it is until you press **Restore default prompt**.
+- Replace files in the same unpacked folder, reload the extension once and refresh Twitch. Your settings and engine order are preserved.
+
 ## [0.7.1] - 2026-12-25
 
 ### Changed

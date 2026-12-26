@@ -7,9 +7,18 @@ const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${inde
 const DEVICE_ENGINES = new Set(['browser', 'offline', 'local']);
 const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
 const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine', 'offlinePacks'];
-// Written for Twitch chat and measured with Hy-MT3. The rules against adding laughter
-// and for messages already in the target language each fix a mistake seen in testing.
-const DEFAULT_PROMPT = 'You translate live Twitch chat from gaming streams into {target}. ' +
+// Written for Twitch chat and measured with Hy-MT3 on real messages. The rules about
+// added slang, laughter, game names and unknown words each fix a mistake seen there.
+// {game} becomes a sentence about the stream's category, or nothing.
+const DEFAULT_PROMPT = 'You are a professional translator for live Twitch chat. ' +
+  'Translate each message into {target} accurately, in natural everyday wording. Keep names, and keep the tone. ' +
+  'Never add slang, swearing, jokes or laughter that the message does not have. ' +
+  '草, ww, ㅋㅋ and jajaja are laughter: write lol. ' +
+  '配信 means live stream, 初見 means first time here, катка means match.{game} ' +
+  'Copy emotes, random letters and unknown words unchanged. ' +
+  'If a message is already in {target}, repeat it unchanged. Return only the {target} text, no explanations.';
+// The default in 0.7.1.
+const CASUAL_PROMPT = 'You translate live Twitch chat from gaming streams into {target}. ' +
   'Messages are short, casual and full of slang, and usually talk to or about the streamer playing the game. ' +
   'Write what a native {target} chatter would type. ' +
   'Translate laughter such as 草, ww, ㅋㅋ or jajaja as lol, and never add it to other messages. ' +
@@ -70,7 +79,7 @@ function resolveSettings(saved, legacyLocalFallback, offlineOnly = false) {
   // The privacy switch is device-only. A sync update must never lift it.
   const resolved = { ...DEFAULTS, ...(legacyLocalFallback && { priority3: 'local' }), ...saved, offlineOnly };
   // The form saves every field, so an unedited old default is not a custom prompt.
-  if ([PLAIN_PROMPT, LEGACY_PROMPT].includes(resolved.localPrompt)) resolved.localPrompt = DEFAULT_PROMPT;
+  if ([CASUAL_PROMPT, PLAIN_PROMPT, LEGACY_PROMPT].includes(resolved.localPrompt)) resolved.localPrompt = DEFAULT_PROMPT;
   return resolved;
 }
 

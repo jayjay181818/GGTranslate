@@ -9,7 +9,7 @@ function chat(world, worker, settings = {}) {
     location: { pathname: '' }, Node: { ELEMENT_NODE: 1 }, Date: class extends Date { static now() { return world.now; } },
     setTimeout: world.setTimeout, clearTimeout: world.clearTimeout,
     document: {
-      hidden: false, addEventListener() {}, body: { appendChild: (span) => notices.push(span.textContent) },
+      hidden: false, addEventListener() {}, querySelector: () => null, body: { appendChild: (span) => notices.push(span.textContent) },
       createElement: () => ({ style: {}, dataset: {}, classList: { toggle() {} }, setAttribute() {}, remove() {} })
     }
   });
@@ -152,8 +152,8 @@ test('a sustained Free Google backlog shares slots without paid overflow', async
   assert.ok(Math.max(...answers.map((r) => r.took)) < 50000);
 });
 
-test('old default prompts move to the Twitch prompt and custom ones stay', async () => {
-  const [current, plain, legacy] = loadContent()(read('shared.js') + '\n[DEFAULT_PROMPT, PLAIN_PROMPT, LEGACY_PROMPT]');
+test('old default prompts move to the new Twitch prompt and custom ones stay', async () => {
+  const [current, casual, plain, legacy] = loadContent()(read('shared.js') + '\n[DEFAULT_PROMPT, CASUAL_PROMPT, PLAIN_PROMPT, LEGACY_PROMPT]');
   const promptFor = async (sync) => {
     const world = createWorld({ sync: { priority1: 'local', targetLanguage: 'fr', ...sync } });
     const worker = startBackground(world, () => ({}));
@@ -162,8 +162,8 @@ test('old default prompts move to the Twitch prompt and custom ones stay', async
     assert.ok((await result).success);
     return JSON.parse(worker.requests[0].options.body).messages[0].content;
   };
-  const start = (prompt) => prompt.replaceAll('{target}', 'French') + '\n';
-  for (const sync of [{}, { localPrompt: '' }, { localPrompt: plain }, { localPrompt: legacy }, { localPrompt: current }]) {
+  const start = (prompt) => prompt.replaceAll('{target}', 'French').replace('{game}', '') + '\n';
+  for (const sync of [{}, { localPrompt: '' }, { localPrompt: casual }, { localPrompt: plain }, { localPrompt: legacy }, { localPrompt: current }]) {
     assert.ok((await promptFor(sync)).startsWith(start(current)), JSON.stringify(sync));
   }
   assert.ok((await promptFor({ localPrompt: plain + ' Keep names.' })).startsWith(start(plain + ' Keep names.')));

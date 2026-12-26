@@ -18,7 +18,12 @@ let packCheck = 0;
 let packDownload;
 let offlinePacks = [];
 let offlineDownload;
-let channelSnapshot = {};
+let savedElsewhere = {};
+// The toolbar and corrections made in chat can change these while settings are open.
+const SHARED_FIELDS = {
+  'Channel rules': ['channels', 'channelMode'],
+  'Chat dictionary entries': ['slangEnabled', 'slangTarget', 'slangDictionary']
+};
 let sampleRevision = 0;
 
 function element(tag, text, className) {
@@ -166,7 +171,8 @@ function preview() {
   byId('cost-warning').hidden = Number(byId('officialMonthlyLimit').value) <= FREE_TIER_CHARS;
   byId('prompt-field').hidden = byId('localPreset').value !== 'chat';
   byId('gemma-help').hidden = !byId('prompt-field').hidden;
-  byId('dictionary-help').textContent = byId('slangTarget').value === target ? 'Write one phrase = translation per line.' :
+  byId('restore-prompt').disabled = byId('localPrompt').value.trim() === DEFAULT_PROMPT;
+  byId('dictionary-help').textContent = byId('slangTarget').value === target ? 'Write one phrase = translation per line. You can also click a translation in chat to correct it.' :
     'The dictionary is paused because its language differs from your target.';
   byId('channel-toggle').checked = allowedChannel({ channelMode: byId('channelMode').value, channels: byId('channels').value }, currentChannel);
   const skipped = parseNames(byId('skippedLanguages').value);
@@ -206,13 +212,14 @@ function setCurrentChannel() {
     currentChannel, byId('channel-toggle').checked);
 }
 
-function rememberChannels() {
-  channelSnapshot = { channels: byId('channels').value, channelMode: byId('channelMode').value };
+const isSwitch = (key) => typeof CONTENT_DEFAULTS[key] === 'boolean';
+const fieldValue = (key) => isSwitch(key) ? byId(key).checked : byId(key).value.trim();
+
+function rememberShared(keys = Object.values(SHARED_FIELDS).flat()) {
+  for (const key of keys) savedElsewhere[key] = fieldValue(key);
 }
 
-function channelsEdited() {
-  return Object.keys(channelSnapshot).some((key) => byId(key).value !== channelSnapshot[key]);
-}
+const sharedEdited = (keys) => keys.some((key) => fieldValue(key) !== savedElsewhere[key]);
 
 async function checkSample() {
   const id = ++sampleRevision;
@@ -622,6 +629,9 @@ async function testEngine(engine) {
     const response = await chrome.runtime.sendMessage({ type: 'engine_test', engine, source, retry: btn.textContent === 'Retry' });
     result.textContent = response.success ? `${SAMPLES[source]} → ${response.translation || 'unchanged'} · ${response.ms} ms` :
       response.error || 'Test cancelled or queue full. Try again.';
+    if (response.thinks) {
+      result.textContent += ' · This model thinks before it answers, which is slow for chat. Choose one that doesn’t, such as Hy-MT3-7B.';
+    }
   } catch {
     result.textContent = 'Test interrupted. Reopen settings to try again.';
   } finally {
@@ -636,16 +646,18 @@ async function saveOptions() {
   byId('options').disabled = true;
   try {
     const form = readForm(order);
-    const current = await chrome.storage.sync.get({ channels: '', channelMode: 'exclude' });
-    if (Object.keys(channelSnapshot).some((key) => current[key] !== channelSnapshot[key])) {
-      if (channelsEdited()) throw new Error('Channel rules changed elsewhere. Reopen settings to review the current list.');
+    for (const [name, keys] of Object.entries(SHARED_FIELDS)) {
+      const current = await chrome.storage.sync.get(Object.fromEntries(keys.map((key) => [key, CONTENT_DEFAULTS[key]])));
+      if (keys.every((key) => (isSwitch(key) ? current[key] : current[key].trim()) === savedElsewhere[key])) continue;
+      if (sharedEdited(keys)) throw new Error(`${name} changed elsewhere. Reopen settings to review the current list.`);
       Object.assign(form.settings, current);
     }
     // Do not wait for an answer here. Local only has to apply straight away.
     const url = form.settings.localUrl;
     const access = form.local.offlineOnly || !order.includes('local') ? Promise.resolve(true) : requestServer(url);
     await storeForm(form);
-    rememberChannels();
+    for (const key of Object.values(SHARED_FIELDS).flat()) byId(key)[isSwitch(key) ? 'checked' : 'value'] = form.settings[key];
+    rememberShared();
     savedOffline = form.local.offlineOnly;
     dirty = false;
     byId('local-url-warning').hidden = true;
@@ -679,7 +691,7 @@ async function restoreOptions() {
     byId('extension-id').textContent = chrome.runtime.id;
     fillLanguages();
     order = await loadForm();
-    rememberChannels();
+    rememberShared();
     savedOffline = byId('offlineOnly').checked;
     const skipped = parseNames(byId('skippedLanguages').value);
     for (const input of all('.checks input')) input.checked = skipped.has(input.value);
@@ -733,6 +745,10 @@ byId('check-sample').addEventListener('click', () => checkSample().catch(() => {
 byId('lm-studio').addEventListener('click', () => useLocalServer(1234));
 byId('ollama').addEventListener('click', () => useLocalServer(11434));
 byId('list-models').addEventListener('click', listModels);
+byId('restore-prompt').addEventListener('click', () => {
+  byId('localPrompt').value = DEFAULT_PROMPT;
+  changed();
+});
 byId('local-models').addEventListener('change', ({ target }) => {
   if (!target.value) return;
   byId('localModel').value = target.value;
@@ -759,11 +775,12 @@ window.addEventListener('beforeunload', (event) => {
   }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'sync' && (changes.channels || changes.channelMode) && !channelsEdited()) {
-    for (const key of ['channels', 'channelMode']) {
-      if (changes[key]) byId(key).value = changes[key].newValue ?? CONTENT_DEFAULTS[key];
+  for (const keys of area === 'sync' ? Object.values(SHARED_FIELDS) : []) {
+    if (!keys.some((key) => changes[key]) || sharedEdited(keys)) continue;
+    for (const key of keys) {
+      if (changes[key]) byId(key)[isSwitch(key) ? 'checked' : 'value'] = changes[key].newValue ?? CONTENT_DEFAULTS[key];
     }
-    rememberChannels();
+    rememberShared(keys);
     preview();
   }
   if (area === 'session' && changes.currentChannel) channelHint();

@@ -73,6 +73,26 @@ function dictionaryEntries(settings) {
   return entries;
 }
 
+// Add one correction to the saved dictionary, replacing any entry for that message.
+function correctDictionary(settings, text, translation) {
+  const key = text.trim(), value = translation.replace(/\s+/g, ' ').trim();
+  if (!value) return { error: 'Write a translation first.' };
+  if (key.includes('=')) return { error: 'A message containing = can’t be saved in the dictionary.' };
+  let list = settings.slangDictionary;
+  if (settings.slangTarget !== settings.targetLanguage) {
+    // The examples are English. Start again in the reader's language, but never
+    // mix languages in a dictionary that somebody has written or switched on.
+    if (settings.slangEnabled || list !== CONTENT_DEFAULTS.slangDictionary) {
+      return { error: `Your chat dictionary is for ${LANGUAGES[settings.slangTarget]}. Change its language in settings first.` };
+    }
+    list = '';
+  }
+  const lines = list.split(/\r?\n/).filter((line) =>
+    line.trim() && line.split('=')[0].trim().toLowerCase() !== key.toLowerCase());
+  return { changes: { slangEnabled: true, slangTarget: settings.targetLanguage,
+    slangDictionary: [...lines, `${key} = ${value}`].join('\n') } };
+}
+
 // Short messages rarely give the browser detector enough evidence. Use distinctive
 // scripts and a few unambiguous chat phrases before consulting its confidence.
 function languageHint(text) {

@@ -191,8 +191,7 @@ function loadContent(overrides = {}) {
     chrome: { storage: { onChanged: event, sync: { get() {} } }, runtime: { onMessage: event } },
     ...overrides
   });
-  vm.runInContext(read('languages.js'), context);
-  vm.runInContext(read('content.js'), context);
+  for (const file of ['languages.js', 'corrections.js', 'content.js']) vm.runInContext(read(file), context);
   return (code) => vm.runInContext(code, context);
 }
 

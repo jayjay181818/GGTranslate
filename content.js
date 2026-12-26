@@ -52,6 +52,13 @@ function getChannel() {
   return login;
 }
 
+// The category link is the same on live pages and replays. Pop-out chat has none.
+function getGame() {
+  const link = document.querySelector('[data-a-target="stream-game-link"], .channel-info-content a[href*="/directory/category/"]');
+  const id = link?.getAttribute?.('href')?.match(/\/directory\/category\/([\w-]+)/)?.[1];
+  return id ? { id, name: link.textContent } : undefined;
+}
+
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (request.type === 'get_channel') reply({ channel: getChannel() });
   if (request.type === 'routes_changed') {
@@ -140,6 +147,8 @@ function append(node, text, response) {
     if (response.waitMs > 0) span.title += ` · waited ${response.waitMs} ms`;
     span.dataset.ggEngine = name;
     span.classList.toggle('gg-show-engine', settings.showEngine);
+    span.title += '\nClick to correct';
+    corrections.set(span, { text: seen.get(node), translation: text });
   }
   rendered.set(node, span);
   lineBody(node).appendChild(span);
@@ -177,6 +186,8 @@ function prepareRow(node) {
 
 function processMessageNode({ node, text, plan }) {
   if (!chrome.runtime?.id) return stop();
+  const known = dictionary.get(text.toLowerCase());
+  if (known) return append(node, known, { engine: 'dictionary', ms: 0 });
 
   const ticket = { id: ++sequence, sent: false };
   pending.set(node, ticket);
@@ -190,7 +201,7 @@ function processMessageNode({ node, text, plan }) {
     }
     if (!chrome.runtime?.id) return stop();
     ticket.sent = true;
-    chrome.runtime.sendMessage({ type: 'translate', id: ticket.id, text, channel, source }, (response) => {
+    chrome.runtime.sendMessage({ type: 'translate', id: ticket.id, text, channel, source, game: getGame() }, (response) => {
       const error = chrome.runtime.lastError;
       if (pending.get(node) !== ticket) return;
       const current = valid();
@@ -231,6 +242,19 @@ function scan(nodes, catchingUp = false) {
 
 function catchUp() {
   if (chatContainer && active()) scan(chatContainer.querySelectorAll(adapter.line), true);
+}
+
+// A correction only touches the lines it matches. Everything else stays on screen.
+function applyDictionary() {
+  const before = dictionary;
+  dictionary = dictionaryEntries(settings);
+  if (!chatContainer) return;
+  const rows = [...new Set([...chatContainer.querySelectorAll(adapter.line)].map(canonical))].filter((node) => {
+    const key = seen.get(node)?.toLowerCase();
+    return key && before.get(key) !== dictionary.get(key);
+  });
+  for (const node of rows) seen.delete(node);
+  if (active()) scan(rows);
 }
 
 function recoverRows(token) {
@@ -330,6 +354,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
       return;
     }
   }
+  if (changed.length && changed.every((key) => key.startsWith('slang'))) return applyDictionary();
   if (changed.includes('color') || changed.includes('showEngine')) {
     document.querySelectorAll('.pink-translation').forEach((span) => {
       paint(span);
