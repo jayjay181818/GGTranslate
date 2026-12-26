@@ -9,6 +9,8 @@ const clone = (value) => value === undefined ? undefined : JSON.parse(JSON.strin
 
 function createWorld({ sync = {}, local = {}, start = Date.UTC(2026, 0, 15, 20) } = {}) {
   const timers = [];
+  // Most tests are about someone who already agreed to online translation.
+  if (!('onlineAllowed' in local)) local.onlineAllowed = true;
   const world = { now: start, sync, local, session: {}, failLocalWrites: false };
   world.setTimeout = (fn, ms) => {
     const timer = { at: world.now + ms, fn };

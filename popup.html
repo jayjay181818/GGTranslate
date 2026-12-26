@@ -73,7 +73,13 @@
       </section>
 
       <section id="engines" hidden>
-        <div class="welcome" id="welcome" hidden><strong>Welcome to GGTranslate</strong><p id="welcome-text"></p><button id="welcome-go"></button></div>
+        <div class="welcome" id="consent" role="group" aria-labelledby="consent-title" hidden>
+          <strong id="consent-title"></strong>
+          <p>If you agree, the text of Twitch chat messages is sent to <b id="consent-to"></b> to be translated. If you add another online engine, messages can go to its provider too. Usernames are not added, but a message can contain names or personal details. The provider also sees your IP address. <b>Nothing is sent online unless you agree.</b></p>
+          <p>Without it, GGTranslate only uses translators on this computer or your own Local LLM server. Read the <a href="https://github.com/jayjay181818/GGTranslate/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
+          <div class="buttons"><button id="agree">I agree, translate online</button><button id="decline">No, don’t send chat online</button></div>
+        </div>
+        <div class="welcome" id="welcome" role="status" hidden><strong id="welcome-title"></strong><p id="welcome-text"></p><button id="welcome-go"></button></div>
         <p class="intro">Use the first available engine. If it fails or reaches a limit, the same message may be sent to the next one. Remove any services you don’t want to use.</p>
         <div class="panel">
           <div class="rank" id="ranks"></div>

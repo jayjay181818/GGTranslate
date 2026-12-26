@@ -5,9 +5,10 @@ const ENGINE_NAMES = {
 };
 const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${index + 1}`);
 const DEVICE_ENGINES = new Set(['browser', 'offline', 'local']);
+const isOnline = (engine) => !DEVICE_ENGINES.has(engine);
 const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
 const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine', 'offlinePacks',
-  'onDeviceFirst', 'browserPairs'];
+  'onDeviceFirst', 'browserPairs', 'onlineAllowed'];
 // Written for Twitch chat and measured with Hy-MT3 on real messages. The rules about
 // added slang, laughter, game names and unknown words each fix a mistake seen there.
 // {game} becomes a sentence about the stream's category, or nothing.

@@ -1,6 +1,8 @@
 // Map the form to storage without ever copying credentials into sync.
 const byId = (id) => document.getElementById(id);
 let savedBackup = '';
+// Saved as soon as it is answered, not with the form. Undefined means not asked yet.
+let onlineAllowed;
 const NUMBER_FIELDS = {
   gtxHourlyLimit: 'Hourly requests', gtxDailyLimit: 'Daily requests', gtxRpm: 'Requests per minute',
   officialDailyLimit: 'Google daily limit', officialMonthlyLimit: 'Google monthly limit',
@@ -25,6 +27,7 @@ async function loadForm() {
   byId('azureApiKey').value = local.azureApiKey || '';
   byId('relayEnabled').checked = local.relayEnabled === true;
   savedBackup = local.busyEngine || '';
+  onlineAllowed = local.onlineAllowed;
   byId('offlineOnly').checked = local.offlineOnly !== undefined && local.offlineOnly !== false;
   return engineOrder(settings);
 }

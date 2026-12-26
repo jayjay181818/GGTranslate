@@ -113,7 +113,8 @@ progress::-webkit-progress-value { background:var(--accent); border-radius:4px }
 progress.high::-webkit-progress-value { background:#ffbb72 }
 a { color:var(--focus) }
 .welcome { border:1px solid #6b3555; border-radius:14px; background:#2c1d29; padding:18px 22px; margin-bottom:20px }
-.welcome button { margin-top:14px }
+.welcome > button, .welcome .buttons { margin-top:14px }
+.welcome .buttons { flex-wrap:wrap; justify-content:flex-start }
 .welcome p { margin-top:6px; color:#dcd8e4; max-width:75ch }
 footer { border-top:1px solid var(--line); margin-top:34px; padding-top:14px }
 footer small { max-width:none }

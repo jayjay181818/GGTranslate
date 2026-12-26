@@ -39,6 +39,16 @@ async function openSettings({ sync = {}, local = {}, ready = true, failWrite } =
   return { fields, sync, local, writes, order, save: async () => context.storeForm(context.readForm(order)) };
 }
 
+test('the form never answers the question about online translation', async () => {
+  for (const onlineAllowed of [undefined, false, true]) {
+    const { sync, local, save, writes } = await openSettings({ local: { ...(onlineAllowed !== undefined && { onlineAllowed }) } });
+    await save();
+    assert.equal(local.onlineAllowed, onlineAllowed);
+    assert.equal(sync.onlineAllowed, undefined);
+    assert.ok(writes.every(([, items]) => !('onlineAllowed' in items)));
+  }
+});
+
 test('busy routing stays on this device and clears if the primary engine changes', async () => {
   const { fields, sync, local, save, order } = await openSettings();
   fields.busyEngine.value = 'official';

@@ -114,7 +114,7 @@ function dictionaryResponse(job, respond) {
 }
 
 function reportProblem(job) {
-  const shown = job.problems.find((problem) => !problem.notSetUp) || job.problems[0];
+  const shown = mainProblem(job.problems);
   const message = shown ? `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` : 'No translation engine selected';
   const engine = shown?.engine;
   const pauseEnd = pausedUntil[engine] > Date.now() ? pausedUntil[engine] : undefined;

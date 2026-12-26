@@ -8,6 +8,7 @@ const labels = {
 };
 const serverField = () => completeLocalUrl(byId('localUrl').value);
 const blockedHere = (engine) => byId('offlineOnly').checked && !staysOnDevice(engine, serverField());
+const notAgreed = (engine) => isOnline(engine) && onlineAllowed !== true;
 let order = [];
 let currentChannel = '';
 let dirty = false;
@@ -90,6 +91,7 @@ function moveEngine(index, delta) {
 
 function renderOrder(backup = byId('busyEngine').value) {
   const ranks = byId('ranks');
+  renderConsent();
   ranks.replaceChildren();
   if (!order.length) ranks.append(element('div', 'Choose an engine below to start translating.', 'row muted'));
   order.forEach((engine, index) => {
@@ -98,7 +100,7 @@ function renderOrder(backup = byId('busyEngine').value) {
     const label = ENGINE_NAMES[engine];
     const blocked = blockedHere(engine);
     const place = engine === 'local' && isNetworkServer(serverField()) ? serverHost(serverField()) : labels[engine];
-    const hint = blocked ? 'Blocked by Local only' : unavailable(engine) ? 'Unavailable in this browser' : place;
+    const hint = blocked ? 'Blocked by Local only' : notAgreed(engine) ? (onlineAllowed === false ? 'Online translation is off' : 'Needs your agreement') : unavailable(engine) ? 'Unavailable in this browser' : place;
     name.append(button(label, `Configure ${label}`, () => {
       const detail = byId(`config-${engine}`);
       detail.open = true;
@@ -155,7 +157,7 @@ function preview() {
     (e !== 'offline' || target === 'en'));
   byId('route').textContent = route.map((e) => {
     const key = { official: 'apiKey', azure: 'azureApiKey' }[e];
-    return ENGINE_NAMES[e] + (key && !byId(key).value.trim() ? ' (needs key)' : e === 'offline' && !offlinePacks.length ? ' (needs download)' :
+    return ENGINE_NAMES[e] + (notAgreed(e) ? (onlineAllowed === false ? ' (off)' : ' (needs your agreement)') : key && !byId(key).value.trim() ? ' (needs key)' : e === 'offline' && !offlinePacks.length ? ' (needs download)' :
       e === 'browser' && !browserPairs.some((pair) => pair.endsWith(':' + target)) ? ' (needs a language)' : '');
   }).join(' → ') || 'No available engine selected';
   const missing = byId('offline-warning');
@@ -251,7 +253,7 @@ async function checkSample() {
   if (source === prefs.targetLanguage) return show(label + ' is the target language.');
   if (skipLanguage(prefs, source)) return show(label + ' is in Languages I read.');
   if (entry) return show('Local dictionary → ' + entry);
-  const engines = order.filter((key) => !blockedHere(key) &&
+  const engines = order.filter((key) => !blockedHere(key) && !notAgreed(key) &&
     !unavailable(key) && (key !== 'browser' || source) &&
     (key !== 'offline' || (prefs.targetLanguage === 'en' && offlinePacks.includes(source))) &&
     (key !== 'local' || byId('localPreset').value !== 'translategemma' || LANGUAGES[source]));
@@ -696,21 +698,42 @@ function closeSettings() {
   window.close();
 }
 
-// Shown once, in the tab that opens after a new installation.
-function showWelcome() {
-  const onDevice = order[0] === 'browser';
+// Stays until the answer is yes, or there is nothing online left to ask about.
+const COMPANIES = { gtx: 'Google', official: 'Google', azure: 'Microsoft', deepl: 'DeepL' };
+function renderConsent() {
+  const companies = [...new Set(order.filter(isOnline).map((engine) => COMPANIES[engine]))];
+  byId('consent').hidden = onlineAllowed === true || !companies.length || byId('offlineOnly').checked;
+  byId('consent-title').textContent = onlineAllowed === false ? 'Online translation is off on this computer' :
+    'Can GGTranslate send chat online to translate it?';
+  byId('consent-to').textContent = new Intl.ListFormat('en-GB').format(companies);
+  byId('decline').hidden = onlineAllowed === false;
+}
+
+async function answerConsent(allowed) {
+  try {
+    await chrome.storage.local.set({ onlineAllowed: allowed });
+  } catch {
+    return showStatus('Could not save your answer. Try again.', 'error');
+  }
+  onlineAllowed = allowed;
+  renderOrder();
+  preview();
+  showNextStep();
+}
+
+// After an answer, point to the packs that keep chat on this computer.
+function showNextStep() {
+  const onDevice = browserCapable && order.includes('browser');
+  byId('welcome-title').textContent = onlineAllowed ? 'Online translation is on' : 'Chat stays off online services';
   byId('welcome-text').textContent = onDevice ?
-    'Your browser can translate on this computer. Pick a language you often see in chat and choose Prepare pack. Until then, and for other languages, messages are sent to Google through Free Google. Remove it from the list to keep chat on this computer.' :
-    'Your browser has no translator of its own, so messages are sent to Google through Free Google. To keep Japanese and Korean chat on this computer, download Offline packs, add them and move them to the top. Remove Free Google if you don’t want to use it.';
+    'Your browser can also translate on this computer. Pick a language you often see in chat and choose Prepare pack. ' +
+      (onlineAllowed ? 'Until then, and for other languages, messages are sent online.' : 'Other languages are not translated.') :
+    'For Japanese and Korean on this computer, download Offline packs, add them to the list and move them to the top.' +
+      (onlineAllowed ? '' : ' For other languages, set up a Local LLM.');
+  byId('welcome-text').textContent += ' Refresh your Twitch tabs when you are done.';
   byId('welcome').hidden = false;
-  go('engines');
-  const detail = byId(onDevice ? 'config-browser' : 'config-offline');
-  detail.open = true;
   byId('welcome-go').textContent = onDevice ? 'Choose a language' : 'Show offline packs';
-  byId('welcome-go').addEventListener('click', () => {
-    detail.scrollIntoView({ block: 'start' });
-    detail.querySelector('summary').focus({ preventScroll: true });
-  });
+  byId('welcome-go').focus();
 }
 
 async function restoreOptions() {
@@ -731,7 +754,8 @@ async function restoreOptions() {
     preview();
     byId('save').disabled = false;
     byId('options').disabled = false;
-    if (location.hash === '#welcome') showWelcome();
+    // Ask straight away, whichever way settings were opened.
+    if (onlineAllowed === undefined && !byId('consent').hidden) go('engines');
   } catch {
     showStatus('Could not load settings. Close this tab and try again.', 'error');
   }
@@ -768,6 +792,14 @@ byId('options').addEventListener('input', ({ target }) => {
     checkPack();
     renderOffline();
   }
+});
+byId('agree').addEventListener('click', () => answerConsent(true));
+byId('decline').addEventListener('click', () => answerConsent(false));
+byId('welcome-go').addEventListener('click', () => {
+  const detail = byId(browserCapable && order.includes('browser') ? 'config-browser' : 'config-offline');
+  detail.open = true;
+  detail.scrollIntoView({ block: 'start' });
+  detail.querySelector('summary').focus({ preventScroll: true });
 });
 byId('check-sample').addEventListener('click', () => checkSample().catch(() => {
   byId('sample-feedback').textContent = 'Could not check filters. Try again.';

@@ -8,14 +8,17 @@ const page = 'chrome-extension://fixture/popup.html';
 const quick = { id: 'fixture', url: 'chrome-extension://fixture/quick.html' };
 
 // `translator` is what the browser says about its own translator.
-async function install(translator, { sync, previous } = {}) {
+// `agreed` is the answer about online translation. Null leaves the question open.
+async function install(translator, { sync, previous, agreed = true } = {}) {
   const world = createWorld({ sync });
+  delete world.local.onlineAllowed;
   if (translator !== undefined) {
     world.model = (request) => request.type === 'model_support' ? { supported: translator } : { translation: 'device ' + request.text };
   }
   const worker = startBackground(world, () => ({}));
   worker.install(previous);
   await world.run(20000);
+  if (agreed !== null && !previous) await worker.setLocal({ onlineAllowed: agreed });
   const send = async (source, text = 'test ' + source) => {
     const reply = worker.translate(text, 1, { source });
     await world.run(3000);
@@ -26,7 +29,7 @@ async function install(translator, { sync, previous } = {}) {
 
 test('a new installation puts a supported on-device translator first, and Free Google covers the rest', async () => {
   const { world, worker, send } = await install(true);
-  assert.deepEqual(world.opened, [page + '#welcome']);
+  assert.deepEqual(world.opened, [page]);
   assert.equal(world.local.onDeviceFirst, true);
   assert.deepEqual(world.sync, {});
   // Nothing is prepared yet, so no line waits for the on-device engine.
@@ -44,7 +47,7 @@ test('a browser without a translator keeps Free Google first', async () => {
   for (const answer of [false, undefined]) {
     const { world, worker, send } = await install(answer);
     assert.equal(world.local.onDeviceFirst, undefined);
-    assert.deepEqual(world.opened, [page + '#welcome']);
+    assert.deepEqual(world.opened, [page]);
     assert.equal(await send('ja'), 'gtx');
     assert.equal((await worker.send({ type: 'route_status' }, quick)).prepare, undefined);
   }
@@ -52,7 +55,11 @@ test('a browser without a translator keeps Free Google first', async () => {
 
 test('a synced engine order wins, and an upgrade changes nothing', async () => {
   const synced = await install(true, { sync: { priority1: 'gtx', priority2: 'none' } });
-  assert.equal(synced.world.opened, undefined);
+  // It still has to ask, unless nothing in that order goes online.
+  assert.deepEqual(synced.world.opened, [page]);
+  const local = await install(true, { sync: { priority1: 'local', priority2: 'none' }, agreed: null });
+  assert.equal(local.world.opened, undefined);
+  assert.equal(await local.send('ja'), 'local');
   assert.equal(synced.world.local.onDeviceFirst, undefined);
   assert.equal(await synced.send('ja'), 'gtx');
   const upgraded = await install(true, { previous: '0.8.0' });
@@ -62,6 +69,57 @@ test('a synced engine order wins, and an upgrade changes nothing', async () => {
   // Prepared pairs are unknown until settings are opened, so the engine is still asked.
   const chosen = await install(true, { previous: '0.8.0', sync: { priority1: 'browser', priority2: 'gtx' } });
   assert.equal(await chosen.send('ja'), 'browser');
+});
+
+test('no chat goes online before someone agrees, and a waiting line is sent once they do', async () => {
+  const sync = { priority1: 'gtx', priority2: 'official', priority3: 'azure', priority4: 'deepl' };
+  const local = { googleApiKey: 'fixture', azureApiKey: 'fixture', relayEnabled: true };
+  for (const answer of [undefined, false, 'yes', 1, null]) {
+    const world = createWorld({ sync: { ...sync }, local: { ...local, onlineAllowed: answer } });
+    world.azureAllowed = true;
+    world.signals = [];
+    const worker = startBackground(world, () => ({}));
+    const reply = worker.translate('こんにちは', 1, { source: 'ja' });
+    const tested = worker.send({ type: 'engine_test', engine: 'gtx', source: 'ja' });
+    await world.run(5000);
+    const reason = answer === false ? 'Free Google: online translation is off' : 'Free Google: needs your agreement';
+    assert.equal((await reply).error, reason);
+    assert.equal((await tested).error, reason);
+    assert.equal(world.badge, '!');
+    assert.equal((await worker.send({ type: 'route_status' }, quick)).message, reason);
+    assert.deepEqual(worker.requests, []);
+    // Open chats are told to try again.
+    world.signals.length = 0;
+    await worker.setLocal({ onlineAllowed: true });
+    await world.run(1000);
+    assert.deepEqual(world.signals, ['routes_changed']);
+    assert.equal(world.badge, '');
+    const again = worker.translate('こんにちは', 1, { source: 'ja' });
+    await world.run(5000);
+    assert.equal((await again).engine, 'gtx');
+    assert.equal(worker.requests.length, 1);
+  }
+});
+
+test('without agreement, engines on this computer still work and the question is what gets shown', async () => {
+  const { world, worker, send } = await install(true, { agreed: null });
+  assert.equal((await worker.send({ type: 'route_status' }, quick)).message, 'Free Google: needs your agreement');
+  await worker.setLocal({ browserPairs: ['ja:en'], onlineAllowed: false });
+  assert.equal(await send('ja'), 'browser');
+  assert.equal(await send('ko'), undefined);
+  assert.deepEqual(worker.requests, []);
+  assert.equal(world.sync.onlineAllowed, undefined);
+});
+
+test('only an upgrade from before 0.9.0 counts as having agreed', async () => {
+  for (const [previous, expected] of [['0.1.0', true], ['0.8.0', true], ['0.9.0', undefined], ['0.10.0', undefined], ['1.0.0', undefined]]) {
+    const { world } = await install(true, { previous });
+    assert.equal(world.local.onlineAllowed, expected, previous);
+  }
+  const refused = createWorld({ local: { onlineAllowed: false } });
+  startBackground(refused, () => ({})).install('0.8.0');
+  await refused.run(1000);
+  assert.equal(refused.local.onlineAllowed, false);
 });
 
 test('one prepared language does not shorten the queue for the others', async () => {

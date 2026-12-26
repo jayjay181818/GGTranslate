@@ -14,12 +14,10 @@ The GG is gaming slang, as in “good game”.
 
 ## Install
 
-> This page describes version 0.9.0, which is not released yet. The latest download is 0.8.0. It starts with Free Google and does not open settings by itself.
-
 1. Download the ZIP from the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest) and extract it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the **GGTranslate** folder.
-4. Settings open by themselves. Follow the note at the top, then refresh your Twitch tabs.
+4. Settings open by themselves. Choose whether chat can be sent online, then refresh your Twitch tabs.
 
 To update, replace the files in the same folder, press reload on the extension once and refresh Twitch. Your settings are kept.
 
@@ -35,7 +33,7 @@ To update, replace the files in the same folder, press reload on the extension o
 | **Azure Translator** | Busy chats | An API key | Yes, to Microsoft |
 | **DeepL** | Those with a paid API plan | A small helper program | Yes, to DeepL |
 
-A new installation checks your browser. If it can translate on your computer, that comes first and Free Google covers languages you have not prepared. Otherwise Free Google is first. Turn on **Local only** to block every online engine.
+A new installation checks your browser. If it can translate on your computer, that comes first and Free Google covers languages you have not prepared. Otherwise Free Google is first. Nothing goes online until you agree. Turn on **Local only** to block every online engine.
 
 ![Settings, with the engine order](docs/images/2-engines.png)
 
@@ -43,7 +41,7 @@ The [guide](docs/guide.md) covers each engine, limits, chat rules and troublesho
 
 ## Privacy
 
-There is no GGTranslate server, account or tracking. Messages only go to the engines you use. Usernames are not added to them, and your API keys stay in your browser. Read the [privacy policy](PRIVACY.md) for exactly what is sent where.
+There is no GGTranslate server, account or tracking. Online translation needs your agreement first, and messages only go to the engines you use. Usernames are not added to them, and your API keys stay in your browser. Read the [privacy policy](PRIVACY.md) for exactly what is sent where.
 
 ## Help and development
 

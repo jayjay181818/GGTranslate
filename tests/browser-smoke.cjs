@@ -59,18 +59,43 @@ async function check(name) {
       assert.equal(await page.isVisible('#notice'), false, await page.textContent('#notice'));
     }
     // A new installation opens settings by itself, with the first engine chosen for this browser.
-    const isWelcome = (p) => p.url() === url + '#welcome';
+    const isWelcome = (p) => p !== page && p.url() === url;
     const welcome = context.pages().find(isWelcome) || await context.waitForEvent('page', { predicate: async (p) => {
-      await p.waitForURL(/#welcome$/, { timeout: 5000 }).catch(() => {});
+      await p.waitForURL(url, { timeout: 5000 }).catch(() => {});
       return isWelcome(p);
     }, timeout: 20000 });
-    await welcome.waitForSelector('#welcome:visible', { timeout: 10000 });
+    await welcome.waitForSelector('#consent:visible', { timeout: 10000 });
+    await welcome.waitForFunction(() => !document.getElementById('save').disabled);
     const onDevice = name === 'chrome';
     assert.deepEqual(await welcome.locator('#ranks .name button').allTextContents(),
       [...(onDevice ? ['On-device translator'] : []), 'Free Google', 'Google Cloud']);
-    assert.match(await welcome.textContent('#welcome-text'), onDevice ? /can translate on this computer.*sent to Google/ : /no translator of its own.*sent to Google/);
-    assert.ok(await welcome.isVisible(onDevice ? '#prepare' : '#offline-ja'));
+    // Nothing may go online until someone agrees, and either answer can be changed.
+    const tryGoogle = () => welcome.evaluate(() => chrome.runtime.sendMessage({ type: 'engine_test', engine: 'gtx', source: 'ja' }));
+    assert.match(await welcome.textContent('#consent'), /chat messages is sent to Google to be translated.*Nothing is sent online unless you agree/s);
+    assert.equal(await welcome.evaluate(() => chrome.storage.local.get('onlineAllowed').then((s) => 'onlineAllowed' in s)), false);
+    assert.equal((await tryGoogle()).error, 'Free Google: needs your agreement');
+    assert.match(await welcome.locator('#ranks').textContent(), /Free GoogleNeeds your agreement/);
     assert.match(await welcome.textContent('footer'), /not affiliated with.*Twitch or Google.*Privacy policy/s);
+    await screenshot(welcome, 'consent');
+    for (const width of [320, 390, 768, 1240]) {
+      await welcome.setViewportSize({ width, height: 910 });
+      assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth), width, name + ' overflow on the question');
+    }
+    await welcome.click('#decline');
+    await welcome.waitForSelector('#welcome:visible');
+    assert.match(await welcome.textContent('#consent-title'), /is off on this computer/);
+    assert.equal(await welcome.isVisible('#decline'), false);
+    assert.equal((await tryGoogle()).error, 'Free Google: online translation is off');
+    await screenshot(welcome, 'declined');
+    await welcome.reload();
+    await welcome.waitForFunction(() => !document.getElementById('save').disabled);
+    assert.match(await welcome.textContent('#route'), /Free Google \(off\)/);
+    await welcome.locator('nav button[data-page="engines"]').click();
+    await welcome.click('#agree');
+    await welcome.waitForSelector('#consent', { state: 'hidden' });
+    assert.match(await welcome.textContent('#welcome-title'), /is on/);
+    assert.equal(await welcome.evaluate(() => chrome.storage.local.get('onlineAllowed').then((s) => s.onlineAllowed)), true);
+    assert.doesNotMatch((await tryGoogle()).error, /agreement|off/);
     await screenshot(welcome, 'welcome');
     await welcome.click('#welcome-go');
     assert.ok(await welcome.locator(onDevice ? '#prepare' : '#offline-ja').evaluate((node) => {

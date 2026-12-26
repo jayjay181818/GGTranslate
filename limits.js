@@ -25,10 +25,18 @@ function limitProblem(engine, chars) {
   return null;
 }
 
+// The one worth showing: a real failure, then an open question, then missing setup.
+const mainProblem = (problems) => problems.find((problem) => !problem.notSetUp) || problems.find((problem) => problem.agree) || problems[0];
+
 function findProblem(engine, chars, source) {
   const missing = (reason) => ({ reason, notSetUp: true });
   if (!Object.hasOwn(PROVIDERS, engine)) return missing('unknown engine');
   if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return missing('blocked by Local only');
+  // Chat never goes online before someone agrees to it on this device. A missing
+  // answer counts as no.
+  if (isOnline(engine) && device.onlineAllowed !== true) {
+    return device.onlineAllowed === false ? missing('online translation is off') : { ...missing('needs your agreement'), agree: true };
+  }
   if (SECRET_KEYS[engine] && !device[SECRET_KEYS[engine]]) return missing('no API key');
   if (engine === 'azure' && !grantedOrigins.has(AZURE_PERMISSION.origins[0])) return missing('allow Azure access in settings');
   if (engine === 'deepl' && device.relayEnabled !== true) return missing('enable the DeepL helper on this device');

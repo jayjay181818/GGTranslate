@@ -34,6 +34,12 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
       if (priority3 === undefined) return chrome.storage.local.set({ legacyLocalFallback: true });
     }).catch((error) => console.warn('Could not keep the old fallback:', error));
   }
+  // Anyone who used a version before 0.9.0 already chose their engines.
+  if (reason === 'update' && /^0\.[1-8]\./.test(previousVersion)) {
+    chrome.storage.local.get('onlineAllowed').then(({ onlineAllowed }) => {
+      if (onlineAllowed === undefined) return chrome.storage.local.set({ onlineAllowed: true });
+    }).catch((error) => console.warn('Could not keep online translation on:', error));
+  }
   // Wait for an extension event before using storage. During an unpacked
   // reload the worker script can run before Chrome registers its APIs.
   const ready = ensureReady();
@@ -41,15 +47,15 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
 });
 
 // Put the browser's own translator first on a new installation, if there is one.
-// It needs a language pack, which only a click can download, so open settings.
-// An engine order synced from another computer always wins.
+// An engine order synced from another computer always wins. Then open settings, to
+// ask before any chat goes online and to offer the language packs.
 async function welcome(ready) {
   if (!ready) return;
   const { priority1 } = await chrome.storage.sync.get('priority1');
   const { supported } = priority1 !== undefined ? {} :
     await askModels({ type: 'model_support', target: settings.targetLanguage }, new AbortController().signal).catch(() => ({}));
   await chrome.storage.local.set({ browserPairs: [], ...(supported && { onDeviceFirst: true }) });
-  if (priority1 === undefined) await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') + '#welcome' });
+  if (engineOrder(settings).some(isOnline)) await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
 }
 
 // Share one startup attempt. On failure, reject this batch without making
@@ -163,11 +169,11 @@ function routeStatus() {
     const left = ready.engine === 'gtx' && Math.max(0, settings.gtxHourlyLimit - currentUsage(usage).gtxTimestamps.length);
     return { state: 'ready', message: ENGINE_NAMES[ready.engine], ...(prepare && { prepare }), ...(ready.engine === 'gtx' && { left, limit: settings.gtxHourlyLimit }) };
   }
-  const shown = checks.find(({ problem }) => !problem.notSetUp) || checks[0];
+  const shown = mainProblem(checks.map(({ engine, problem }) => ({ engine, ...problem })));
   if (!shown) return { state: 'blocked', message: 'No translation engine selected' };
   const times = checks.map(({ problem }) => problem.retryAt).filter(Boolean);
   return {
-    state: 'blocked', message: `${ENGINE_NAMES[shown.engine]}: ${shown.problem.reason}`,
+    state: 'blocked', message: `${ENGINE_NAMES[shown.engine]}: ${shown.reason}`,
     ...(times.length && { retryAt: Math.min(...times) })
   };
 }

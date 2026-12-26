@@ -57,9 +57,11 @@ const promo = `<!DOCTYPE html><meta charset="utf-8"><style>*{box-sizing:border-b
   try {
     // Wait for the new installation to finish choosing its engines.
     let welcome;
-    while (!(welcome = context.pages().find((tab) => tab.url().endsWith('#welcome')))) await new Promise((done) => setTimeout(done, 100));
+    while (!(welcome = context.pages().find((tab) => tab !== page && tab.url() === url))) await new Promise((done) => setTimeout(done, 100));
     await welcome.setViewportSize(size);
+    await welcome.click('#agree');
     await welcome.waitForSelector('#welcome:visible');
+    await welcome.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
     await shot(welcome, '4-on-device');
     await welcome.close();
 

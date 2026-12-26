@@ -68,7 +68,7 @@ async function upgrade(browser, previous) {
     const state = await page.evaluate(async () => ({
       version: chrome.runtime.getManifest().version,
       selected: [...document.querySelectorAll('#ranks .name button')].map((node) => node.textContent),
-      local: await chrome.storage.local.get(['usage', 'pausedUntil', 'googleApiKey']),
+      local: await chrome.storage.local.get(['usage', 'pausedUntil', 'googleApiKey', 'onlineAllowed']),
       backup: document.querySelector('#busyEngine').value,
       prompt: document.querySelector('#localPrompt').value,
       synced: await chrome.storage.sync.get(['googleApiKey', 'gtxStats', 'ignoredUsers', 'gtxRpm', 'officialMonthlyLimit']),
@@ -79,6 +79,7 @@ async function upgrade(browser, previous) {
     assert.equal(state.version, JSON.parse(fs.readFileSync(path.join(next, 'manifest.json'), 'utf8')).version);
     assert.equal(state.enabled, false);
     assert.equal(state.backup, '');
+    assert.equal(state.local.onlineAllowed, true);
     assert.match(state.prompt, /^You are a professional translator for live Twitch chat.*\{target\}.*\{game\}/);
     assert.equal(state.color, '#113355');
     // On by default since 0.5.0. Older installations keep it off.

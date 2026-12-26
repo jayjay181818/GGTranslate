@@ -26,7 +26,11 @@ A channel hint supplies a source language for otherwise ambiguous text, such as 
 
 ## Choose where chat goes
 
-On a new installation, GGTranslate checks whether your browser has its own translator. If it does, **On-device translator** is first, then **Free Google** and **Google Cloud**. If it doesn’t, **Free Google** is first and **Google Cloud** is second. Google Cloud requires a key. The target is English. An upgrade keeps the order you had. A new engine is added at the end. Under **Engines**, use the up and down arrows to move it, or **Remove** to exclude it. An unavailable engine, a failed request or a limit can send the same text to the next configured engine. A successful translation ends the process.
+On a new installation, GGTranslate checks whether your browser has its own translator. If it does, **On-device translator** is first, then **Free Google** and **Google Cloud**. If it doesn’t, **Free Google** is first and **Google Cloud** is second. Google Cloud requires a key. The target is English. An upgrade keeps the order you had.
+
+Nothing is sent to Google, Azure or DeepL until you press **I agree, translate online**. After a new installation, settings open and ask. If you say no, those engines are skipped on this device and the question stays at the top of **Engines**, so you can change your mind. Upgrading from a version before 0.9.0 keeps online translation on.
+
+A new engine is added at the end. Under **Engines**, use the up and down arrows to move it, or **Remove** to exclude it. An unavailable engine, a failed request or a limit can send the same text to the next configured engine. A successful translation ends the process.
 
 - **Helium.** The tested Helium 159 build supports the local language filter. Its on-device Translator API was unavailable. A new installation starts with Free Google. Put **Offline packs** first for Japanese and Korean. Azure or Google Cloud give shorter waits for other languages in busy chats.
 - **Chrome.** Prepare the languages you see most under **Engines → On-device translator**. After an upgrade, add that engine and move it to the top first. A language you have not prepared goes to your next engine.
