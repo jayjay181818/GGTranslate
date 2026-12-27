@@ -12,6 +12,9 @@ const CANCELLED = { success: false, skipped: 'cancelled' };
 const OVERFLOW = { success: false, skipped: 'overflow' };
 const requestQueue = [];
 const translationCache = new Map();
+// The worker replaces settings on every storage change. Reuse the parsed
+// dictionary across arrivals and queue retries only for that settings object.
+const dictionaries = new WeakMap();
 const runs = new Set();
 let wake;
 let processing = false;
@@ -107,7 +110,12 @@ function isLive(job) {
 }
 
 function dictionaryResponse(job, respond) {
-  const translation = dictionaryEntries(settings).get(job.text.toLowerCase());
+  let entries = dictionaries.get(settings);
+  if (!entries) {
+    entries = dictionaryEntries(settings);
+    dictionaries.set(settings, entries);
+  }
+  const translation = entries.get(job.text.toLowerCase());
   if (!translation) return false;
   respond({ success: true, translation, engine: 'dictionary', ms: 0 });
   return true;

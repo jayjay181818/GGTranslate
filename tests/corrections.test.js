@@ -132,6 +132,27 @@ test('a correction neither clears answers that were paid for nor cancels waiting
   assert.equal(worker.requests.length, 2);
 });
 
+test('queued lines see dictionary edits, including disabling and changing the target', async () => {
+  const world = createWorld({ sync: { gtxRpm: 60, slangEnabled: true, slangTarget: 'en', slangDictionary: '猫 = cat' } });
+  const worker = startBackground(world, () => ({ delay: 2000 }));
+  assert.equal((await ask(world, worker, '猫')).translation, 'cat');
+  const first = worker.translate('先');
+  await world.run(100);
+  const waiting = worker.translate('犬');
+  await world.run(100);
+  await worker.set({ slangDictionary: '犬 = dog' });
+  await world.run();
+  await first;
+  assert.equal((await waiting).translation, 'dog');
+  assert.equal(worker.requests.length, 1);
+  await worker.set({ slangEnabled: false });
+  assert.equal((await ask(world, worker, '犬')).translation, 'EN 犬');
+  await worker.set({ slangEnabled: true, slangTarget: 'fr' });
+  assert.equal((await ask(world, worker, '犬')).cached, true);
+  await worker.set({ slangTarget: 'en' });
+  assert.equal((await ask(world, worker, '犬')).translation, 'dog');
+});
+
 test('the game is read from the category link', () => {
   const link = (href, textContent) => ({ document: { addEventListener() {}, hidden: false,
     querySelector: () => href && { getAttribute: () => href, textContent } } });
