@@ -1,0 +1,192 @@
+/* Shared by the toolbar, the settings page and Twitch, so everything has a prefix. */
+.gg-flag {
+  flex: none;
+  width: 18px;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #8883;
+  stroke: none;
+  stroke-width: 0;
+  overflow: hidden;
+}
+
+.gg-no-flag {
+  box-shadow: none;
+  overflow: visible;
+}
+
+.gg-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 190px;
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #42424e;
+  border-radius: 8px;
+  color: inherit;
+  background: #121218;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gg-pick > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gg-pick::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0;
+  border: solid #b9b6c4;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* The real value. It stays in the page for the form, but the button is used instead. */
+.gg-value {
+  position: absolute !important;
+  width: 1px !important;
+  min-width: 0 !important;
+  height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gg-languages {
+  position: fixed;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 16px));
+  height: min(420px, calc(100vh - 16px));
+  box-sizing: border-box;
+  padding: 10px 6px 6px 10px;
+  border: 1px solid #514454;
+  border-radius: 12px;
+  color: #faf6fc;
+  background: #201c26;
+  box-shadow: 0 8px 30px #0009;
+  font: 500 13px/1.35 system-ui, "Segoe UI", sans-serif;
+  text-align: left;
+}
+
+.gg-languages .gg-search {
+  flex: none;
+  width: calc(100% - 4px);
+  height: 36px;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 0 11px;
+  border: 1px solid #6a5c6e;
+  border-radius: 8px;
+  color: inherit;
+  background: #121018;
+  font: inherit;
+  font-size: 14px;
+}
+
+.gg-languages .gg-search::placeholder {
+  color: #a79dac;
+}
+
+.gg-languages .gg-search:focus {
+  outline: 2px solid #ff83b8;
+  outline-offset: -1px;
+}
+
+.gg-languages .gg-list {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-color: #63566a transparent;
+}
+
+.gg-languages .gg-choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 4px 8px 4px 9px;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.gg-languages .gg-auto {
+  grid-column: 1 / -1;
+}
+
+.gg-languages .gg-choice[hidden],
+.gg-languages .gg-empty[hidden] {
+  display: none;
+}
+
+.gg-languages .gg-choice:hover {
+  background: #2d2734;
+}
+
+.gg-languages .gg-choice.gg-active {
+  background: #3a3042;
+}
+
+.gg-languages .gg-choice[aria-selected="true"] {
+  border-left-color: #ff83b8;
+  color: #ffb0d2;
+}
+
+.gg-languages .gg-choice[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.gg-languages .gg-names {
+  display: grid;
+  min-width: 0;
+}
+
+.gg-languages .gg-names > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gg-languages .gg-name {
+  font-weight: 600;
+}
+
+.gg-languages .gg-native {
+  color: #b9aebf;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.gg-languages .gg-empty {
+  margin: 0;
+  padding: 0 4px 14px;
+  color: #c3bac9;
+}
+
+@media (forced-colors: active) {
+  .gg-languages .gg-choice.gg-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

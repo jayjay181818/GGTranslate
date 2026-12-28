@@ -16,7 +16,7 @@ Change them in each engine’s settings under **Engines**. A limit of zero turns
 
 ## See what you’ve used
 
-Open **Usage & tests**.
+Click the GGTranslate icon for today’s totals. **Reused** means the answer was already known, so nothing was sent. For each engine’s limits, open **Usage & tests**.
 
 ![Usage bars for Free Google and Google Cloud](images/usage.webp)
 

@@ -44,9 +44,10 @@ async function askModels(message, signal) {
   }
 }
 
-async function translateOnDevice([{ source, text }], signal) {
+async function translateOnDevice([job], signal) {
+  const { source, text } = job;
   if (!source) throw new EngineError('source language unknown');
-  const result = await askModels({ type: 'model_translate', source, target: settings.targetLanguage, text }, signal);
+  const result = await askModels({ type: 'model_translate', source, target: targetOf(job), text }, signal);
   return [{ text: result?.translation }];
 }
 

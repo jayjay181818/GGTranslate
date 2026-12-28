@@ -11,6 +11,48 @@
   color: #c2186b;
 }
 
+/* The translation gets its own line, marked with a bar in the chosen colour. */
+.pink-translation.gg-below {
+  display: block;
+  margin: 3px 0 2px;
+  padding: 2px 8px 3px;
+  border-left: 3px solid currentColor;
+  border-radius: 3px 6px 6px 3px;
+  background: #ff69b41a;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.pink-translation.gg-only:not(.gg-below) {
+  margin-left: 0;
+}
+
+/* Only the words are hidden. Emotes, names and links stay in the message. */
+:is([data-a-target="chat-line-message-body"], .seventv-chat-message-body, .video-chat__message, .chat-line__message, .vod-message, .seventv-message):has(> .gg-only)
+  :is(.text-fragment, [data-a-target="chat-message-text"], .text-token) {
+  display: none;
+}
+
+.gg-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  padding: 1px 5px 1px 4px;
+  border-radius: 4px;
+  background: #8883;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.3;
+  vertical-align: 0.08em;
+  white-space: nowrap;
+}
+
+.gg-language .gg-flag {
+  width: 15px;
+  height: 10px;
+}
+
 .pink-translation.gg-show-engine[data-gg-engine]::after {
   content: " · " attr(data-gg-engine);
   font-size: 0.88em;
@@ -115,4 +157,139 @@
 .ggtranslate-correction button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+/* The row above the chat box, only while "Translate what I type" is on. */
+.ggtranslate-compose {
+  margin: 0 0 6px;
+  color: #efeff1;
+  font: 500 13px/1.4 system-ui, "Segoe UI", sans-serif;
+}
+
+.ggtranslate-compose button {
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ggtranslate-compose [hidden] {
+  display: none !important;
+}
+
+.ggtranslate-compose .gg-line {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ggtranslate-compose .gg-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #c9c4d1;
+  font-size: 12px;
+}
+
+.ggtranslate-compose .gg-to span {
+  color: #ff9ccb;
+  font-weight: 700;
+}
+
+.ggtranslate-compose .gg-to::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin: -3px 1px 0 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.ggtranslate-compose .gg-to:hover {
+  background: #8883;
+}
+
+.ggtranslate-compose .gg-preview {
+  margin-bottom: 4px;
+  padding: 7px 10px 8px;
+  border: 1px solid #514454;
+  border-left: 3px solid #ff83b8;
+  border-radius: 5px 8px 8px 5px;
+  background: #201c26;
+}
+
+.ggtranslate-compose .gg-draft {
+  display: block;
+  width: 100%;
+  max-height: 7em;
+  margin: 0 0 4px;
+  padding: 0;
+  overflow-y: auto;
+  color: #faf6fc;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.ggtranslate-compose .gg-draft:disabled {
+  cursor: default;
+}
+
+.ggtranslate-compose .gg-preview[data-state="waiting"] .gg-draft {
+  opacity: 0.55;
+}
+
+.ggtranslate-compose .gg-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c3bac9;
+  font-size: 12px;
+}
+
+.ggtranslate-compose .gg-note {
+  margin-right: auto;
+}
+
+.ggtranslate-compose .gg-preview[data-state="problem"] .gg-note {
+  color: #ffd296;
+}
+
+.ggtranslate-compose kbd {
+  margin-right: 5px;
+  padding: 1px 6px;
+  border: 1px solid #6a5c6e;
+  border-radius: 4px;
+  color: #faf6fc;
+  background: #342d3b;
+  font: 600 11px/1.4 system-ui, sans-serif;
+}
+
+.ggtranslate-compose .gg-undo {
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: #ff9ccb;
+  font-weight: 600;
+}
+
+.ggtranslate-compose .gg-undo:hover {
+  background: #8883;
+}
+
+.ggtranslate-compose :focus-visible {
+  outline: 2px solid #ff83b8;
+  outline-offset: 1px;
+}
+
+.tw-root--theme-light .ggtranslate-compose .gg-to {
+  color: #53535f;
+}
+
+.tw-root--theme-light .ggtranslate-compose .gg-to span {
+  color: #b0125c;
 }

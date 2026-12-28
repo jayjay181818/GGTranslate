@@ -2,8 +2,14 @@
 const CONTENT_DEFAULTS = {
   enabled: true, color: '#ff69b4', ignoredUsers: '', channelMode: 'exclude', channels: '',
   detectLatin: true, targetLanguage: 'en', skippedLanguages: '', showEngine: false,
-  slangEnabled: false, slangDictionary: '草 = lol\nㅋㅋㅋ = hahaha\n8888 = applause', slangTarget: 'en'
+  slangEnabled: false, slangDictionary: '草 = lol\nㅋㅋㅋ = hahaha\n8888 = applause', slangTarget: 'en',
+  layout: 'beside', showOriginal: true, languageBadge: false,
+  // An empty language follows the channel.
+  composeEnabled: false, composeLanguage: ''
 };
+// These change how a finished translation looks, so chat is never sent again.
+const DISPLAY_FIELDS = ['color', 'showEngine', 'layout', 'showOriginal', 'languageBadge'];
+const COMPOSE_FIELDS = ['composeEnabled', 'composeLanguage'];
 
 const LANGUAGES = {
   sq: 'Albanian', ar: 'Arabic', az: 'Azerbaijani', eu: 'Basque', be: 'Belarusian',
@@ -16,6 +22,16 @@ const LANGUAGES = {
   sl: 'Slovenian', es: 'Spanish', sv: 'Swedish', th: 'Thai', tr: 'Turkish',
   uk: 'Ukrainian', vi: 'Vietnamese'
 };
+
+// Chromium ships limited locale data. For these languages DisplayNames can
+// silently return the browser's UI language instead of the native name.
+const NATIVE_NAMES = { be: 'беларуская', eu: 'euskara', gl: 'galego', is: 'íslenska', nn: 'norsk nynorsk', sq: 'shqip' };
+function nativeName(code) {
+  const locale = code === 'no' ? 'nb' : code;
+  return NATIVE_NAMES[locale] || new Intl.DisplayNames([locale], { type: 'language' }).of(locale);
+}
+
+const searchKey = (text) => text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 // Manual tests are restricted to fixed, non-personal text.
 const SAMPLES = {
@@ -61,6 +77,24 @@ function channelRule(settings, channel, enabled) {
 function channelSource(hints, channel) {
   const source = hints?.[channel];
   return Object.hasOwn(LANGUAGES, source) ? source : '';
+}
+
+// Twitch gives each stream a tag with its language, written in that language and
+// without spaces. People add more by hand, mostly in English, so those come second.
+const tagKey = (name) => searchKey(name).replace(/\s+/g, '').replace(/^(?:bahasa|ภาษา)/, '');
+let tagNames;
+function tagLanguage(tags) {
+  const codes = Object.keys(LANGUAGES);
+  tagNames ??= [
+    new Map([...codes.filter((code) => code !== 'en').map((code) => [tagKey(nativeName(code)), code]), ['norsk', 'no']]),
+    new Map([...codes.map((code) => [tagKey(LANGUAGES[code]), code]), ['norwegian', 'no']])
+  ];
+  const keys = tags.map((tag) => tagKey(tag || ''));
+  for (const names of tagNames) {
+    const found = keys.find((key) => names.has(key));
+    if (found) return names.get(found);
+  }
+  return '';
 }
 
 function skipLanguage(settings, source) {
@@ -298,4 +332,14 @@ function detectSample(sample, foreign, fallback, detect) {
          /\p{Script=Latin}/u.test(sample) && code !== 'en' && !OTHER_SCRIPTS.has(code) && Object.hasOwn(LANGUAGES, code))) return code;
     return fallback;
   }).catch(() => fallback);
+}
+
+// What someone types is usually in the language they read. Null means there is
+// nothing to translate, such as a command, a link or a line of emotes.
+function draftLanguage(text, own) {
+  const sample = text.trim().startsWith('/') ? '' : chatSample(text);
+  if (!sample) return null;
+  const hint = languageHint(sample, own);
+  if (hint) return hint;
+  return /^[\p{Script=Latin}\P{L}]+$/u.test(sample) && looksEnglish(sample, 0.3) ? 'en' : own;
 }

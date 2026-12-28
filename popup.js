@@ -26,6 +26,9 @@ let offlineDownload;
 let savedElsewhere = {};
 // The toolbar and corrections made in chat can change these while settings are open.
 const SHARED_FIELDS = {
+  'The main switch or language': ['enabled', 'targetLanguage'],
+  'Display options': ['layout', 'showOriginal', 'languageBadge'],
+  'Typing options': COMPOSE_FIELDS,
   'Channel rules': ['channels', 'channelMode'],
   'Chat dictionary entries': ['slangEnabled', 'slangTarget', 'slangDictionary']
 };
@@ -168,8 +171,19 @@ function preview() {
   missing.textContent = offline ? 'Local only will block every selected engine here. Add Offline packs, a supported on-device translator or a Local LLM on this computer.' : 'Add a supported engine to translate messages.';
   byId('color-value').textContent = byId('color').value.toUpperCase();
   const result = byId('preview-result');
+  const below = byId('layout').value === 'below', original = byId('showOriginal').checked;
   result.style.color = byId('color').value;
-  result.textContent = `(${SAMPLES[target]})` + (byId('showEngine').checked && route.length ? ' · ' + ENGINE_NAMES[route[0]] : '');
+  result.className = 'pink-translation' + (below ? ' gg-below' : '');
+  byId('preview-line').className = original ? '' : 'gg-only-line';
+  result.textContent = (below || !original ? SAMPLES[target] : `(${SAMPLES[target]})`) +
+    (byId('showEngine').checked && route.length ? ' · ' + ENGINE_NAMES[route[0]] : '');
+  if (byId('languageBadge').checked) {
+    const badge = element('span', undefined, 'gg-language');
+    const source = target === 'ja' ? 'en' : 'ja';
+    badge.append(flagIcon(source), languageCode(source));
+    result.prepend(badge);
+  }
+  byId('compose-note').hidden = !byId('composeEnabled').checked;
   result.hidden = !byId('enabled').checked || !route.length;
   document.querySelector('.sample p span').textContent = target === 'ja' ? 'Hello everyone' : 'こんにちは！';
   byId('latin-help').textContent = target === 'en' ? 'Include phrases like “hola amigos”. Likely English and single words are skipped on this device. An unclear message can still be sent to your engine.' :
@@ -190,20 +204,24 @@ function preview() {
     if (source.value === target) source.value = target === 'ja' ? 'en' : 'ja';
   }
   document.querySelector('.pair-target').textContent = '→ ' + LANGUAGES[target];
+  byId('pack-typing-text').textContent = `Also prepare ${LANGUAGES[target]} → ${LANGUAGES[byId('pack-source').value]}, for what I type`;
+  showPicked();
 }
 
 function fillLanguages() {
   for (const [code, name] of Object.entries(LANGUAGES)) {
-    for (const id of ['targetLanguage', 'slangTarget', 'test-source', 'pack-source']) byId(id).add(new Option(name, code));
+    for (const id of ['targetLanguage', 'composeLanguage', 'slangTarget', 'test-source', 'pack-source']) byId(id).add(new Option(name, code));
     const check = element('input');
     check.type = 'checkbox';
     check.value = code;
     const label = element('label');
-    label.append(check, name);
+    label.append(check, flagIcon(code), name);
     byId('language-list').append(label);
   }
   byId('test-source').value = 'ja';
   byId('pack-source').value = 'ja';
+  for (const [id, label] of [['targetLanguage', 'Translate into'], ['composeLanguage', 'Translate what I type into'],
+    ['slangTarget', 'Dictionary language'], ['pack-source', 'Translate from'], ['test-source', 'Test language']]) addPicker(byId(id), label);
 }
 
 async function channelHint() {
@@ -356,11 +374,22 @@ async function listPairs() {
   if (String(saved) !== String(browserPairs)) await chrome.storage.local.set({ browserPairs });
 }
 
-const pair = () => ({ sourceLanguage: byId('pack-source').value, targetLanguage: byId('targetLanguage').value });
+// What someone types goes the other way, which the browser counts as another pair.
+function packPairs() {
+  const [from, to] = [byId('pack-source').value, byId('targetLanguage').value];
+  return [[from, to], ...(byId('pack-typing').checked ? [[to, from]] : [])]
+    .map(([sourceLanguage, targetLanguage]) => ({ sourceLanguage, targetLanguage }));
+}
+const pairKey = ({ sourceLanguage, targetLanguage }) => `pair:${sourceLanguage}:${targetLanguage}`;
+
+async function packState(pairs) {
+  const states = await Promise.all(pairs.map((pair) => Translator.availability(pair)));
+  return states.includes('unavailable') ? 'unavailable' : states.find((state) => state !== 'available') || 'available';
+}
 
 async function checkPack() {
-  const { sourceLanguage, targetLanguage } = pair();
-  const key = `pair:${sourceLanguage}:${targetLanguage}`;
+  const pairs = packPairs();
+  const key = pairs.map(pairKey).join();
   const offline = savedOffline || byId('offlineOnly').checked;
   if (packDownload?.key === key && !offline) return;
   packDownload?.controller.abort();
@@ -377,9 +406,9 @@ async function checkPack() {
     return;
   }
   try {
-    const current = await Translator.availability(pair());
+    const current = await packState(pairs);
     if (id !== packCheck) return;
-    const ready = current === 'available' && localStorage.getItem(key) === 'ready';
+    const ready = current === 'available' && pairs.every((pair) => localStorage.getItem(pairKey(pair)) === 'ready');
     const blocked = offline && current !== 'available';
     btn.textContent = current === 'available' && !ready ? 'Use installed pack' : 'Prepare pack';
     btn.disabled = ready || current === 'unavailable' || blocked;
@@ -395,31 +424,32 @@ async function checkPack() {
 async function preparePack() {
   const btn = byId('prepare');
   const status = byId('pack-status');
-  const selected = pair();
+  const pairs = packPairs();
   const id = ++packCheck;
   const controller = new AbortController();
-  const key = `pair:${selected.sourceLanguage}:${selected.targetLanguage}`;
-  packDownload = { controller, key };
+  packDownload = { controller, key: pairs.map(pairKey).join() };
   btn.disabled = true;
   byId('cancel-pack').hidden = false;
   status.textContent = 'Preparing language pack…';
   try {
     if (savedOffline || byId('offlineOnly').checked) {
-      if (await Translator.availability(selected) !== 'available') throw new Error('Pack unavailable');
+      if (await packState(pairs) !== 'available') throw new Error('Pack unavailable');
     } else {
-      const model = await Translator.create({
-        ...selected,
-        signal: controller.signal,
-        monitor(monitor) {
-          monitor.addEventListener('downloadprogress', ({ loaded }) => {
-            if (id === packCheck) status.textContent = `Preparing language pack · ${Math.round(loaded * 100)}%`;
-          });
-        }
-      });
-      model.destroy();
+      for (const pair of pairs) {
+        const model = await Translator.create({
+          ...pair,
+          signal: controller.signal,
+          monitor(monitor) {
+            monitor.addEventListener('downloadprogress', ({ loaded }) => {
+              if (id === packCheck) status.textContent = `Preparing language pack · ${Math.round(loaded * 100)}%`;
+            });
+          }
+        });
+        model.destroy();
+      }
     }
     if (id !== packCheck || controller.signal.aborted) return;
-    localStorage.setItem(key, 'ready');
+    for (const pair of pairs) localStorage.setItem(pairKey(pair), 'ready');
     await listPairs();
     preview();
     chrome.runtime.sendMessage({ type: 'pack_ready' }).catch(() => {});
@@ -439,7 +469,6 @@ async function preparePack() {
 }
 
 const offlineBlocked = () => savedOffline || byId('offlineOnly').checked;
-const searchKey = (text) => text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 const packRows = new Map();
 
 // Keep the buttons in place during a download. Filtering must not steal focus
@@ -447,9 +476,6 @@ const packRows = new Map();
 function makePackList() {
   const list = byId('offline-packs');
   byId('offline-count').textContent = packSources.length;
-  // Chromium ships limited locale data. For these languages DisplayNames
-  // can silently return the browser's UI language instead of the native name.
-  const nativeNames = { be: 'беларуская', eu: 'euskara', gl: 'galego', is: 'íslenska', nn: 'norsk nynorsk', sq: 'shqip' };
   const aliases = { az: 'Azeri azəri azərbaycanca', hbs: 'srpski' };
   for (const code of packCodes) {
     const name = packNames[code];
@@ -459,10 +485,9 @@ function makePackList() {
     if (BETA_PACKS.has(code)) label.append(element('span', 'Beta', 'pack-beta'));
     const terms = [name, aliases[code] || ''];
     for (const source of packSources.filter((source) => offlinePackFor(source) === code)) {
-      const locale = source === 'no' ? 'nb' : source;
-      const native = nativeNames[locale] || new Intl.DisplayNames([locale], { type: 'language' }).of(locale);
+      const native = nativeName(source);
       const localName = element('bdi', native, 'muted');
-      localName.lang = locale;
+      localName.lang = source === 'no' ? 'nb' : source;
       label.append(localName);
       terms.push(native);
     }
@@ -774,6 +799,13 @@ async function saveOptions() {
   }
 }
 
+// The toolbar can ask for one page, once.
+function showRequested(page) {
+  if (!all('nav button').some((tab) => tab.dataset.page === page)) return;
+  go(page);
+  chrome.storage.session.remove('settingsPage').catch(() => {});
+}
+
 function closeSettings() {
   if (dirty && !confirm('Discard unsaved changes?')) return;
   dirty = false;
@@ -832,13 +864,16 @@ async function restoreOptions() {
     await Promise.all([channelHint(), azurePermission(), updateUsage()]);
     renderOrder(savedBackup);
     makeDiagnostics();
+    byId('pack-typing').checked = byId('composeEnabled').checked;
     await listPairs();
     await Promise.all([checkPack(), checkOffline()]);
     preview();
     byId('save').disabled = false;
     byId('options').disabled = false;
     // Ask straight away, whichever way settings were opened.
+    const { settingsPage } = await chrome.storage.session.get('settingsPage');
     if (onlineAllowed === undefined && !byId('consent').hidden) go('engines');
+    else showRequested(settingsPage);
   } catch {
     showStatus('Could not load settings. Close this tab and try again.', 'error');
   }
@@ -871,7 +906,7 @@ byId('options').addEventListener('input', ({ target }) => {
     return;
   }
   if (target.id === 'localUrl') resetModels();
-  if (['add-choice', 'pack-source', 'test-source', 'local-models'].includes(target.id)) return;
+  if (['add-choice', 'pack-source', 'pack-typing', 'test-source', 'local-models'].includes(target.id)) return;
   if (target.closest('.checks')) byId('skippedLanguages').value = all('.checks input:checked').map((check) => check.value).join(',');
   if (target.id === 'channel-toggle') setCurrentChannel();
   if (['offlineOnly', 'localUrl'].includes(target.id)) renderOrder();
@@ -906,7 +941,12 @@ byId('local-models').addEventListener('change', ({ target }) => {
   byId('localPreset').value = /^translategemma(?:[:/]|$)/i.test(target.value) ? 'translategemma' : 'chat';
   changed();
 });
-byId('pack-source').addEventListener('change', checkPack);
+for (const id of ['pack-source', 'pack-typing']) {
+  byId(id).addEventListener('change', () => {
+    preview();
+    checkPack();
+  });
+}
 byId('prepare').addEventListener('click', preparePack);
 byId('cancel-pack').addEventListener('click', () => packDownload?.controller.abort());
 byId('allow-azure').addEventListener('click', toggleAzure);
@@ -935,8 +975,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
     rememberShared(keys);
     preview();
+    if (changes.targetLanguage) {
+      checkPack();
+      renderOffline();
+    }
   }
   if (area === 'session' && changes.currentChannel) channelHint();
+  if (area === 'session' && changes.settingsPage?.newValue) showRequested(changes.settingsPage.newValue);
   if (area === 'local' && changes.offlinePacks) {
     const saved = changes.offlinePacks.newValue;
     const next = packCodes.filter((code) => Array.isArray(saved) && saved.includes(code));

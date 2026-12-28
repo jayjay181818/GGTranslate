@@ -155,6 +155,6 @@ async function upgrade(browser, previous, unpacked) {
       const { version } = JSON.parse(fs.readFileSync(path.join(unpacked, 'manifest.json'), 'utf8'));
       await upgrade(browser, 'v' + version, unpacked);
     }
-    for (const tag of process.env.TAGS?.split(',') || ['v0.9.1', 'v0.9.0', 'v0.8.0', 'v0.7.1', 'v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of process.env.TAGS?.split(',') || ['v0.11.0', 'v0.9.1', 'v0.9.0', 'v0.8.0', 'v0.7.1', 'v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

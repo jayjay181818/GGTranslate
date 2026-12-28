@@ -4,25 +4,64 @@
   <meta charset="utf-8">
   <title>GGTranslate</title>
   <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="picker.css">
+  <link rel="stylesheet" href="quick.css">
   <script defer src="languages.js"></script>
+  <script defer src="flags.js"></script>
+  <script defer src="picker.js"></script>
   <script defer src="quick.js"></script>
 </head>
 <body class="quick">
   <main>
-  <h1 class="brand"><img src="icons/icon48.png" alt="" width="30" height="30">GGTranslate</h1>
-  <p role="status" id="route"></p>
-  <fieldset id="controls" hidden disabled>
-    <label class="row switch">
-      <span><strong id="login"></strong><small id="destination"></small></span>
-      <input id="channel" type="checkbox" role="switch">
-    </label>
-    <label class="block row">When the language is unclear
-      <select id="source"><option value="">Auto-detect</option></select>
-      <small>Use this hint for ambiguous messages on this channel only.</small>
-    </label>
-  </fieldset>
-  <p role="status" id="feedback">Checking channel…</p>
-  <button class="primary" id="open">All settings</button>
+    <header>
+      <h1 class="brand"><img src="icons/icon48.png" alt="" width="26" height="26">GGTranslate</h1>
+      <label class="switch"><span id="enabled-text">On</span><input id="enabled" type="checkbox" role="switch" aria-label="Translate Twitch chat" disabled></label>
+    </header>
+    <p role="status" id="route"></p>
+
+    <fieldset id="everywhere" disabled>
+      <div class="group">
+        <label class="line"><strong>Translate into</strong><select id="targetLanguage"></select></label>
+        <fieldset id="controls" hidden disabled>
+          <label class="line switch"><strong id="login"></strong><input id="channel" type="checkbox" role="switch"></label>
+          <label class="line"><span><strong>If unclear, assume</strong><small>On this channel only</small></span><select id="source"><option value="">Auto-detect</option></select></label>
+        </fieldset>
+        <p role="status" id="feedback">Checking channel…</p>
+      </div>
+
+      <div class="group">
+        <div class="line" role="radiogroup" aria-labelledby="layout-label">
+          <strong id="layout-label">Show it</strong>
+          <span class="choice">
+            <label><input type="radio" name="layout" value="beside"><span>Beside</span></label>
+            <label><input type="radio" name="layout" value="below"><span>Below</span></label>
+          </span>
+        </div>
+        <div class="line pair">
+          <label class="switch"><strong>Keep original</strong><input id="showOriginal" type="checkbox" role="switch"></label>
+          <label class="switch"><strong>Language badge</strong><input id="languageBadge" type="checkbox" role="switch"></label>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="line switch"><span><strong>Translate what I type</strong><small id="compose-help">Unsent text goes to your engines. You send it.</small></span><input id="composeEnabled" type="checkbox" role="switch" aria-describedby="compose-help"></label>
+        <label class="line" id="compose-row" hidden><strong>Into</strong><select id="composeLanguage"><option value="">Channel’s language</option></select></label>
+      </div>
+    </fieldset>
+
+    <div class="group" id="status-group" hidden>
+      <div class="line"><strong>Engines</strong><button id="order" class="link">Change order</button></div>
+      <ol id="engines"></ol>
+      <div class="line"><strong>Today</strong><button id="clear" class="link" title="Reset these totals and forget recent translations">Clear</button></div>
+      <dl id="today">
+        <div><dt>Translated</dt><dd id="translated"></dd></div>
+        <div><dt>Reused</dt><dd id="cached"></dd></div>
+        <div><dt>Failed</dt><dd id="failed"></dd></div>
+      </dl>
+    </div>
+
+    <button class="primary" id="open">All settings</button>
+    <footer><a href="https://github.com/jayjay181818/GGTranslate" target="_blank" rel="noopener noreferrer">Open source. Read the code</a><a href="https://jayjay181818.github.io/GGTranslate/guide/" target="_blank" rel="noopener noreferrer">Guide</a></footer>
   </main>
 </body>
 </html>

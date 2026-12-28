@@ -1,6 +1,6 @@
 # GGTranslate privacy policy
 
-Last updated: 26 December 2026. Applies to GGTranslate 0.9.0 and later.
+Last updated: 28 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0.
 
 GGTranslate translates Twitch chat in your browser. There is no GGTranslate server and no account. The developer does not receive, collect or sell any of your data. There are no analytics, adverts or tracking.
 
@@ -14,6 +14,7 @@ On twitch.tv only, it reads:
 - the name of the channel, for your channel rules
 - the names of chatters, only to skip the people you chose to ignore
 - the name of the game being streamed, for the Local LLM
+- what you type in the chat box and the stream’s tags, only while **Translate what I type** is on
 
 It does not read your Twitch account, password, cookies, private messages or other websites.
 
@@ -41,6 +42,12 @@ Online services are contacted over HTTPS. A Local LLM uses ordinary HTTP, which 
 
 **Local only** blocks every online engine, the DeepL helper and any Local LLM on another computer.
 
+## What you type
+
+**Translate what I type** is off until you turn it on. While it is on, the unsent text in Twitch’s chat box is sent to your engines each time you pause, to show it in another language. **This includes text you never post.** It follows the same rules as chat: nothing goes online without your agreement, and **Local only** covers it. An engine gets the same details as in the table above, with the language you write in instead of the one you read. Names at the start of a message, such as @name, are left out. Commands that start with / are never sent.
+
+GGTranslate never sends a chat message. It can put the translation in the chat box when you press Tab or click it. Only you can post it.
+
 ## Downloads
 
 - Pressing **Prepare pack** lets your browser download a language pack from its maker.
@@ -52,11 +59,11 @@ No chat is part of either download.
 
 | Where | What |
 |---|---|
-| Browser sync, shared between your own browsers if you have sync turned on | Preferences, engine order and limits, channel rules, language hints, ignored chatters, chat dictionary (including messages you corrected), Local LLM address, model and prompt |
-| This browser only | Google Cloud and Azure keys, usage counts, your answer about online translation, Local only, busy chat backup, DeepL helper permission, the list of prepared languages, downloaded offline packs |
-| Memory, until the browser or extension restarts | Up to 500 recent translations, response times and error types, the last channel you opened settings from |
+| Browser sync, shared between your own browsers if you have sync turned on | Preferences, including how translations look and the language you write in, engine order and limits, channel rules, language hints, ignored chatters, chat dictionary (including messages you corrected), Local LLM address, model and prompt |
+| This browser only | Google Cloud and Azure keys, usage counts, how many messages were translated, reused or failed today, your answer about online translation, Local only, busy chat backup, DeepL helper permission, the list of prepared languages, downloaded offline packs |
+| Memory, until the browser or extension restarts | Up to 500 recent translations, including of what you typed, response times and error types, the last channel you opened settings from |
 
-GGTranslate does not keep a history of chat. API keys are stored in your browser's extension storage, which is not a password vault, and are sent only to the service they belong to.
+GGTranslate does not keep a history of chat or of what you type. **Clear** in the toolbar menu resets today’s totals and forgets recent translations. API keys are stored in your browser's extension storage, which is not a password vault, and are sent only to the service they belong to.
 
 You can change or clear preferences and keys in settings. Removing the extension deletes what is stored in that browser. Copies in browser sync are managed by your browser.
 
@@ -64,7 +71,7 @@ You can change or clear preferences and keys in settings. Removing the extension
 
 | Permission | Why |
 |---|---|
-| twitch.tv | Read chat and show translations beside it |
+| twitch.tv | Read chat and show translations with it. If you turn on **Translate what I type**, also read the chat box and fill it when you ask. |
 | Storage | Save your settings |
 | Offscreen document | Run the on-device translator and offline packs, which need a hidden page |
 | translate.googleapis.com, translation.googleapis.com | Free Google and Google Cloud |
@@ -73,7 +80,7 @@ You can change or clear preferences and keys in settings. Removing the extension
 
 ## Limited use
 
-GGTranslate's use of information complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use), including the Limited Use requirements. Messages are used only to translate chat for you. They are never sold, used for advertising or credit decisions, or read by the developer.
+GGTranslate's use of information complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use), including the Limited Use requirements. Messages and what you type are used only to translate them for you. They are never sold, used for advertising or credit decisions, or read by the developer.
 
 ## Changes and questions
 

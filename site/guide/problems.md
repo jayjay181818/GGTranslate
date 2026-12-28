@@ -25,6 +25,13 @@ It reached a limit or Google blocked it. The toolbar panel shows when it’ll tr
 
 Short messages are easy to misread. Set a [hint for the channel](chat.md#help-with-short-messages).
 
+## What I type isn’t translated
+
+- Check **Translate what I type** is on in the toolbar menu, then pause for a moment after writing.
+- If it asks for a language, click the small language button above the chat box.
+- [Offline packs](offline-packs.md) only translate into English, and the on-device translator needs [the other direction](on-device.md#prepare-a-language) too.
+- If the chat box doesn’t change when you press <kbd>Tab</kbd>, copy the translation instead and open an issue. Twitch may have changed its chat box.
+
 ## Local LLM doesn’t answer
 
 - Check the server is running and the model is loaded, then press **Check server**.

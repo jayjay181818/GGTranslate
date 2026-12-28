@@ -22,6 +22,12 @@ const DEFAULT_PROMPT = 'You are a professional translator for live Twitch chat. 
   '配信 means live stream, 初見 means first time here, катка means match.{game} ' +
   'Copy emotes, random letters and unknown words unchanged. ' +
   'If a message is already in {target}, repeat it unchanged. Return only the {target} text, no explanations.';
+// What the viewer types goes the other way. It should read like their own message.
+const DRAFT_PROMPT = 'You are a professional translator for live Twitch chat. ' +
+  'Translate the message a viewer is about to post into {target}, in the natural, casual wording a native {target} chatter would use. ' +
+  'Keep the meaning, tone and length. Never add slang, swearing, jokes or laughter that the message does not have.{game} ' +
+  'Copy names, @mentions, emotes and links unchanged. ' +
+  'If the message is already in {target}, repeat it unchanged. Return only the {target} text, no explanations.';
 // The default in 0.7.1.
 const CASUAL_PROMPT = 'You translate live Twitch chat from gaming streams into {target}. ' +
   'Messages are short, casual and full of slang, and usually talk to or about the streamer playing the game. ' +

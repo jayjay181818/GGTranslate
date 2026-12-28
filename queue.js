@@ -23,11 +23,13 @@ const runningJobs = () => [...runs].flatMap((run) => run.jobs);
 
 function accept(job, waiter) {
   if (!settings) return true;
-  if (!settings.enabled && !job.test) {
+  if ((!settings.enabled && !job.test) || (job.draft && !settings.composeEnabled)) {
     waiter.sendResponse(CANCELLED);
     return false;
   }
-  if (!job.test && (!allowedChannel(settings, waiter.channel) || skipLanguage(settings, job.source))) {
+  // The languages someone reads say nothing about the one they write in.
+  const readable = job.draft ? job.source === job.target : skipLanguage(settings, job.source);
+  if (!job.test && (!allowedChannel(settings, waiter.channel) || readable)) {
     waiter.sendResponse({ skipped: 'filtered' });
     return false;
   }
@@ -37,13 +39,14 @@ function accept(job, waiter) {
 function enqueue(input, waiter) {
   // Only a local model hears about the game, so other engines can share answers.
   const game = !settings || engineOrder(settings).includes('local') ? input.game?.id || '' : '';
-  const key = `${input.source}:${game}:${input.text}`;
+  const key = `${input.source}:${input.target || ''}:${game}:${input.text}`;
   if (!accept(input, waiter)) return;
   if (!input.test) {
     if (settings && dictionaryResponse(input, waiter.sendResponse)) return;
     const cached = translationCache.get(key);
     if (cached) {
       remember(key, cached);
+      count('cached');
       return waiter.sendResponse({ ...cached, cached: true });
     }
     const match = [...runningJobs(), ...requestQueue].find((job) => !job.test && job.key === key && job.waiters.length);
@@ -54,12 +57,16 @@ function enqueue(input, waiter) {
     }
   }
   const job = { ...input, key, queuedAt: Date.now(), waiters: [waiter], problems: [] };
-  if (job.test) requestQueue.unshift(job);
+  // Someone is waiting to send a draft, so it goes ahead of chat.
+  if (urgent(job)) requestQueue.unshift(job);
   else requestQueue.push(job);
   trimQueue();
   wake?.();
   processQueue();
 }
+
+const urgent = (job) => Boolean(job.test || job.draft);
+const jobProblem = (engine, job, chars = job.text.length) => findProblem(engine, chars, job.source, job.target);
 
 function trimQueue() {
   // A partially processed batch owns its place until its own fallbacks
@@ -68,11 +75,11 @@ function trimQueue() {
   const order = settings ? engineOrder(settings) : [];
   // One prepared language must not shorten the queue for all the others.
   const single = waiting.filter((job) => {
-    const next = order.find((engine) => !findProblem(engine, 1, job.source));
+    const next = order.find((engine) => !jobProblem(engine, job, 1));
     return next && !PROVIDERS[next].batch;
   });
   const drop = (jobs) => {
-    const index = jobs.findIndex((job) => !job.test);
+    const index = jobs.findIndex((job) => !urgent(job));
     const oldest = jobs[index < 0 ? jobs.length - 1 : index];
     for (const list of new Set([jobs, waiting, requestQueue])) list.splice(list.indexOf(oldest), 1);
     finish(oldest, OVERFLOW);
@@ -110,6 +117,7 @@ function isLive(job) {
 }
 
 function dictionaryResponse(job, respond) {
+  if (job.draft) return false;
   let entries = dictionaries.get(settings);
   if (!entries) {
     entries = dictionaryEntries(settings);
@@ -117,7 +125,7 @@ function dictionaryResponse(job, respond) {
   }
   const translation = entries.get(job.text.toLowerCase());
   if (!translation) return false;
-  respond({ success: true, translation, engine: 'dictionary', ms: 0 });
+  respond({ success: true, translation, engine: 'dictionary', ms: 0, ...(job.source && { source: job.source }) });
   return true;
 }
 
@@ -129,6 +137,7 @@ function reportProblem(job) {
   // A countdown changes on every minute tick, but represents the same outage.
   const retryAt = shown?.retryAt || pauseEnd;
   const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.reason) : 'setup';
+  if (!job.test) count('failed', job.waiters.length);
   finish(job, { success: false, error: message, issue, retryAt, routeToken });
   updateBadge();
 }
@@ -139,8 +148,8 @@ function reportProblem(job) {
 function busyBackup(job, order) {
   const backup = device.busyEngine;
   const delay = gtxDelay();
-  return !job.test && order[0] === 'gtx' && order.indexOf(backup) > 0 && delay > 0 &&
-    !findProblem('gtx', job.text.length) && !findProblem(backup, job.text.length, job.source) &&
+  return !urgent(job) && order[0] === 'gtx' && order.indexOf(backup) > 0 && delay > 0 &&
+    !findProblem('gtx', job.text.length) && !jobProblem(backup, job) &&
     ![...runs].some((run) => run.engine === backup) && (stats[backup]?.ms || 0) < delay ? backup : null;
 }
 
@@ -153,7 +162,7 @@ function nextEngine(job) {
     // The first messages can arrive while preferences are still loading.
     job.waiters = job.waiters.filter((waiter) => accept(job, waiter));
     if (!job.waiters.length) return;
-    if (!Object.hasOwn(LANGUAGES, settings.targetLanguage)) {
+    if (!Object.hasOwn(LANGUAGES, targetOf(job))) {
       finish(job, { success: false, error: 'Choose a supported target language' });
       return;
     }
@@ -164,7 +173,7 @@ function nextEngine(job) {
   }
   while (job.remaining.length) {
     const engine = job.remaining[0];
-    const problem = findProblem(engine, job.text.length, job.source);
+    const problem = jobProblem(engine, job);
     if (!problem) return engine;
     job.problems.push({ engine, ...problem });
     job.remaining.shift();
@@ -191,7 +200,8 @@ function collect(engine, first) {
   let chars = first.text.length;
   for (const other of [...requestQueue]) {
     if (jobs.length >= size) break;
-    if (other.test) continue;
+    // One request has one language, and a draft never waits for the rest of chat.
+    if (other.test || targetOf(other) !== targetOf(first)) continue;
     const next = nextEngine(other);
     if (next) {
       const total = chars + other.text.length;
@@ -212,7 +222,7 @@ function collect(engine, first) {
 function nextRun() {
   for (const job of [...requestQueue]) {
     const engine = nextEngine(job);
-    if (engine === 'gtx' && gtxDelay(!job.test) > 0) {
+    if (engine === 'gtx' && gtxDelay(!urgent(job)) > 0) {
       reconsider(job);
       continue;
     }
@@ -224,7 +234,7 @@ function nextRun() {
 }
 
 function waitForSlot() {
-  const delay = Math.min(...requestQueue.map((job) => gtxDelay(!job.test)));
+  const delay = Math.min(...requestQueue.map((job) => gtxDelay(!urgent(job))));
   return new Promise((resolve) => {
     const timer = setTimeout(done, Math.max(1, delay));
     function done() {
@@ -240,8 +250,16 @@ function waitForSlot() {
 // knows. Keep any line with letters from another script, as it may be mixed.
 function alreadyReadable(job, detected) {
   const source = baseLanguage(detected);
+  if (job.draft) return source === job.target;
   if (job.test || !skipLanguage(settings, source)) return false;
   return source !== settings.targetLanguage || !/(?!\p{Script=Latin})\p{L}/u.test(chatSample(job.text));
+}
+
+// The provider's answer beats the guess made here. Some report the language
+// they translated into, which says nothing about the original.
+function sourceOf(job, detected) {
+  const found = baseLanguage(detected);
+  return Object.hasOwn(LANGUAGES, found) && found !== targetOf(job) ? found : job.source;
 }
 
 function deliver(job, answer, engine, ms) {
@@ -254,8 +272,14 @@ function deliver(job, answer, engine, ms) {
   }
   const same = result.toLowerCase() === job.text.toLowerCase();
   const translation = same || alreadyReadable(job, answer.detected) ? '' : result;
-  const response = { success: true, translation, engine, ms };
-  if (!job.test) remember(job.key, response);
+  const source = sourceOf(job, answer.detected);
+  const response = { success: true, translation, engine, ms, ...(source && { source }) };
+  if (!job.test) {
+    remember(job.key, response);
+    count('translated');
+    // Everyone else who asked for this line shares the same answer.
+    count('cached', job.waiters.length - 1);
+  }
   finish(job, { ...response, ...(job.test && { thinks: answer.thinks }), waitMs: Math.max(0, Date.now() - job.queuedAt - ms) });
 }
 
@@ -287,7 +311,7 @@ async function perform(run) {
     for (const job of retry) job.retry = true;
     // After a large batch fails, a one-line engine only takes the newest lines.
     const single = retry.filter((job) => {
-      const next = job.remaining.find((engine) => !findProblem(engine, 1, job.source));
+      const next = job.remaining.find((engine) => !jobProblem(engine, job, 1));
       return next && !PROVIDERS[next].batch;
     });
     for (const job of single.slice(0, -MAX_SINGLE_QUEUE)) reportProblem(job);

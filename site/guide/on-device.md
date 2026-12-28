@@ -12,6 +12,8 @@ Chrome has a translator built in. It’s private, has no request limit and works
 
 ![The On-device translator settings with a language menu and a Prepare pack button](images/on-device.webp)
 
+To use it for [what you type](typing.md), tick the box about that before you press **Prepare pack**. It prepares the other direction too.
+
 Chat never starts a download by itself. If you change the language you translate into, prepare the pairs again.
 
 ## What it can’t do

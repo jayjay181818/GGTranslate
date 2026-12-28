@@ -16,6 +16,7 @@ let pausedUntil = {};
 let startup;
 let settingsRevision = 0;
 let stats = {};
+let today = {};
 
 // --- Startup ---
 
@@ -79,13 +80,15 @@ async function loadState() {
     revision = settingsRevision;
     [saved, local, granted] = await Promise.all([
       chrome.storage.sync.get(Object.keys(DEFAULTS)),
-      chrome.storage.local.get([...LOCAL_FIELDS, 'usage', 'providerUsage', 'pausedUntil']),
+      chrome.storage.local.get([...LOCAL_FIELDS, 'usage', 'providerUsage', 'pausedUntil', 'today']),
       chrome.permissions?.getAll()
     ]);
   } while (revision !== settingsRevision);
   grantedOrigins = new Set(granted?.origins);
   usage = { ...local.usage, ...local.providerUsage };
   pausedUntil = local.pausedUntil || {};
+  // Messages can arrive, and be counted, while this is still loading.
+  today = addCounts(local.today, today);
   savedSettings = saved;
   device = Object.fromEntries(LOCAL_FIELDS.map((key) => [key, local[key]]));
   settings = effectiveSettings();
@@ -230,7 +233,7 @@ function settingsChanged(changes, changed, area, refresh = invalidate) {
   if (different.some((key) => ['localUrl', 'localModel', 'localPrompt', 'localPreset'].includes(key))) resume('local');
   if (different.includes('relayEnabled')) resume('deepl');
   // The dictionary is read for every line, so a correction needs no fresh start.
-  if (different.some((key) => !['showEngine', 'color', 'legacyLocalFallback', 'channels', 'channelMode',
+  if (different.some((key) => ![...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'legacyLocalFallback', 'channels', 'channelMode',
     'slangEnabled', 'slangDictionary', 'slangTarget'].includes(key))) {
     refresh();
   } else if (different.some((key) => ['channels', 'channelMode'].includes(key))) {
@@ -268,6 +271,40 @@ function record(engine, count, ms, error) {
   chrome.storage.session?.set({ engineStats: stats }).catch(() => {});
 }
 
+// Totals for the toolbar. They hold no text, and start again each day.
+const COUNTS = ['translated', 'cached', 'failed'];
+function addCounts(saved, extra) {
+  const day = dayKey();
+  const from = (counts, key) => counts?.day === day && Number.isSafeInteger(counts[key]) ? counts[key] : 0;
+  return { day, ...Object.fromEntries(COUNTS.map((key) => [key, from(saved, key) + from(extra, key)])) };
+}
+
+let savingCounts;
+function count(key, amount = 1) {
+  if (amount <= 0) return;
+  today = addCounts(today);
+  today[key] += amount;
+  saveCounts();
+}
+
+// In busy chat, one write at a time carries everything counted since the last.
+function saveCounts() {
+  if (!settings || savingCounts) return;
+  const saved = today;
+  savingCounts = Promise.resolve(chrome.storage.local.set({ today })).catch(() => console.warn('Could not save today’s totals'))
+    .then(() => {
+      savingCounts = undefined;
+      if (JSON.stringify(today) !== JSON.stringify(saved)) saveCounts();
+    });
+}
+
+function toolbarStatus() {
+  return {
+    engines: engineOrder(settings).map((engine) => ({ engine, name: ENGINE_NAMES[engine], problem: findProblem(engine, 1)?.reason })),
+    today: addCounts(today)
+  };
+}
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.type === 'settings_ready') {
     ensureReady().then(sendResponse);
@@ -284,6 +321,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       rowId: request.id, channel: request.channel || '', sendResponse });
     return true;
   }
+  // The unsent draft in the chat box, only while "Translate what I type" is on.
+  if (request.type === 'translate_draft' && typeof request.text === 'string' && sender.tab) {
+    const text = request.text.trim().normalize('NFC');
+    if (!text || text.length > 500 || !Object.hasOwn(LANGUAGES, request.target) || !Object.hasOwn(LANGUAGES, request.source)) {
+      sendResponse({ skipped: 'invalid' });
+      return;
+    }
+    enqueue({ text, source: request.source, target: request.target, draft: true, game: readGame(request.game) }, {
+      tabId: sender.tab.id, documentId: sender.documentId, rowId: request.id, channel: request.channel || '', sendResponse });
+    return true;
+  }
   if (sender.tab && (request.type === 'cancel' || (request.type === 'cancel_row' && Number.isSafeInteger(request.id)))) {
     cancelJobs((waiter) => waiter.tabId === sender.tab.id && waiter.documentId === sender.documentId &&
       (request.type === 'cancel' || request.id === waiter.rowId));
@@ -298,6 +346,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     ensureReady().then((ready) => {
       if (ready) updateBadge();
       sendResponse(ready ? routeStatus() : null);
+    });
+    return true;
+  }
+  if (['toolbar_status', 'toolbar_clear'].includes(request.type) && sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL('quick.html')) {
+    ensureReady().then(async (ready) => {
+      if (ready && request.type === 'toolbar_clear') {
+        translationCache.clear();
+        today = addCounts();
+        await chrome.storage.local.set({ today }).catch(() => {});
+      }
+      sendResponse(ready ? toolbarStatus() : null);
     });
     return true;
   }

@@ -22,6 +22,8 @@ If you agree to online translation, there’s nothing else to set up. To keep me
 | Keep chat on your computer | [On-device translator](on-device.md) and [Offline packs](offline-packs.md) |
 | Use LM Studio or Ollama | [Local LLM](local-llm.md) |
 | Turn it off for one channel, or ignore a bot | [Channels and languages](chat.md) |
+| Show translations below messages, or with flags | [Change how translations look](chat.md#change-how-translations-look) |
+| Write in another language | [Translate what you type](typing.md) |
 | Fix a wrong translation | [Correct translations](corrections.md) |
 | Avoid a bill | [Limits and costs](limits.md) |
 | Sort out something that isn’t working | [Fix a problem](problems.md) |

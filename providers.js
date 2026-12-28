@@ -12,6 +12,9 @@ const PROVIDERS = {
   local: { send: translateLocal, maxPause: 60000 }
 };
 
+// Chat goes into the reader's language. A draft goes into the one they write in.
+const targetOf = (job) => job.target || settings.targetLanguage;
+
 class EngineError extends Error {
   constructor(message, { pause = false, refund = false } = {}) {
     super(message);
@@ -79,7 +82,7 @@ function post(body, headers = {}) {
 // Each answer is a translation and the language the provider detected. That
 // second opinion lets deliver() hide lines the reader already understands.
 async function translateFree(jobs, signal) {
-  const target = { zh: 'zh-CN', he: 'iw' }[settings.targetLanguage] || settings.targetLanguage;
+  const target = { zh: 'zh-CN', he: 'iw' }[targetOf(jobs[0])] || targetOf(jobs[0]);
   const data = await requestJson('gtx', `https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl=${target}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -90,7 +93,7 @@ async function translateFree(jobs, signal) {
 }
 
 async function translateCloud(jobs, signal) {
-  const target = settings.targetLanguage === 'zh' ? 'zh-CN' : settings.targetLanguage;
+  const target = targetOf(jobs[0]) === 'zh' ? 'zh-CN' : targetOf(jobs[0]);
   const q = jobs.length === 1 ? jobs[0].text : jobs.map((job) => job.text);
   const data = await requestJson('official', 'https://translation.googleapis.com/language/translate/v2',
     post({ q, target, format: 'text' }, { 'X-Goog-Api-Key': device.googleApiKey }), signal);
@@ -98,7 +101,7 @@ async function translateCloud(jobs, signal) {
 }
 
 async function translateAzure(jobs, signal) {
-  const to = { zh: 'zh-Hans', no: 'nb' }[settings.targetLanguage] || settings.targetLanguage;
+  const to = { zh: 'zh-Hans', no: 'nb' }[targetOf(jobs[0])] || targetOf(jobs[0]);
   const headers = { 'Ocp-Apim-Subscription-Key': device.azureApiKey };
   if (settings.azureRegion) headers['Ocp-Apim-Subscription-Region'] = settings.azureRegion;
   const data = await requestJson('azure', `${AZURE_ORIGIN}/translate?api-version=3.0&to=${to}`,
@@ -107,21 +110,22 @@ async function translateAzure(jobs, signal) {
 }
 
 async function translateDeepL(jobs, signal) {
-  const target = { en: 'EN-US', pt: 'PT-BR', no: 'NB', zh: 'ZH-HANS' }[settings.targetLanguage] || settings.targetLanguage.toUpperCase();
+  const target = { en: 'EN-US', pt: 'PT-BR', no: 'NB', zh: 'ZH-HANS' }[targetOf(jobs[0])] || targetOf(jobs[0]).toUpperCase();
   const data = await requestJson('deepl', 'http://127.0.0.1:17863/translate',
     post({ text: jobs.map((job) => job.text), target_lang: target }), signal);
   return data?.translations?.map((row) => ({ text: row?.text, detected: row?.detected_source_language }));
 }
 
-function localMessages({ text, source, game }) {
-  const target = LANGUAGES[settings.targetLanguage];
+function localMessages(job) {
+  const { text, source, game } = job;
+  const target = LANGUAGES[targetOf(job)];
   if (settings.localPreset === 'translategemma') {
     const from = LANGUAGES[source];
     if (!from) throw new EngineError('source language unknown');
     // Ollama's TranslateGemma template takes a single user message, including
     // the language names, codes and a blank line before the untrusted text.
     return [{ role: 'user', content:
-      `You are a professional ${from} (${source}) to ${target} (${settings.targetLanguage}) translator. ` +
+      `You are a professional ${from} (${source}) to ${target} (${targetOf(job)}) translator. ` +
       `Your goal is to accurately convey the meaning and nuances of the original ${from} text while adhering to ${target} grammar, vocabulary, and cultural sensitivities.\n` +
       `Produce only the ${target} translation, without any additional explanations or commentary. ` +
       `Please translate the following ${from} text into ${target}:\n\n\n${text}` }];
@@ -129,6 +133,7 @@ function localMessages({ text, source, game }) {
   let prompt = settings.localPrompt || DEFAULT_PROMPT;
   // TranslateGemma repeats long instructions back as part of its answer.
   if (prompt === DEFAULT_PROMPT && /translate-?gemma/i.test(settings.localModel)) prompt = PLAIN_PROMPT;
+  if (job.draft && prompt === DEFAULT_PROMPT) prompt = DRAFT_PROMPT;
   // Older installations may have appended guidance to the old English template.
   const template = prompt.startsWith(LEGACY_PROMPT) ? PLAIN_PROMPT + prompt.slice(LEGACY_PROMPT.length) : prompt;
   const custom = template.replaceAll('{target}', target).replaceAll('{game}', () => gameLine(game));
@@ -176,5 +181,5 @@ async function translateLocal([job], signal) {
     throw new EngineError(thinks && choice.finish_reason === 'length' ? 'model thought for too long before answering' : 'incomplete answer');
   }
   const text = withoutOriginal(job.text, answer);
-  return [{ text, thinks, detected: repeats(job.text, text) ? settings.targetLanguage : undefined }];
+  return [{ text, thinks, detected: repeats(job.text, text) ? targetOf(job) : undefined }];
 }

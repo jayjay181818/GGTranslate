@@ -7,7 +7,11 @@
   <link rel="icon" href="icons/icon48.png">
   <link rel="stylesheet" href="settings.css">
   <link rel="stylesheet" href="google-badge.css">
+  <link rel="stylesheet" href="picker.css">
+  <link rel="stylesheet" href="styles.css">
   <script defer src="languages.js"></script>
+  <script defer src="flags.js"></script>
+  <script defer src="picker.js"></script>
   <script defer src="shared.js"></script>
   <script defer src="offline-packs.js"></script>
   <script defer src="form.js"></script>
@@ -61,21 +65,31 @@
           </label>
         </div>
 
-        <h2>Chat preview</h2>
+        <h2>In chat</h2>
         <div class="panel preview">
           <div class="sample" aria-label="Example Twitch chat">
-            <p><b>MoonlitFox</b><span>こんにちは！</span> <strong id="preview-result">(Hello!)</strong></p>
+            <p id="preview-line"><b>MoonlitFox</b><span>こんにちは！</span> <strong id="preview-result" class="pink-translation">(Hello!)</strong></p>
             <p><b>RioPlays</b><span>gg wp</span></p>
           </div>
+          <label class="row"><strong>Show translations</strong><select id="layout"><option value="beside">Beside the message</option><option value="below">Below the message</option></select></label>
+          <label class="row switch"><span><strong>Keep the original text</strong><small>Turn this off to see only the translation. Emotes, names and links stay, and hovering over a translation shows the original.</small></span><input id="showOriginal" type="checkbox" role="switch"></label>
+          <label class="row switch"><span><strong>Language badge</strong><small>Show which language a message was in, with a small flag and code.</small></span><input id="languageBadge" type="checkbox" role="switch"></label>
           <label class="row"><strong>Translation colour</strong><span class="color-control"><span id="color-value"></span><input type="color" id="color" aria-label="Translation colour"></span></label>
           <label class="row switch"><span><strong>Show engine names</strong><small>Hover over any translation to see the engine and response time.</small></span><input id="showEngine" type="checkbox" role="switch"></label>
+        </div>
+
+        <h2>What you type</h2>
+        <div class="panel">
+          <label class="row switch"><span><strong>Translate what I type</strong><small>While you write in Twitch’s chat box, see your message in another language above it. Press Tab or click it to put it in the box, then send it yourself. GGTranslate never sends a message for you.</small></span><input id="composeEnabled" type="checkbox" role="switch"></label>
+          <label class="row"><span><strong>Translate it into</strong><small>The channel’s language comes from its tags, or from recent messages.</small></span><select id="composeLanguage"><option value="">Channel’s language</option></select></label>
+          <p id="compose-note" class="warning">While this is on, unsent text goes to your engines each time you pause. That includes online services you’ve agreed to.</p>
         </div>
       </section>
 
       <section id="engines" hidden>
         <div class="welcome" id="consent" role="group" aria-labelledby="consent-title" hidden>
           <strong id="consent-title"></strong>
-          <p>If you agree, the text of Twitch chat messages is sent to <b id="consent-to"></b> to be translated. If you add another online engine, messages can go to its provider too. Usernames are not added, but a message can contain names or personal details. The provider also sees your IP address. <b>Nothing is sent online unless you agree.</b></p>
+          <p>If you agree, the text of Twitch chat messages is sent to <b id="consent-to"></b> to be translated. If you add another online engine, messages can go to its provider too. If you turn on Translate what I type, so does the text you type in the chat box. Usernames are not added, but a message can contain names or personal details. The provider also sees your IP address. <b>Nothing is sent online unless you agree.</b></p>
           <p>Without it, GGTranslate only uses translators on this computer or your own Local LLM server. Read the <a href="https://jayjay181818.github.io/GGTranslate/privacy.html" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
           <div class="buttons"><button id="agree">I agree, translate online</button><button id="decline">No, don’t send chat online</button></div>
         </div>
@@ -92,6 +106,7 @@
             <summary><strong>On-device translator</strong><span class="muted" id="browser-state"></span></summary>
             <p>Prepare each language pair here before translating. This can download a browser language pack. Chat never starts a download.</p>
             <div class="inline"><label>Translate from<select id="pack-source"></select></label><span class="pair-target"></span><button id="prepare" disabled>Prepare pack</button><button id="cancel-pack" hidden>Cancel</button></div>
+            <label class="both-ways"><input type="checkbox" id="pack-typing"><span id="pack-typing-text"></span></label>
             <p id="pack-status" role="status"></p>
             <small id="pack-list"></small>
           </details>

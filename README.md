@@ -9,6 +9,8 @@
 - **Private where possible.** Uses your browser’s own translator first if it has one, so chat can stay on your computer.
 - **Your choice of engine.** On-device, offline packs, your own AI model, Google, Azure or DeepL. Put them in order and the next one takes over if one fails.
 - **Built for chat.** Knows common slang, skips languages you read, and tells your own AI model which game is on.
+- **Shown your way.** Beside or below each message, with or without the original, and with a flag for its language.
+- **Write back.** See what you type in another language, press Tab to use it and send it yourself. Off until you turn it on.
 - **Click to correct.** Fix a translation once and it stays fixed.
 - **Careful with limits.** Usage caps on this device help you stay inside a free allowance.
 
@@ -47,13 +49,13 @@ To use **Offline packs**, search for a language under **Engines → Offline pack
 
 Bosnian, Croatian and Serbian share one download. Search **Beta** to find the experimental Azerbaijani and Norwegian Nynorsk packs.
 
-![Settings, with the engine order](docs/images/2-engines.png)
+![Settings, with the engine order](docs/images/5-engines.png)
 
 The [guide](https://jayjay181818.github.io/GGTranslate/guide/) covers each engine, limits, chat rules and troubleshooting.
 
 ## Privacy
 
-There is no GGTranslate server, account or tracking. Online translation needs your agreement first, and messages only go to the engines you use. Usernames are not added to them, and your API keys stay in your browser. Read the [privacy policy](PRIVACY.md) for exactly what is sent where.
+There is no GGTranslate server, account or tracking. Online translation needs your agreement first, and messages only go to the engines you use. GGTranslate never posts in chat. Usernames are not added to them, and your API keys stay in your browser. Read the [privacy policy](PRIVACY.md) for exactly what is sent where.
 
 ## Open source, nothing to hide
 

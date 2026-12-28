@@ -5,9 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.12.0] - 2026-12-28
+
+### Added
+- **More ways to show translations.** Put them beside or below each message, hide the original text, and add a small flag for the message’s language. Changes apply to chat at once and nothing is sent again.
+- **Translate what I type.** See your message in another language above Twitch’s chat box, press Tab to use it and send it yourself. It is off until you turn it on, and GGTranslate never sends a message for you. While it is on, unsent text goes to your engines each time you pause.
+- **A fuller toolbar menu**, with the language you translate into, display and typing options, which engines are ready and today’s totals.
+- A searchable language list with flags and each language’s own name.
+- The on-device translator can prepare both directions of a language, for what you type.
 
 ### Changed
+- Pointing at a translation also shows the language it came from.
 - A clearer summary in the Chrome Web Store and on the browser's extensions page.
 - The chat dictionary is read once for each settings change instead of for every message.
 

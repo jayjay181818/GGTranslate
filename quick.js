@@ -1,5 +1,6 @@
 // Read the active channel through our content script without needing page URLs.
 const get = (id) => document.getElementById(id);
+const SWITCHES = ['enabled', 'showOriginal', 'languageBadge', 'composeEnabled'];
 let channel = '';
 let tabId;
 
@@ -13,25 +14,39 @@ function feedback(text, failed = false) {
   get('feedback').textContent = text;
 }
 
-function display(settings, saved = false) {
-  get('channel').checked = allowedChannel(settings, channel);
-  get('source').value = channelSource(settings.sourceHints, channel);
-  get('destination').textContent = 'Translate into ' + LANGUAGES[settings.targetLanguage];
-  feedback(settings.enabled ? (saved ? 'Channel settings saved.' : 'Changes save automatically.') :
-    'Translation is off globally. Turn it on in All settings.', !settings.enabled);
+const readSettings = () => chrome.storage.sync.get({ ...CONTENT_DEFAULTS, sourceHints: {} });
+
+function display(settings) {
+  for (const id of SWITCHES) get(id).checked = settings[id];
+  get('enabled-text').textContent = settings.enabled ? 'On' : 'Off';
+  get('targetLanguage').value = settings.targetLanguage;
+  get('composeLanguage').value = settings.composeLanguage;
+  get('compose-row').hidden = !settings.composeEnabled;
+  for (const input of document.querySelectorAll('[name=layout]')) input.checked = input.value === settings.layout;
+  if (channel) {
+    get('channel').checked = allowedChannel(settings, channel);
+    get('source').value = channelSource(settings.sourceHints, channel);
+  }
+  showPicked();
 }
 
 // Show this on every page. A limit can stop translation long after its chat
 // notice has faded.
 async function showRoute() {
   const status = await chrome.runtime.sendMessage({ type: 'route_status' }).catch(() => null);
-  if (!status || status.state === 'off') return;
   const line = get('route');
+  line.className = '';
+  line.textContent = '';
+  if (!status) return;
+  if (status.state === 'off') {
+    line.textContent = 'Translation is off on every channel.';
+    return;
+  }
   if (status.state === 'ready') {
     line.textContent = 'Ready · ' + status.message +
       (status.limit ? ` · ${status.left} of ${status.limit} requests left this hour` : '');
     if (status.prepare) line.append(Object.assign(document.createElement('small'), {
-      textContent: 'To translate on this device, prepare a language in All settings.'
+      textContent: 'Prepare a language in settings to translate on this device.'
     }));
     return;
   }
@@ -43,58 +58,95 @@ async function showRoute() {
   line.textContent = (time ? `Paused until ${time} · ` : 'Not translating · ') + status.message;
 }
 
-async function save(event) {
-  const enabled = get('channel').checked;
-  const hint = get('source').value;
-  get('controls').disabled = true;
+async function showEngines(type = 'toolbar_status') {
+  const status = await chrome.runtime.sendMessage({ type }).catch(() => null);
+  if (!status?.engines) return;
+  get('engines').replaceChildren(...status.engines.map(({ name, problem }) => {
+    const item = document.createElement('li');
+    item.textContent = name;
+    if (problem) {
+      item.className = 'off';
+      item.title = problem.charAt(0).toUpperCase() + problem.slice(1);
+      item.append(Object.assign(document.createElement('span'), { className: 'sr', textContent: ', ' + problem }));
+    }
+    return item;
+  }));
+  if (!status.engines.length) get('engines').append(Object.assign(document.createElement('li'), { className: 'off', textContent: 'None chosen' }));
+  for (const [id, total] of Object.entries(status.today)) {
+    if (get(id)) get(id).textContent = total.toLocaleString();
+  }
+  get('status-group').hidden = false;
+}
+
+// Each change is saved on its own, starting from what is stored now. Settings
+// may be open in another tab.
+async function save({ target }) {
+  const id = target.name || target.id;
+  const value = target.type === 'checkbox' ? target.checked : target.value;
+  get('everywhere').disabled = get('enabled').disabled = true;
   try {
-    if (await identify() !== channel) {
-      get('controls').hidden = true;
-      return feedback('The channel changed. Reopen GGTranslate.', true);
-    }
-    const state = await chrome.storage.sync.get({ ...CONTENT_DEFAULTS, sourceHints: {} });
-    if (event.target.id === 'channel') {
-      state.channels = channelRule(state, channel, enabled);
-      await chrome.storage.sync.set({ channels: state.channels });
-    } else {
-      const hints = { ...state.sourceHints, [channel]: hint };
-      if (!hint) delete hints[channel];
-      await chrome.storage.sync.set({ sourceHints: hints });
-      state.sourceHints = hints;
-    }
-    display(state, true);
+    if (['channel', 'source'].includes(id)) {
+      if (await identify() !== channel) {
+        get('controls').hidden = true;
+        return feedback('The channel changed. Reopen GGTranslate.', true);
+      }
+      const state = await readSettings();
+      if (id === 'channel') await chrome.storage.sync.set({ channels: channelRule(state, channel, value) });
+      else {
+        const hints = { ...state.sourceHints, [channel]: value };
+        if (!value) delete hints[channel];
+        await chrome.storage.sync.set({ sourceHints: hints });
+      }
+    } else await chrome.storage.sync.set({ [id]: value });
+    display(await readSettings());
+    if (channel) feedback('');
+    await Promise.all([showRoute(), showEngines()]);
   } catch {
     get('controls').hidden = true;
     feedback('Could not save this change. Reopen GGTranslate to retry.', true);
   } finally {
-    get('controls').disabled = false;
+    get('everywhere').disabled = get('enabled').disabled = false;
+    document.getElementById(target.id + '-button')?.focus();
+    if (!target.classList.contains('gg-value')) target.focus();
   }
 }
 
-get('open').addEventListener('click', async () => {
+async function openSettings(page) {
   try {
-    await chrome.storage.session.set({ currentChannel: channel });
+    await chrome.storage.session.set({ currentChannel: channel, settingsPage: page });
     await chrome.runtime.openOptionsPage();
     window.close();
   } catch {
     feedback('Could not open settings. Try again.', true);
   }
-});
+}
+
+get('open').addEventListener('click', () => openSettings(''));
+get('order').addEventListener('click', () => openSettings('engines'));
+get('clear').addEventListener('click', () => showEngines('toolbar_clear'));
 
 async function load() {
+  for (const [code, name] of Object.entries(LANGUAGES)) {
+    for (const id of ['targetLanguage', 'source', 'composeLanguage']) get(id).add(new Option(name, code));
+  }
+  addPicker(get('targetLanguage'), 'Translate into');
+  addPicker(get('source'), 'If the language is unclear, assume');
+  addPicker(get('composeLanguage'), 'Translate what I type into');
   const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = current?.id;
   channel = tabId == null ? '' : await identify();
+  display(await readSettings());
+  get('everywhere').addEventListener('change', save);
+  get('enabled').addEventListener('change', save);
+  get('everywhere').disabled = get('enabled').disabled = false;
   if (!channel) {
-    return feedback('Open a Twitch channel or replay for quick controls. Already on one? Refresh the tab to reconnect GGTranslate.');
+    return feedback('Open a Twitch channel or replay for channel controls. Already on one? Refresh the tab to reconnect GGTranslate.');
   }
-  const state = await chrome.storage.sync.get({ ...CONTENT_DEFAULTS, sourceHints: {} });
-  for (const [code, name] of Object.entries(LANGUAGES)) get('source').add(new Option(name, code));
   get('login').textContent = 'Translate #' + channel;
-  display(state);
-  get('controls').addEventListener('change', save);
   get('controls').hidden = get('controls').disabled = false;
+  feedback('');
 }
 
 showRoute();
-load().catch(() => feedback('Could not read channel settings. Try again.', true));
+showEngines();
+load().catch(() => feedback('Could not read your settings. Try again.', true));

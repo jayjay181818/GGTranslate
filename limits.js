@@ -28,7 +28,7 @@ function limitProblem(engine, chars) {
 // The one worth showing: a real failure, then an open question, then missing setup.
 const mainProblem = (problems) => problems.find((problem) => !problem.notSetUp) || problems.find((problem) => problem.agree) || problems[0];
 
-function findProblem(engine, chars, source) {
+function findProblem(engine, chars, source, target = settings.targetLanguage) {
   const missing = (reason) => ({ reason, notSetUp: true });
   if (!Object.hasOwn(PROVIDERS, engine)) return missing('unknown engine');
   if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return missing('blocked by Local only');
@@ -45,15 +45,15 @@ function findProblem(engine, chars, source) {
     if (source === '') return missing('source language unknown');
     // Unknown until settings are opened once after an upgrade from before 0.9.0.
     if (Array.isArray(device.browserPairs)) {
-      const pairs = device.browserPairs.filter((pair) => pair.endsWith(':' + settings.targetLanguage));
+      const pairs = device.browserPairs.filter((pair) => pair.endsWith(':' + target));
       if (!pairs.length) return { ...missing('prepare a language in settings'), prepare: true };
-      if (source !== undefined && !pairs.includes(`${source}:${settings.targetLanguage}`)) return missing('language not prepared');
+      if (source !== undefined && !pairs.includes(`${source}:${target}`)) return missing('language not prepared');
     }
   }
   if (engine === 'offline') {
     const packs = Array.isArray(device.offlinePacks) ? device.offlinePacks : [];
     if (!chrome.offscreen || !chrome.runtime.getContexts) return missing('not available in this browser');
-    if (settings.targetLanguage !== 'en') return missing('only translates into English');
+    if (target !== 'en') return missing('only translates into English');
     if (!packs.length) return missing('download a language in settings');
     if (source === '') return missing('source language unknown');
     if (source !== undefined && !packs.includes(offlinePackFor(source))) return missing('language not downloaded');

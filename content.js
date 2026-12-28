@@ -26,6 +26,8 @@ const pending = new Map();
 let failed = new WeakMap();
 let noticeRoute;
 let rendered = new WeakMap();
+// What each translation on screen says, so its look can change later.
+const shown = new WeakMap();
 let sequence = 0;
 let notice, noticeTimer;
 const outages = new Map();
@@ -115,9 +117,31 @@ function showNotice(text) {
   document.body.appendChild(notice);
 }
 
-function paint(span) {
+// Apply the display settings. This can run again on a finished translation, so
+// it never needs the engine.
+function dress(span) {
+  const { text, translation, source, engine, time } = shown.get(span);
+  const credit = googleCredit?.parentNode === span;
+  const below = settings.layout === 'below';
+  span.className = ['pink-translation', below && 'gg-below', !settings.showOriginal && 'gg-only',
+    engine && settings.showEngine && 'gg-show-engine'].filter(Boolean).join(' ');
+  // The brackets set a translation apart from the message it follows.
+  span.textContent = below || !settings.showOriginal ? translation : ` (${translation})`;
+  if (settings.languageBadge && source) span.prepend(languageBadge(source));
+  if (credit) creditGoogle(span);
   // The stylesheet picks a readable default for the light and dark themes.
   span.style.color = settings.color === CONTENT_DEFAULTS.color ? '' : settings.color;
+  if (engine) {
+    span.title = [!settings.showOriginal && text, [LANGUAGES[source], engine, time].filter(Boolean).join(' · '), 'Click to correct']
+      .filter(Boolean).join('\n');
+  }
+}
+
+function languageBadge(source) {
+  const badge = document.createElement('span');
+  badge.className = 'gg-language';
+  badge.append(flagIcon(source), languageCode(source));
+  return badge;
 }
 
 function showProblem(response) {
@@ -138,35 +162,37 @@ function showProblem(response) {
 // because a badge on every message would drown out the chat.
 let googleCredit;
 function creditGoogle(span) {
-  if (!googleCredit) {
-    googleCredit = document.createElement('a');
-    googleCredit.className = 'gg-google';
-    googleCredit.href = 'https://translate.google.com';
-    googleCredit.target = '_blank';
-    googleCredit.rel = 'noopener noreferrer';
-    googleCredit.title = 'Translated by Google';
-    googleCredit.setAttribute('aria-label', 'Translated by Google');
-  }
+  googleCredit ??= googleBadge();
   span.appendChild(googleCredit);
+}
+
+function googleBadge() {
+  const link = document.createElement('a');
+  link.className = 'gg-google';
+  link.href = 'https://translate.google.com';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.title = 'Translated by Google';
+  link.setAttribute('aria-label', 'Translated by Google');
+  return link;
 }
 
 function append(node, text, response) {
   if (!node.isConnected) return;
   const span = document.createElement('span');
-  span.className = 'pink-translation';
-  span.textContent = ` (${text})`;
-  paint(span);
+  const details = { text: seen.get(node), translation: text, source: response.source };
+  shown.set(span, details);
+  noteLanguage(response.source);
   if (response.engine) {
-    const name = { official: 'Google Cloud', gtx: 'Free Google', local: 'Local LLM', browser: 'On-device', offline: 'Offline packs',
+    const name = details.engine = { official: 'Google Cloud', gtx: 'Free Google', local: 'Local LLM', browser: 'On-device', offline: 'Offline packs',
       azure: 'Azure', deepl: 'DeepL', dictionary: 'Dictionary' }[response.engine];
-    span.title = `${name} · ${response.cached ? 'cached' : response.ms + ' ms'}`;
-    if (response.waitMs > 0) span.title += ` · waited ${response.waitMs} ms`;
+    details.time = response.cached ? 'cached' : response.ms + ' ms';
+    if (response.waitMs > 0) details.time += ` · waited ${response.waitMs} ms`;
     span.dataset.ggEngine = name;
-    span.classList.toggle('gg-show-engine', settings.showEngine);
-    span.title += '\nClick to correct';
     corrections.set(span, { text: seen.get(node), translation: text });
-    if (response.engine === 'gtx' || response.engine === 'official') creditGoogle(span);
   }
+  dress(span);
+  if (response.engine === 'gtx' || response.engine === 'official') creditGoogle(span);
   rendered.set(node, span);
   lineBody(node).appendChild(span);
 }
@@ -204,7 +230,7 @@ function prepareRow(node) {
 function processMessageNode({ node, text, plan }) {
   if (!chrome.runtime?.id) return stop();
   const known = dictionary.get(text.toLowerCase());
-  if (known) return append(node, known, { engine: 'dictionary', ms: 0 });
+  if (known) return append(node, known, { engine: 'dictionary', ms: 0, source: typeof plan === 'string' ? plan : '' });
 
   const ticket = { id: ++sequence, sent: false };
   pending.set(node, ticket);
@@ -315,6 +341,7 @@ function cancelPending() {
 function watchChat() {
   if (!chrome.runtime?.id) return stop();
   if (document.hidden) return;
+  updateCompose();
   const nextPath = globalThis.location?.pathname || '';
   const nextChannel = getChannel();
   let found, nextAdapter;
@@ -329,11 +356,13 @@ function watchChat() {
   observer?.disconnect();
   if (chatContainer) cancelPending();
   clearNotices();
+  if (channel !== nextChannel) heard.length = 0;
   channel = nextChannel;
   path = nextPath;
   adapter = nextAdapter;
   chatContainer = found;
   if (!found) return;
+  updateCompose();
   observer = new MutationObserver(handleMutations);
   observer.observe(found, { childList: true, subtree: true, characterData: true });
   catchUp();
@@ -347,6 +376,7 @@ function stop() {
   observer?.disconnect();
   clearInterval(chatCheck);
   pending.clear();
+  removeCompose();
   if (stopped || !settings.enabled || !chatContainer || !document.body) return;
   stopped = true;
   showNotice('GGTranslate was updated or turned off · Refresh this tab to translate chat');
@@ -368,23 +398,23 @@ chrome.storage.onChanged.addListener((changes, area) => {
       // Keep successful translations and avoid resending already billed text.
       clearNotices();
       recoverRows(null);
+      updateCompose(true);
       return;
     }
   }
   if (changed.length && changed.every((key) => key.startsWith('slang'))) return applyDictionary();
-  if (changed.includes('color') || changed.includes('showEngine')) {
-    document.querySelectorAll('.pink-translation').forEach((span) => {
-      paint(span);
-      span.classList.toggle('gg-show-engine', settings.showEngine);
-    });
+  if (changed.some((key) => DISPLAY_FIELDS.includes(key))) {
+    document.querySelectorAll('.pink-translation').forEach((span) => shown.has(span) && dress(span));
   }
-  if (wasAllowed === allowedChannel(settings, channel) &&
-      changed.every((key) => ['color', 'showEngine', 'channels', 'channelMode'].includes(key))) return;
+  updateCompose(changed.length > 0);
+  // None of these change what a message says.
+  const unchanged = [...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'channels', 'channelMode'];
+  if (wasAllowed === allowedChannel(settings, channel) && changed.every((key) => unchanged.includes(key))) return;
   ignoredUsers = parseIgnoredUsers(settings.ignoredUsers);
   dictionary = dictionaryEntries(settings);
   cancelPending();
   clearNotices();
-  if (changed.some((key) => !['enabled', 'channels', 'channelMode', 'color', 'showEngine'].includes(key))) {
+  if (changed.some((key) => key !== 'enabled' && !unchanged.includes(key))) {
     seen = new WeakMap();
     rendered = new WeakMap();
     failed = new WeakMap();

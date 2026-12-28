@@ -7,7 +7,7 @@ Choose which channels, people and languages are translated.
 
 Open a Twitch channel and click the GGTranslate icon. Turn **Translate #channel** off or on. It applies at once.
 
-![The toolbar panel on a Twitch channel, with a switch for the channel and a language menu](images/toolbar.webp "The panel also shows whether an engine is ready. An exclamation mark on the icon means nothing can translate.")
+![The toolbar menu on a Twitch channel, with switches for the channel, display and typing, and today’s totals](images/toolbar.webp "The menu also shows which engines are ready. An exclamation mark on the icon means nothing can translate.")
 
 To manage a list, open **Channels & chat** in settings. Choose **All except listed** or **Only listed**, and enter channel names.
 
@@ -27,13 +27,21 @@ Under **Translation**, open **Languages I read** and tick them. The language you
 
 ## Help with short messages
 
-A few letters can be too little to recognise. If a channel’s chat is mostly in one language, click the GGTranslate icon there and choose it under **When the language is unclear**. This helps with phrases shared by Norwegian Bokmål and Nynorsk, for example. Clear evidence in a message takes priority.
+A few letters can be too little to recognise. If a channel’s chat is mostly in one language, click the GGTranslate icon there and choose it under **If unclear, assume**. This helps with phrases shared by Norwegian Bokmål and Nynorsk, for example. Clear evidence in a message takes priority.
 
 Bosnian, Croatian and Serbian have separate hints and filters even though they share an offline pack. If a phrase could be any of the three and you already read one of them, GGTranslate skips it. A channel hint can identify which language to use.
 
 ## Change how translations look
 
-Under **Translation**, pick a colour and choose whether to show engine names. Point at any translation to see which engine made it and how long it took.
+Click the GGTranslate icon to change these at any time. Chat updates at once and nothing is sent again.
+
+- **Show it** puts translations beside or below the message.
+- **Keep original** can be turned off to show only the translation. Names, emotes and links stay.
+- **Language badge** adds a small flag and code for the message’s language.
+
+![Chat with each translation on its own line below the message, with a flag and language code](images/below.webp)
+
+Under **Translation** in settings you can also pick a colour and show engine names. Point at any translation to see its language, its engine and how long it took.
 
 ## Which messages are translated
 

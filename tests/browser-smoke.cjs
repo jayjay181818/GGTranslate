@@ -21,6 +21,37 @@ const style = `<style>body{font:16px/2.2 system-ui;background:#18181b;color:#eee
   .chat-line__message strong,.seventv-chat-user-username{color:#a889ff;margin-right:8px}
   a,.emote-token{display:none}</style>`;
 
+// Twitch's box keeps its own copy of the text and draws the page from it. Text
+// that is only changed on the page is lost, so a paste has to reach the editor.
+function addChatBox() {
+  document.body.insertAdjacentHTML('beforeend', `<div id="live-channel-stream-information"><a class="tw-tag" data-a-target="한국어" href="/directory/all/tags/x">x</a></div>
+    <div class="chat-input"><div data-a-target="chat-input" data-slate-editor="true" contenteditable="true" role="textbox"></div></div>`);
+  const box = document.querySelector('[data-a-target="chat-input"]');
+  const editor = window.editor = { text: '', sent: [] };
+  const draw = () => {
+    const string = document.createElement('span');
+    string.dataset.slateString = 'true';
+    string.textContent = editor.text;
+    box.replaceChildren(string);
+    getSelection().selectAllChildren(string);
+    getSelection().collapseToEnd();
+  };
+  const all = () => String(getSelection()).trim() === editor.text.trim();
+  box.addEventListener('beforeinput', (event) => {
+    event.preventDefault();
+    if (event.inputType === 'insertText') editor.text = (editor.text && all() ? '' : editor.text) + event.data;
+    if (event.inputType.startsWith('delete')) editor.text = all() ? '' : editor.text.slice(0, -1);
+    draw();
+  });
+  box.addEventListener('paste', (event) => {
+    event.preventDefault();
+    editor.text = (all() ? '' : editor.text) + event.clipboardData.getData('text/plain');
+    draw();
+  });
+  box.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); editor.sent.push(editor.text); } });
+  draw();
+}
+
 async function check(name) {
   const sent = [];
   const prompts = [];
@@ -40,7 +71,7 @@ async function check(name) {
     const wait = text === '遅い' ? 350 : text === '長い' ? 40000 : 0;
     setTimeout(() => {
       response.writeHead(200, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ choices: [{ message: { content: 'Result ' + text, ...(thinking && { reasoning_content: 'hmm' }) } }] }));
+      response.end(JSON.stringify({ choices: [{ message: { content: (text === 'hello friends again' ? '친구들 다시 안녕' : 'Result ' + text), ...(thinking && { reasoning_content: 'hmm' }) } }] }));
     }, wait);
   });
   server.listen(0, '127.0.0.1');
@@ -113,6 +144,23 @@ async function check(name) {
       await tab('translation');
     }
     console.log(name, await page.evaluate(() => chrome.runtime.getManifest().version), 'ready');
+    // Browsers cut a toolbar menu off at 600 pixels. Measure the tallest usual one.
+    const fresh = await context.newPage();
+    await fresh.setViewportSize({ width: 350, height: 600 });
+    await fresh.goto(url.replace('popup.html', 'quick.html'));
+    await fresh.waitForSelector('#status-group:visible');
+    await fresh.waitForFunction(() => !document.querySelector('#everywhere').disabled && document.querySelector('#route').textContent);
+    const tall = await fresh.evaluate((engines) => {
+      document.querySelector('#feedback').textContent = '';
+      for (const id of ['controls', 'compose-row']) document.getElementById(id).hidden = false;
+      document.querySelector('#login').textContent = 'Translate #a_channel_with_25_letters';
+      document.querySelector('#route').innerHTML = 'Ready · Free Google · 99 of 99 requests left this hour<small>Prepare a language in settings to translate on this device.</small>';
+      document.querySelector('#engines').innerHTML = engines.map((name) => `<li>${name}</li>`).join('');
+      return document.documentElement.scrollHeight;
+    }, ['On-device translator', 'Free Google', 'Google Cloud', 'Local LLM']);
+    await screenshot(fresh, 'toolbar-tall');
+    assert.ok(tall <= 600, `the toolbar menu is ${tall} pixels tall`);
+    await fresh.close();
     await screenshot(page, 'home');
     assert.equal(await page.inputValue('#targetLanguage'), 'en');
     assert.equal(await page.isChecked('#offlineOnly'), false);
@@ -363,7 +411,8 @@ async function check(name) {
     // The headless toolbar surface is not a Playwright page. Load the same
     // document in an inactive tab while the synthetic Twitch tab stays active.
     const quick = await context.newPage();
-    await quick.setViewportSize({ width: 330, height: 440 });
+    quick.setDefaultTimeout(5000 * SLOW);
+    await quick.setViewportSize({ width: 350, height: 600 });
     await chat.bringToFront();
     await quick.goto(url.replace('popup.html', 'quick.html'));
     await quick.waitForSelector('#controls:visible', { timeout: 5000 * SLOW });
@@ -372,11 +421,101 @@ async function check(name) {
     await page.waitForFunction(() => document.querySelector('#channels').value.includes('fixture'));
     await quick.check('#channel');
     await page.waitForFunction(() => !document.querySelector('#channels').value.includes('fixture'));
-    await quick.selectOption('#source', 'ja');
+    // Languages can be found by either name, and picked without a mouse.
+    // The menu locks for a moment while a change is saved.
+    const saved = () => quick.waitForFunction(() => !document.querySelector('#everywhere').disabled);
+    const pick = async (id, query, name) => {
+      await saved();
+      await quick.click(`#${id}-button`);
+      await quick.getByRole('combobox', { name: 'Search languages' }).fill(query);
+      await quick.keyboard.press('Enter');
+      await quick.waitForFunction(([id, name]) => document.getElementById(id + '-button').textContent.includes(name), [id, name]);
+    };
+    await pick('source', '日本', 'Japanese');
     await quick.waitForFunction(async () => (await chrome.storage.sync.get('sourceHints')).sourceHints?.fixture === 'ja');
-    await quick.locator('body').screenshot({ path: path.join(output, name + '-toolbar.png'), animations: 'disabled' });
-    await quick.selectOption('#source', '');
+    await pick('source', 'auto', 'Auto-detect');
     await quick.waitForFunction(async () => !(await chrome.storage.sync.get('sourceHints')).sourceHints?.fixture);
+    await saved();
+    await quick.click('#targetLanguage-button');
+    assert.equal(await quick.locator('.gg-languages [role=option]').count(), 45);
+    await screenshot(quick, 'languages');
+    await quick.keyboard.press('Escape');
+    assert.equal(await quick.locator('.gg-languages').count(), 0);
+    assert.equal(await quick.evaluate(() => document.activeElement.id), 'targetLanguage-button');
+
+    // The look of finished translations changes in place. Nothing is sent again.
+    const callsBeforeLook = sent.length;
+    const line = chat.locator('.chat-line__message', { hasText: 'hola amigos' });
+    assert.equal(await line.locator('.pink-translation').textContent(), ' (Result hola amigos)');
+    await quick.locator('[name=layout][value=below]').check();
+    await chat.waitForFunction(() => document.querySelectorAll('.pink-translation.gg-below').length === 6);
+    assert.equal(await line.locator('.pink-translation').textContent(), 'Result hola amigos');
+    await quick.check('#languageBadge');
+    // "8888" is only a number, so it has no language to show.
+    await chat.waitForFunction(() => document.querySelectorAll('.gg-language svg').length === 5);
+    assert.equal(await line.locator('.gg-language').textContent(), 'ES');
+    assert.ok(await line.getByText('hola amigos', { exact: true }).isVisible());
+    await quick.uncheck('#showOriginal');
+    await chat.waitForFunction(() => document.querySelectorAll('.pink-translation.gg-only').length === 6);
+    assert.equal(await line.getByText('hola amigos', { exact: true }).isVisible(), false);
+    assert.ok(await line.locator('strong').isVisible());
+    assert.ok(await chat.getByText('nice play today').isVisible(), 'a line without a translation keeps its words');
+    await screenshot(chat, 'below');
+    await quick.check('#showOriginal');
+    await chat.waitForFunction(() => !document.querySelector('.gg-only'));
+    assert.equal(sent.length, callsBeforeLook);
+
+    // Typing. The box stays the viewer's own: Tab only fills it, and only Enter sends.
+    await chat.evaluate(addChatBox);
+    const box = chat.locator('[data-a-target="chat-input"]');
+    await box.click();
+    await chat.keyboard.type('hello');
+    await chat.waitForTimeout(1200);
+    assert.equal(await chat.locator('.ggtranslate-compose').count(), 0);
+    assert.equal(sent.length, callsBeforeLook, 'a draft was sent while the option is off');
+    await quick.check('#composeEnabled');
+    await quick.waitForSelector('#compose-row:visible');
+    assert.ok(await quick.evaluate(() => document.documentElement.scrollHeight) <= 600, 'the toolbar menu does not fit');
+    await screenshot(quick, 'toolbar');
+    const shown = chat.locator('.gg-draft');
+    await chat.waitForFunction(() => document.querySelector('.gg-draft')?.textContent === 'Result hello');
+    assert.match(prompts.at(-1), /about to post into Korean/);
+    await chat.keyboard.type(' friends');
+    await chat.waitForFunction(() => document.querySelector('.gg-draft').textContent === 'Result hello friends' && !document.querySelector('.gg-draft').disabled);
+    assert.equal(sent.at(-1), 'hello friends');
+    await screenshot(chat, 'typing');
+    await chat.evaluate(() => { window.keys = []; });
+    // Enter straight after Tab must not send the text that is being replaced.
+    await chat.keyboard.press('Tab');
+    await chat.keyboard.press('Enter');
+    await chat.waitForFunction(() => editor.text === 'Result hello friends');
+    assert.deepEqual(await chat.evaluate(() => [window.keys, editor.sent]), [[], []]);
+    await chat.locator('.gg-undo').click();
+    await chat.waitForFunction(() => editor.text === 'hello friends');
+    const callsAfterUndo = sent.length;
+    // Words typed straight after Undo are kept.
+    await chat.keyboard.type(' again');
+    await chat.waitForFunction(() => document.querySelector('.gg-draft').textContent === '친구들 다시 안녕');
+    assert.equal(sent.length, callsAfterUndo + 1);
+    // Escape hides the translation, and a command is never translated.
+    await chat.keyboard.press('Escape');
+    assert.equal(await shown.isVisible(), false);
+    await chat.keyboard.press('Control+a');
+    await chat.keyboard.type('/ban someone');
+    await chat.waitForTimeout(1200);
+    assert.equal(sent.length, callsAfterUndo + 1);
+    await chat.evaluate(() => { window.keys = []; });
+    await chat.keyboard.press('Enter');
+    assert.deepEqual(await chat.evaluate(() => [window.keys, editor.sent]), [['Enter'], ['/ban someone']]);
+    await quick.uncheck('#composeEnabled');
+    await chat.waitForFunction(() => !document.querySelector('.ggtranslate-compose'));
+    await quick.locator('[name=layout][value=beside]').check();
+    await quick.uncheck('#languageBadge');
+    await chat.waitForFunction(() => !document.querySelector('.gg-below, .gg-language'));
+    assert.equal(await line.locator('.pink-translation').textContent(), ' (Result hola amigos)');
+    await quick.waitForFunction(() => Number(document.querySelector('#translated').textContent) > 0);
+    await quick.click('#clear');
+    await quick.waitForFunction(() => document.querySelector('#translated').textContent === '0');
     await quick.close();
     await page.evaluate((hint) => chrome.storage.session.set({ currentChannel: hint.channel }), channel);
     await tab('chat');

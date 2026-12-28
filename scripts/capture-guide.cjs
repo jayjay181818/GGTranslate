@@ -15,9 +15,10 @@ const LINES = [
   ['north_wolf', '#d7c85c', 'Удачи в финальном бою, ты справишься', 'Good luck in the final fight, you’ve got this'],
   ['MoonlitFox', '#a99bff', 'save the potion for phase two']
 ];
-const answers = new Map([...LINES.filter((line) => line[3]).map(([, , text, answer]) => [text, answer]), ['こんにちは', 'Hello']]);
+const answers = new Map([...LINES.filter((line) => line[3]).map(([, , text, answer]) => [text, answer]), ['こんにちは', 'Hello'], ['hello everyone, great stream today!', 'みなさんこんにちは、今日の配信最高です！']]);
 const chatPage = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;background:#18181b;color:#efeff1;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
-  main{box-sizing:border-box;height:346px;padding:14px 8px} .chat-line__message{padding:7px 16px}</style>
+  main{box-sizing:border-box;height:346px;padding:14px 8px} .chat-line__message{padding:7px 16px}
+  .chat-input{padding:4px 16px 16px} [data-slate-editor]{padding:9px 12px;border:2px solid #a970ff;border-radius:6px;background:#0e0e10}</style>
   <main class="chat-scrollable-area__message-container">${LINES.map(([name, colour, line]) => `<div class="chat-line__message" data-a-user="${name}">
   <b class="chat-author__display-name" style="color:${colour}">${name}</b>: <span data-a-target="chat-line-message-body"><span class="text-fragment">${line}</span></span></div>`).join('')}</main>`;
 
@@ -125,15 +126,30 @@ const chatPage = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;back
     await chat.goto('https://www.twitch.tv/example_streamer');
     await chat.waitForFunction((count) => document.querySelectorAll('.pink-translation').length === count, LINES.filter((line) => line[3]).length);
     const quick = await context.newPage();
-    await quick.setViewportSize({ width: 330, height: 440 });
+    await quick.setViewportSize({ width: 350, height: 600 });
     await chat.bringToFront();
     await quick.goto(url.replace('popup.html', 'quick.html'));
     await quick.waitForSelector('#controls:visible');
+    await quick.waitForSelector('#status-group:visible');
     await shot(quick, 'toolbar', 'body');
     await quick.close();
     await chat.locator('.pink-translation').nth(1).click();
     await chat.fill('.ggtranslate-correction textarea', 'Wow, that last play was unreal');
     await shot(chat, 'correct', 'main');
+    await chat.getByRole('button', { name: 'Cancel' }).click();
+
+    await worker.evaluate(() => chrome.storage.sync.set({ layout: 'below', languageBadge: true, composeEnabled: true, composeLanguage: 'ja' }));
+    await chat.waitForFunction(() => document.querySelectorAll('.gg-below .gg-language').length > 3);
+    await chat.addStyleTag({ content: 'main{height:auto!important}' });
+    await shot(chat, 'below', 'main');
+    await chat.evaluate(() => {
+      document.querySelectorAll('.chat-line__message').forEach((line, i) => { if (i > 2) line.remove(); });
+      document.body.insertAdjacentHTML('beforeend', '<div class="chat-input"><div data-a-target="chat-input" data-slate-editor="true"><span data-slate-string="true"></span></div></div>');
+    });
+    await chat.waitForSelector('.ggtranslate-compose');
+    await chat.evaluate(() => { document.querySelector('[data-slate-string]').textContent = 'hello everyone, great stream today!'; });
+    await chat.waitForSelector('.gg-preview[data-state=ready]');
+    await shot(chat, 'typing', 'body');
 
     // The picture shown when the website is shared.
     const icon = fs.readFileSync(path.join(root, 'icons', 'icon128.png')).toString('base64');
