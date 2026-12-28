@@ -1,3 +1,4 @@
+<!-- Translate Twitch chat with DeepL · GGTranslate | Use DeepL for Twitch chat in GGTranslate. You need a paid DeepL API plan, Node.js and the small helper program that comes with the extension. -->
 # DeepL
 
 DeepL [doesn’t accept requests straight from a browser](https://developers.deepl.com/docs/best-practices/cors-requests), so GGTranslate comes with a small helper program that passes them on. You need a paid DeepL API plan and Node.js 22 or later.

@@ -1,3 +1,4 @@
+<!-- Twitch chat not translating? Fix GGTranslate | What to do when Twitch chat isn’t translated, an engine is paused or a translation looks wrong. Start with the GGTranslate icon in your toolbar. -->
 # Fix a problem
 
 Start with the GGTranslate icon in your toolbar. If it shows an exclamation mark, click it to see what’s wrong and when it’ll clear.

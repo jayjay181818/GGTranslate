@@ -1,3 +1,4 @@
+<!-- GGTranslate guide: translate Twitch chat step by step | Set up GGTranslate and translate your first Twitch chat. Covers installing it, choosing an engine, offline packs, channel rules and fixing problems. -->
 # GGTranslate guide
 
 GGTranslate puts a translation beside each message in Twitch chat. This guide shows you how to set it up and what everything does.

@@ -49,7 +49,7 @@ To exercise real translations, put the original `.gz` files from the pinned addr
 
 ## Website
 
-`node scripts/build-site.mjs` builds the website into `site-dist/`, which is ignored by Git. The home page is `site/home.html`, the guide's pages are the Markdown files in `site/guide/`, and the privacy page comes from `PRIVACY.md`. A link or picture that goes nowhere stops the build. Pushing a change to `main` publishes it through `.github/workflows/pages.yml`. `node scripts/capture-guide.cjs` retakes the guide's pictures from the real extension, with invented chat.
+`node scripts/build-site.mjs` builds the website into `site-dist/`, which is ignored by Git. The home page is `site/home.html`, the guide's pages are the Markdown files in `site/guide/`, and the privacy page comes from `PRIVACY.md`. A link or picture that goes nowhere stops the build. The first line of the home page and of each guide page is a comment with its search title and description, `<!-- title | description -->`. The build also writes `sitemap.xml`, link previews and a description of the extension for search engines. Pushing a change to `main` publishes it through `.github/workflows/pages.yml`. `node scripts/capture-guide.cjs` retakes the guide's pictures from the real extension, with invented chat.
 
 ## Test output
 

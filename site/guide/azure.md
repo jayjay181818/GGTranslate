@@ -1,3 +1,4 @@
+<!-- Translate Twitch chat with Azure Translator · GGTranslate | Set up Azure Translator in GGTranslate with a key from your own Microsoft account, and choose a limit that keeps you inside your allowance. -->
 # Azure Translator
 
 Use Microsoft’s translator with a key from your own Azure account.

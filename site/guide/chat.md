@@ -1,3 +1,4 @@
+<!-- Choose which Twitch chats to translate · GGTranslate | Turn GGTranslate on or off for a Twitch channel, ignore bots, skip languages you read and give a channel a language hint for short messages. -->
 # Channels and languages
 
 Choose which channels, people and languages are translated.

@@ -1,3 +1,4 @@
+<!-- Translate Twitch chat with Ollama or LM Studio · GGTranslate | Connect GGTranslate to your own AI model in LM Studio, Ollama or a similar server. It’s told how Twitch chat works and which game is on. -->
 # Local LLM
 
 Use an AI model you run yourself, in LM Studio, Ollama or anything else with an OpenAI-compatible chat server. It’s the best choice for slang, because it’s told how Twitch chat works and which game is on.

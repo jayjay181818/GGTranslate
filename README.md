@@ -1,8 +1,8 @@
 # <img src="icons/icon48.png" width="32" height="32" alt=""> GGTranslate
 
-**Read Twitch chat in your own language.** Translations appear beside each message in live chat, 7TV chat and video replays. For Chrome, Helium and other Chromium browsers.
+**Read Twitch chat in your own language.** GGTranslate is a free, open-source Twitch chat translator for Chrome, Helium and other Chromium browsers. Translations appear beside each message in live chat, 7TV chat and video replays.
 
-[Website](https://jayjay181818.github.io/GGTranslate/) · [Guide](https://jayjay181818.github.io/GGTranslate/guide/) · [Download](https://github.com/jayjay181818/GGTranslate/releases/latest)
+**[Add to Chrome](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg)** · [Website](https://jayjay181818.github.io/GGTranslate/) · [Guide](https://jayjay181818.github.io/GGTranslate/guide/) · [Releases](https://github.com/jayjay181818/GGTranslate/releases/latest)
 
 ![Twitch-style chat with pink translations beside messages in Japanese, Korean, Spanish and Russian](docs/images/1-chat.png)
 
@@ -16,12 +16,18 @@ The GG is gaming slang, as in “good game”.
 
 ## Install
 
+1. Open [GGTranslate in the Chrome Web Store](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg) and choose **Add to Chrome**.
+2. Settings open by themselves. Choose whether chat can be sent online, then refresh your Twitch tabs.
+
+The store copy updates by itself. Google checks each update first, so the store can be a version behind the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest).
+
+### Install from a ZIP
+
 1. Download the ZIP from the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest) and extract it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the **GGTranslate** folder.
-4. Settings open by themselves. Choose whether chat can be sent online, then refresh your Twitch tabs.
 
-To update, replace the files in the same folder, press reload on the extension once and refresh Twitch. Your settings are kept.
+To update a ZIP copy, replace the files in the same folder, press reload on the extension once and refresh Twitch. Your settings are kept. The store copy and a ZIP copy have separate settings, so [use one or the other](https://jayjay181818.github.io/GGTranslate/guide/install.html#install-from-a-zip).
 
 ## Choose an engine
 
@@ -48,6 +54,10 @@ The [guide](https://jayjay181818.github.io/GGTranslate/guide/) covers each engin
 ## Privacy
 
 There is no GGTranslate server, account or tracking. Online translation needs your agreement first, and messages only go to the engines you use. Usernames are not added to them, and your API keys stay in your browser. Read the [privacy policy](PRIVACY.md) for exactly what is sent where.
+
+## Open source, nothing to hide
+
+All of GGTranslate’s code is in this repository, under the [MIT licence](LICENSE). It is plain JavaScript with no build step, so the files you read here are the files that run in your browser. The bundled offline engine is an unmodified copy of Bergamot, with its [source and checksums](offline/NOTICE.md) listed.
 
 ## Help and development
 

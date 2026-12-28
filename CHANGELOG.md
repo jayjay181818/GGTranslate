@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- A clearer summary in the Chrome Web Store and on the browser's extensions page.
+- The chat dictionary is read once for each settings change instead of for every message.
+
 ## [0.11.0] - 2026-12-28
 
 ### Added

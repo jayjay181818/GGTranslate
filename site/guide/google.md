@@ -1,3 +1,4 @@
+<!-- Translate Twitch chat with Google · GGTranslate | Use Free Google with no setup, or your own Google Cloud key for busy Twitch chats. See how they differ, their limits and what they can cost. -->
 # Free Google and Google Cloud
 
 Both use Google Translate. Free Google needs nothing from you but is unofficial. Google Cloud uses your own account and is dependable in busy chats.

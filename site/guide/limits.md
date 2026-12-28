@@ -1,3 +1,4 @@
+<!-- Twitch chat translation limits and costs · GGTranslate | GGTranslate is free, but Google Cloud, Azure and DeepL can charge you. See what counts towards a limit and how to set your own cap. -->
 # Limits and costs
 
 GGTranslate is free. Google Cloud, Azure and DeepL can charge you, so GGTranslate counts what it sends and stops at your limit.

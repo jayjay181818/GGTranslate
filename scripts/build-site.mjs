@@ -11,6 +11,7 @@ import { escapeHtml, renderMarkdown } from './guide-markdown.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://jayjay181818.github.io/GGTranslate/';
 const REPOSITORY = 'https://github.com/jayjay181818/GGTranslate';
+const STORE = 'https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg';
 const COPIED = ['icons/icon48.png', 'icons/icon128.png', 'site/guide/images/correct.webp', 'site/guide/images/question.webp', 'docs/images/social.png'];
 
 /** A .webp picture's size in pixels, from its header. */
@@ -33,8 +34,45 @@ const head = ({ title, summary, base, path, extra = '' }) => `<!doctype html>
   <meta name="theme-color" content="#101014">
   <link rel="canonical" href="${SITE}${path}">
   <link rel="icon" href="${base}icon48.png" type="image/png">
-  <link rel="stylesheet" href="${base}style.css">${extra}
+  <link rel="stylesheet" href="${base}style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GGTranslate">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(summary)}">
+  <meta property="og:url" content="${SITE}${path}">
+  <meta property="og:image" content="${SITE}social.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="GGTranslate: a Japanese chat message with its English translation beside it.">
+  <meta name="twitter:card" content="summary_large_image">${extra}
 </head>`;
+
+// Search titles and descriptions sit in a comment on a page's first line: <!-- title | description -->.
+function searchText(source, file) {
+  const [first, ...rest] = source.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n');
+  const match = /^<!-- ([^|]+?) \| ([^|]+?) -->$/.exec(first);
+  if (!match) throw new Error(`${file}:1: Start with <!-- search title | search description -->.`);
+  // The empty line keeps line numbers in error messages right.
+  return { title: match[1], summary: match[2], body: ['', ...rest].join('\n') };
+}
+
+// Describes the extension to search engines. Leave out ratings and user counts unless they are real.
+const about = (summary) => JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'GGTranslate',
+  description: summary,
+  url: SITE,
+  image: `${SITE}social.png`,
+  applicationCategory: 'BrowserApplication',
+  operatingSystem: 'Chrome and other Chromium browsers on Windows, macOS and Linux',
+  installUrl: STORE,
+  softwareHelp: `${SITE}guide/`,
+  license: `${REPOSITORY}/blob/main/LICENSE`,
+  isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  sameAs: [REPOSITORY, STORE]
+}).replace(/</g, '\\u003c');
 
 const header = (base, current) => `  <a class="skip" href="#main">Skip to content</a>
   <header class="top">
@@ -44,7 +82,7 @@ const header = (base, current) => `  <a class="skip" href="#main">Skip to conten
   </header>`;
 
 const footer = (base) => `  <footer class="bottom">
-    <nav aria-label="Project links"><a href="${base}guide/">Guide</a><a href="${REPOSITORY}/releases">Releases</a><a href="${REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a><a href="${REPOSITORY}">Source code</a><a href="${REPOSITORY}/issues">Report an issue</a><a href="${base}privacy.html">Privacy policy</a></nav>
+    <nav aria-label="Project links"><a href="${STORE}">Chrome Web Store</a><a href="${base}guide/">Guide</a><a href="${REPOSITORY}/releases">Releases</a><a href="${REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a><a href="${REPOSITORY}">Source code</a><a href="${REPOSITORY}/issues">Report an issue</a><a href="${base}privacy.html">Privacy policy</a></nav>
     <p>GGTranslate is an independent project. It is not affiliated with, endorsed by or sponsored by Twitch, Google or Mozilla. Twitch is a trademark of Twitch Interactive, Inc. Google Translate is a trademark of Google LLC.</p>
   </footer>
 </body>
@@ -83,7 +121,9 @@ function buildGuide(source, out) {
       // Captured at twice their size, so they stay sharp.
       return `<a href="${src}"><img src="${src}" alt="${escapeHtml(alt)}" width="${Math.round(size.width / 2)}" height="${Math.round(size.height / 2)}"${shown++ ? ' loading="lazy"' : ''}></a>`;
     };
-    return [page, renderMarkdown(readFileSync(join(source, `${page}.md`), 'utf8'), { file: `site/guide/${page}.md`, link, image })];
+    const file = `site/guide/${page}.md`;
+    const search = searchText(readFileSync(join(source, `${page}.md`), 'utf8'), file);
+    return [page, { search, ...renderMarkdown(search.body, { file, link, image }) }];
   }));
   for (const { to, id, fail } of links) {
     if (!pages.has(to)) fail(`There’s no page ${to}.md.`);
@@ -103,10 +143,10 @@ function buildGuide(source, out) {
   mkdirSync(target, { recursive: true });
   for (const file of ['guide.css', 'guide.js', 'images']) cpSync(join(source, file), join(target, file), { recursive: true });
   order.forEach((page, i) => {
-    const { title, summary, html } = pages.get(page);
+    const { title, search, html } = pages.get(page);
     const step = (to, words, rel) => (to ? `<a rel="${rel}" href="${address(to)}"><span>${words}</span>${escapeHtml(name(to))}</a>` : '<span></span>');
     writeFileSync(join(target, `${page}.html`), `${head({
-      title: page === 'index' ? title : `${title} · GGTranslate guide`, summary, base: '../', path: `guide/${page === 'index' ? '' : `${page}.html`}`,
+      title: search.title, summary: search.summary, base: '../', path: `guide/${page === 'index' ? '' : `${page}.html`}`,
       extra: '\n  <link rel="stylesheet" href="guide.css">\n  <script src="guide.js" defer></script>'
     })}
 <body class="guide-page">
@@ -138,7 +178,7 @@ ${footer('../')}`);
   writeFileSync(join(target, 'search.json'), JSON.stringify(order.flatMap((page) => pages.get(page).sections.map((section) => ({
     page: name(page), title: section.id ? section.title : name(page), href: address(page) + (section.id && `#${section.id}`), text: section.text
   })))));
-  return order.length;
+  return order;
 }
 
 function buildPrivacy(out) {
@@ -162,22 +202,22 @@ export function buildSite(out) {
   mkdirSync(out, { recursive: true });
   cpSync(join(ROOT, 'site/style.css'), join(out, 'style.css'));
   for (const file of COPIED) cpSync(join(ROOT, file), join(out, basename(file)));
-  const [start, body] = readFileSync(join(ROOT, 'site/home.html'), 'utf8').replace(/\r\n/g, '\n').split('<!-- page -->\n');
-  const [, title, summary] = /^<!-- (.+?) \| (.+?) -->/.exec(start);
+  const { title, summary, body } = searchText(readFileSync(join(ROOT, 'site/home.html'), 'utf8'), 'site/home.html');
   writeFileSync(join(out, 'index.html'), `${head({ title, summary, base: '', path: '', extra: `
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="${escapeHtml(title)}">
-  <meta property="og:description" content="${escapeHtml(summary)}">
-  <meta property="og:url" content="${SITE}">
-  <meta property="og:image" content="${SITE}social.png">
-  <meta property="og:image:alt" content="GGTranslate: a Japanese chat message with its English translation beside it.">
-  <meta name="twitter:card" content="summary_large_image">` })}
+  <script type="application/ld+json">${about(summary)}</script>` })}
 <body>
 ${header('', 'Home')}
-${body.trimEnd()}
+${body.split('<!-- page -->\n')[1].trimEnd()}
 ${footer('')}`);
   buildPrivacy(out);
-  return buildGuide(join(ROOT, 'site/guide'), out);
+  const guide = buildGuide(join(ROOT, 'site/guide'), out);
+  const addresses = ['', ...guide.map((page) => (page === 'index' ? 'guide/' : `guide/${page}.html`)), 'privacy.html'];
+  writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${addresses.map((path) => `  <url><loc>${SITE}${path}</loc></url>`).join('\n')}
+</urlset>
+`);
+  return guide.length;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

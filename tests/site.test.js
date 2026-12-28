@@ -64,3 +64,39 @@ test('home page pictures keep their shape', () => {
     assert.deepEqual([size.width, size.height].map((n) => Math.round(n / 2)), [Number(width), Number(height)], file);
   }
 });
+
+const text = (html, pattern) => pattern.exec(html)?.[1];
+
+test('each page has its own search title, description and link preview', () => {
+  const seen = new Set();
+  for (const { name, html } of pages) {
+    const title = text(html, /<title>([^<]+)<\/title>/);
+    const description = text(html, /<meta name="description" content="([^"]+)">/);
+    for (const words of [title, description]) {
+      assert.ok(words && !seen.has(words), `${name} repeats or lacks “${words}”`);
+      seen.add(words);
+    }
+    assert.ok(title.length <= 65, `${name}: “${title}” is too long for a search result`);
+    if (name !== 'privacy.html') assert.ok(description.length >= 100 && description.length <= 160, `${name}: the description has ${description.length} characters`);
+    assert.equal(text(html, /<meta property="og:title" content="([^"]+)">/), title, name);
+    assert.equal(text(html, /<meta property="og:url" content="([^"]+)">/), text(html, /<link rel="canonical" href="([^"]+)">/), name);
+  }
+});
+
+test('the sitemap lists every page once, at the address the page gives itself', () => {
+  const listed = [...fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  assert.deepEqual([...listed].sort(), pages.map(({ html }) => text(html, /<link rel="canonical" href="([^"]+)">/)).sort());
+});
+
+test('the home page leads to the Chrome Web Store and describes the extension truthfully', () => {
+  const html = pages.find((page) => page.name === 'index.html').html;
+  const about = JSON.parse(text(html, /<script type="application\/ld\+json">(.+?)<\/script>/));
+  assert.match(about.installUrl, /^https:\/\/chromewebstore\.google\.com\/detail\/ggtranslate\/[a-p]{32}$/);
+  assert.equal(text(html, /class="button primary" href="([^"]+)"/), about.installUrl);
+  assert.equal(about.description, text(html, /<meta name="description" content="([^"]+)">/));
+  assert.ok(!('aggregateRating' in about));
+});
+
+test('the store summary fits', () => {
+  assert.ok(JSON.parse(fs.readFileSync(path.join(__dirname, '../manifest.json'), 'utf8')).description.length <= 132);
+});

@@ -1,3 +1,4 @@
+<!-- Correct a Twitch chat translation · GGTranslate | Click a wrong translation in Twitch chat, type a better one and GGTranslate uses it every time that message appears. Manage your chat dictionary too. -->
 # Correct translations
 
 If a translation is wrong, fix it once and GGTranslate remembers.

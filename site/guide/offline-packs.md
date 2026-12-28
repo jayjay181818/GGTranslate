@@ -1,6 +1,10 @@
+<!-- Translate Twitch chat offline in 44 languages · GGTranslate | Download packs that translate Twitch chat from 44 languages into English on your own computer. They work in Chrome and Helium with no key or request limit. -->
 # Offline packs
 
 Offline packs translate 44 languages into English on your computer. They work in Helium and Chrome, with no key and no request limit. Choose from 42 downloads, including one shared pack for Bosnian, Croatian and Serbian.
+
+> [!NOTE]
+> You need GGTranslate 0.11.0 or later for all 44 languages. Version 0.9.1 only has Japanese and Korean. Your version is shown at `chrome://extensions`, and the store can be [a version behind](install.md#update).
 
 ## Download a pack
 

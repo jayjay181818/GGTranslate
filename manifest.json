@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "GGTranslate",
   "version": "0.11.0",
-  "description": "Translate Twitch chat and replays into your language. Choose on-device or online engines, skip languages and filter channels.",
+  "description": "Translate live Twitch chat, 7TV and VOD replays beside each message. Use offline packs, a local AI model or online services.",
   "minimum_chrome_version": "103",
   "icons": {
     "16": "icons/icon16.png",

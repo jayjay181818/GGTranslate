@@ -1,3 +1,4 @@
+<!-- Translate Twitch chat with Chrome’s built-in translator | Set up Chrome’s built-in translator for Twitch chat in GGTranslate. It’s private, has no request limit and works once you’ve prepared each language. -->
 # On-device translator
 
 Chrome has a translator built in. It’s private, has no request limit and works for many languages, once you’ve prepared each one.

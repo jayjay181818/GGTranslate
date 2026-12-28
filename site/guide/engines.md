@@ -1,3 +1,4 @@
+<!-- Choose how to translate Twitch chat · GGTranslate | Compare on-device translation, offline packs, your own AI model, Google, Azure and DeepL for Twitch chat, with what each costs and where messages go. -->
 # Choose an engine
 
 An engine is what does the translating. You can use one or several, in any order.
