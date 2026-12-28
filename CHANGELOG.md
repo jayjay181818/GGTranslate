@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-28
+
+### Added
+- **44 offline languages across 42 packs.** Added Albanian, Basque, Belarusian, Catalan, Galician and Icelandic. Bosnian, Croatian and Serbian share one download. Azerbaijani and Norwegian Nynorsk are available as optional Beta packs.
+
+### Changed
+- Improved local detection of short chat messages, including Belarusian, Ukrainian, Bulgarian and Russian. Norwegian Bokmål and Nynorsk have separate settings. Existing downloads and engine choices are kept.
+
+## [0.10.0] - Not released separately
+
+### Added
+- **33 offline languages into English.** Download individual packs for 31 more languages, including Danish, Norwegian Bokmål, Romanian and Swedish. Your existing Japanese and Korean packs still work.
+- Search by English or local language name, see download sizes, and tick **Installed only** to check disk usage or remove a pack.
+- Recognise common short greetings and chat phrases in Danish, Norwegian, Romanian and Swedish when the browser has trouble telling them apart.
+
+### Upgrading
+- Your engine order and installed packs are kept. To use offline translation first, download a language under **Engines → Offline packs**, add **Offline packs** to the top of the engine order and save. **Local only** blocks new downloads.
+
 ## [0.9.1] - 2026-12-26
 
 ### Added

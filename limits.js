@@ -56,7 +56,7 @@ function findProblem(engine, chars, source) {
     if (settings.targetLanguage !== 'en') return missing('only translates into English');
     if (!packs.length) return missing('download a language in settings');
     if (source === '') return missing('source language unknown');
-    if (source !== undefined && !packs.includes(source)) return missing('language not downloaded');
+    if (source !== undefined && !packs.includes(offlinePackFor(source))) return missing('language not downloaded');
   }
   if (engine === 'local') {
     if (!settings.localUrl) return missing('no server address');

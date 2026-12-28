@@ -51,6 +51,6 @@ async function translateOnDevice([{ source, text }], signal) {
 }
 
 async function translateOffline(jobs, signal) {
-  const lines = jobs.map(({ source, text }) => ({ source, text }));
+  const lines = jobs.map(({ source, text }) => ({ source: offlinePackFor(source), text }));
   return (await askModels({ type: 'offline_translate', lines }, signal))?.answers;
 }

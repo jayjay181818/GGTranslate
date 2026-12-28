@@ -2,8 +2,11 @@
 const all = (selector) => [...document.querySelectorAll(selector)];
 const browserCapable = !!globalThis.Translator && !!chrome.offscreen;
 const unavailable = (engine) => engine === 'browser' ? !browserCapable : engine === 'offline' && !chrome.offscreen;
+const packNames = { ...LANGUAGES, hbs: 'Bosnian, Croatian and Serbian', zh: 'Chinese (Simplified)' };
+const packCodes = Object.keys(OFFLINE_PACKS).sort((a, b) => packNames[a].localeCompare(packNames[b], 'en'));
+const packSources = Object.keys(LANGUAGES).filter((code) => Object.hasOwn(OFFLINE_PACKS, offlinePackFor(code)));
 const labels = {
-  browser: 'Prepared language packs', offline: 'Japanese and Korean to English', gtx: 'Unofficial Google endpoint', official: 'Cloud Translation v2',
+  browser: 'Prepared language packs', offline: `${packSources.length} languages into English`, gtx: 'Unofficial Google endpoint', official: 'Cloud Translation v2',
   azure: 'Microsoft Translator', local: 'This computer', deepl: 'Via a local helper'
 };
 const serverField = () => completeLocalUrl(byId('localUrl').value);
@@ -249,13 +252,13 @@ async function checkSample() {
   }
   const source = await resolveLanguage(plan, detectLocally);
   if (source === null) return show('Skipped because the language is uncertain.');
-  const label = LANGUAGES[source] || source || 'Unknown source';
+  const label = LANGUAGES[source] || packNames[source] || source || 'Unknown source';
   if (source === prefs.targetLanguage) return show(label + ' is the target language.');
   if (skipLanguage(prefs, source)) return show(label + ' is in Languages I read.');
   if (entry) return show('Local dictionary → ' + entry);
   const engines = order.filter((key) => !blockedHere(key) && !notAgreed(key) &&
     !unavailable(key) && (key !== 'browser' || source) &&
-    (key !== 'offline' || (prefs.targetLanguage === 'en' && offlinePacks.includes(source))) &&
+    (key !== 'offline' || (prefs.targetLanguage === 'en' && offlinePacks.includes(offlinePackFor(source)))) &&
     (key !== 'local' || byId('localPreset').value !== 'translategemma' || LANGUAGES[source]));
   show(label + (engines.length ? ' · Passes filters. Engine availability and limits still apply.' :
     ' · Passes filters, but no selected engine can handle this source here.'));
@@ -436,78 +439,157 @@ async function preparePack() {
 }
 
 const offlineBlocked = () => savedOffline || byId('offlineOnly').checked;
+const searchKey = (text) => text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+const packRows = new Map();
+
+// Keep the buttons in place during a download. Filtering must not steal focus
+// or leave the user without a Cancel button.
+function makePackList() {
+  const list = byId('offline-packs');
+  byId('offline-count').textContent = packSources.length;
+  // Chromium ships limited locale data. For these languages DisplayNames
+  // can silently return the browser's UI language instead of the native name.
+  const nativeNames = { be: 'беларуская', eu: 'euskara', gl: 'galego', is: 'íslenska', nn: 'norsk nynorsk', sq: 'shqip' };
+  const aliases = { az: 'Azeri azəri azərbaycanca', hbs: 'srpski' };
+  for (const code of packCodes) {
+    const name = packNames[code];
+    const row = element('div', undefined, 'row');
+    const label = element('span');
+    label.append(element('strong', name));
+    if (BETA_PACKS.has(code)) label.append(element('span', 'Beta', 'pack-beta'));
+    const terms = [name, aliases[code] || ''];
+    for (const source of packSources.filter((source) => offlinePackFor(source) === code)) {
+      const locale = source === 'no' ? 'nb' : source;
+      const native = nativeNames[locale] || new Intl.DisplayNames([locale], { type: 'language' }).of(locale);
+      const localName = element('bdi', native, 'muted');
+      localName.lang = locale;
+      label.append(localName);
+      terms.push(native);
+    }
+    if (BETA_PACKS.has(code)) terms.push('beta');
+    const info = element('small');
+    info.id = 'offline-info-' + code;
+    label.append(info);
+    const action = button('', '', () => {
+      if (offlineDownload?.code === code) offlineDownload.controller.abort();
+      else if (offlinePacks.includes(code)) removeOffline(code);
+      else downloadOffline(code);
+    });
+    action.id = 'offline-' + code;
+    action.setAttribute('aria-describedby', info.id);
+    row.append(label, action);
+    list.append(row);
+    packRows.set(code, { row, info, action, keywords: searchKey(terms.join(' ')) });
+  }
+}
+
+function filterPacks() {
+  const query = searchKey(byId('offline-search').value);
+  const exact = offlinePackFor(query === 'nb' ? 'no' : query);
+  const installed = byId('offline-installed').checked;
+  let found = 0;
+  for (const [code, { row, keywords }] of packRows) {
+    const matches = packRows.has(exact) ? code === exact : keywords.includes(query);
+    row.hidden = offlineDownload?.code !== code && (!matches || (installed && !offlinePacks.includes(code)));
+    if (!row.hidden) found++;
+  }
+  const empty = byId('offline-empty');
+  empty.hidden = found > 0;
+  empty.textContent = !found && installed ? 'No matching installed packs. Uncheck Installed only to see available languages.' :
+    !found ? 'No matching languages. Try another name or clear the search.' : '';
+}
 
 function renderOffline() {
   const target = byId('targetLanguage').value;
   byId('offline-state').textContent = unavailable('offline') ? 'Unavailable here' :
-    offlinePacks.map((code) => LANGUAGES[code]).join(', ') || 'Download required';
-  byId('offline-packs').replaceChildren(...Object.keys(OFFLINE_PACKS).map((code) => {
-    const name = LANGUAGES[code];
+    `${offlinePacks.length} of ${packCodes.length} packs installed`;
+  for (const [code, { info, action }] of packRows) {
+    const name = packNames[code];
     const ready = offlinePacks.includes(code);
     const active = offlineDownload?.code === code;
-    const row = element('div', undefined, 'row');
-    const label = element('span');
-    label.append(element('strong', `${name} → English`),
-      element('small', ready ? 'Ready on this device' : `${Math.round(packSize(code) / 1e6)} MB download`));
-    const action = active ? button('Cancel', `Cancel ${name} download`, () => offlineDownload?.controller.abort()) :
-      ready ? button('Remove', `Remove ${name} pack`, () => removeOffline(code)) :
-        button('Download', `Download ${name} pack`, () => downloadOffline(code));
-    action.disabled = !active && !ready && (Boolean(offlineDownload) || offlineBlocked() || unavailable('offline'));
-    action.id = 'offline-' + code;
-    row.append(label, action);
-    return row;
-  }));
-  if (offlineDownload) return;
-  if (!offlinePacks.length && offlineBlocked()) byId('offline-status').textContent = 'Downloads are blocked by Local only.';
-  else if (target !== 'en') byId('offline-status').textContent = 'These packs only translate into English. Your target is ' + LANGUAGES[target] + '.';
-  else byId('offline-status').textContent = '';
+    const stored = OFFLINE_PACKS[code].reduce((sum, file) => sum + file.size, 0);
+    info.className = ready ? 'good' : '';
+    info.textContent = active ? offlineDownload.progress : ready ? `Installed · ${Math.round(stored / 1e6)} MB on disk` :
+      `${Math.round(packSize(code) / 1e6)} MB download`;
+    action.textContent = active ? 'Cancel' : ready ? 'Remove' : 'Download';
+    const title = name + (BETA_PACKS.has(code) ? ' Beta' : '');
+    action.setAttribute('aria-label', active ? `Cancel ${title} download` : `${action.textContent} ${title} pack`);
+    action.disabled = !active && (Boolean(offlineDownload) || (!ready && (offlineBlocked() || unavailable('offline'))));
+  }
+  const note = byId('offline-note');
+  note.textContent = [
+    target !== 'en' && `These packs only translate into English. Your target is ${LANGUAGES[target]}.`,
+    offlineBlocked() && 'Local only blocks new downloads. Installed packs still work.'
+  ].filter(Boolean).join(' ');
+  note.hidden = !note.textContent;
+  if (!offlineDownload) byId('offline-status').textContent = '';
+  filterPacks();
 }
 
 async function savePack(code, ready) {
   const { offlinePacks: saved } = await chrome.storage.local.get('offlinePacks');
-  offlinePacks = Object.keys(OFFLINE_PACKS).filter((key) => key === code ? ready : Array.isArray(saved) && saved.includes(key));
-  await chrome.storage.local.set({ offlinePacks });
+  const next = packCodes.filter((key) => key === code ? ready : Array.isArray(saved) && saved.includes(key));
+  await chrome.storage.local.set({ offlinePacks: next });
+  offlinePacks = next;
 }
 
 // The browser can clear stored files to free space. Correct the list if so.
 async function checkOffline() {
   const { offlinePacks: saved } = await chrome.storage.local.get('offlinePacks');
-  offlinePacks = Array.isArray(saved) ? saved.filter((code) => Object.hasOwn(OFFLINE_PACKS, code)) : [];
-  for (const code of offlinePacks) if (!await readPack(code).catch(() => null)) await savePack(code, false);
+  offlinePacks = packCodes.filter((code) => Array.isArray(saved) && saved.includes(code));
+  if (offlinePacks.length) {
+    // Check keys once instead of opening every large cached response.
+    const stored = await storedPacks().catch(() => null);
+    if (stored && offlinePacks.some((code) => !stored.has(code))) {
+      offlinePacks = offlinePacks.filter((code) => stored.has(code));
+      await chrome.storage.local.set({ offlinePacks });
+    }
+  }
   renderOffline();
 }
 
 function finishOffline(code, message) {
+  const focused = document.activeElement === packRows.get(code).action;
   renderOffline();
   preview();
   byId('offline-status').textContent = message;
-  byId('offline-' + code).focus();
+  if (focused && packRows.get(code).row.hidden) byId('offline-search').focus();
 }
 
 async function downloadOffline(code) {
   if (offlineDownload || offlineBlocked()) return;
   // Ask first, while the browser still counts this as part of the click.
   const allowed = chrome.permissions.request(PACK_PERMISSION).catch(() => false);
-  const name = LANGUAGES[code];
+  const name = packNames[code] + (code === 'hbs' ? ' shared pack' : '');
   const controller = new AbortController();
   const status = byId('offline-status');
   let message;
   let shown;
-  offlineDownload = { code, controller };
+  offlineDownload = { code, controller, progress: 'Waiting for permission…' };
   renderOffline();
   status.textContent = 'If your browser asks, allow access to storage.googleapis.com.';
   byId('offline-' + code).focus();
   try {
     // The browser's question can stay open, so Cancel must work without an answer.
-    const cancelled = new Promise((resolve) => { controller.signal.onabort = () => resolve(false); });
-    if (!await Promise.race([allowed, cancelled])) throw new Error('Not allowed');
+    const cancelled = new Promise((resolve) => { controller.signal.onabort = () => resolve(null); });
+    const granted = await Promise.race([allowed, cancelled]);
+    if (granted === null) {
+      // The browser may grant access after Cancel. A newer download, if any,
+      // takes responsibility for releasing it when that download ends.
+      allowed.then((ok) => {
+        if (ok && !offlineDownload) chrome.permissions.remove(PACK_PERMISSION).catch(() => {});
+      });
+    }
+    if (!granted || controller.signal.aborted) throw new Error('Not allowed');
+    offlineDownload.progress = 'Downloading · 0%';
+    packRows.get(code).info.textContent = offlineDownload.progress;
     status.textContent = `Downloading ${name}. Keep this tab open.`;
     await downloadPack(code, controller.signal, (part) => {
       const percent = Math.floor(part * 100);
       if (percent === shown) return;
       shown = percent;
-      // Another change can redraw the list, so find the row each time.
-      byId('offline-' + code).previousSibling.querySelector('small').textContent = `Downloading · ${percent}%`;
+      offlineDownload.progress = `Downloading · ${percent}%`;
+      packRows.get(code).info.textContent = offlineDownload.progress;
     });
     await savePack(code, true);
     message = order.includes('offline') ? `${name} is ready.` : `${name} is ready. Add Offline packs to your engine order and save to use it.`;
@@ -517,9 +599,9 @@ async function downloadOffline(code) {
       error.message === 'Unexpected file' ? 'The downloaded file did not match its checksum, so it was not used. Try again later.' :
         'Could not download the pack. Check your connection and disk space, then try again.';
   }
-  offlineDownload = undefined;
   // Nothing else needs this access.
-  chrome.permissions.remove(PACK_PERMISSION).catch(() => {});
+  await chrome.permissions.remove(PACK_PERMISSION).catch(() => {});
+  offlineDownload = undefined;
   finishOffline(code, message);
 }
 
@@ -527,7 +609,7 @@ async function removeOffline(code) {
   try {
     await savePack(code, false);
     await deletePack(code);
-    finishOffline(code, LANGUAGES[code] + ' was removed from this device.');
+    finishOffline(code, packNames[code] + ' was removed from this device.');
   } catch {
     byId('offline-status').textContent = 'Could not remove the pack. Try again.';
   }
@@ -728,7 +810,7 @@ function showNextStep() {
   byId('welcome-text').textContent = onDevice ?
     'Your browser can also translate on this computer. Pick a language you often see in chat and choose Prepare pack. ' +
       (onlineAllowed ? 'Until then, and for other languages, messages are sent online.' : 'Other languages are not translated.') :
-    'For Japanese and Korean on this computer, download Offline packs, add them to the list and move them to the top.' +
+    'To translate into English on this computer, download the languages you need under Offline packs. Add Offline packs to your engine order, move it to the top and save.' +
       (onlineAllowed ? '' : ' For other languages, set up a Local LLM.');
   byId('welcome-text').textContent += ' Refresh your Twitch tabs when you are done.';
   byId('welcome').hidden = false;
@@ -741,6 +823,7 @@ async function restoreOptions() {
     byId('version').textContent = 'v' + chrome.runtime.getManifest().version;
     byId('extension-id').textContent = chrome.runtime.id;
     fillLanguages();
+    makePackList();
     order = await loadForm();
     rememberShared();
     savedOffline = byId('offlineOnly').checked;
@@ -776,6 +859,12 @@ byId('add-engine').addEventListener('click', () => {
   detail.querySelector('summary').focus({ preventScroll: true });
 });
 byId('options').addEventListener('input', ({ target }) => {
+  if (target.id === 'offline-search' || target.id === 'offline-installed') {
+    if (!offlineDownload) byId('offline-status').textContent = '';
+    filterPacks();
+    byId('offline-packs').scrollTop = 0;
+    return;
+  }
   if (target.id === 'sample-text') {
     sampleRevision++;
     byId('sample-feedback').textContent = '';
@@ -824,6 +913,8 @@ byId('allow-azure').addEventListener('click', toggleAzure);
 byId('save').addEventListener('click', saveOptions);
 byId('closeBtn').addEventListener('click', closeSettings);
 document.addEventListener('keydown', (event) => {
+  // Let the native search control clear itself before Escape closes settings.
+  if (event.key === 'Escape' && event.target.id === 'offline-search' && event.target.value) return;
   if (event.key === 'Escape' && !event.defaultPrevented) closeSettings();
   if ((event.ctrlKey || event.metaKey) && event.key === 's') {
     event.preventDefault();
@@ -846,6 +937,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
     preview();
   }
   if (area === 'session' && changes.currentChannel) channelHint();
+  if (area === 'local' && changes.offlinePacks) {
+    const saved = changes.offlinePacks.newValue;
+    const next = packCodes.filter((code) => Array.isArray(saved) && saved.includes(code));
+    if (String(next) !== String(offlinePacks)) {
+      offlinePacks = next;
+      renderOffline();
+      preview();
+    }
+  }
   if (area === 'local' && (changes.usage || changes.providerUsage) && activePage === 'usage') {
     updateUsage().catch(() => showStatus('Could not update usage.', 'error'));
   }

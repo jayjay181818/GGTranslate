@@ -1,21 +1,38 @@
 # Offline packs
 
-These translate Japanese and Korean into English on your computer. They work in Helium as well as Chrome, with no key and no request limit.
+Offline packs translate 44 languages into English on your computer. They work in Helium and Chrome, with no key and no request limit. Choose from 42 downloads, including one shared pack for Bosnian, Croatian and Serbian.
 
 ## Download a pack
 
-1. Open **Engines**, then **Offline packs**, and press **Download** beside a language. Each is about 38 MB, or 55 MB once unpacked.
-2. Your browser asks for access to storage.googleapis.com, where Mozilla publishes its translation models. GGTranslate gives that access up when the download ends.
-3. Add **Offline packs** to your engine list, move it to the top and save.
+1. Set **Translate into** to **English**. Download packs before you turn on **Local only**, which blocks new downloads.
+2. Open **Engines**, then **Offline packs**. Search in English or in the language itself. Try “svenska”, “norsk”, “dansk”, “română”, “euskara” or “српски”. You can leave out accents.
+3. Press **Download** beside a language and keep settings open. If your browser asks, allow access to storage.googleapis.com, where Mozilla publishes the models. GGTranslate gives up that access after the download.
+4. Add **Offline packs** to your engine order, move it to the top and press **Save changes**. To block online fallback, turn on **Local only** under **Translation** and save.
 
-![The Offline packs settings with Download buttons for Japanese and Korean](images/offline-packs.webp)
+![Offline packs with search, an Installed only filter, download sizes and a Beta label on Azerbaijani](images/offline-packs.webp)
 
-No chat is part of the download. Files are checked before use, and a file that doesn’t match is thrown away. Use **Remove** to delete a pack.
+No chat is part of a download. Each file is checked before use. If you cancel, completed files are kept for the next attempt.
+
+## Available languages
+
+Search **Beta** to see the two experimental packs. Their translations can be less accurate. Search **Norsk** for both Norwegian options. If you already had Norwegian installed, that pack is Bokmål.
+
+| Approximate download | Languages |
+|---|---|
+| 11 MB | Norwegian Nynorsk (Beta) |
+| 15–16 MB each | Albanian, Azerbaijani (Beta), Danish, Greek, Hebrew, Hindi, Indonesian, Latvian, Lithuanian, Norwegian Bokmål, Romanian, Slovak, Swedish, Turkish, Ukrainian, Vietnamese |
+| 25–26 MB each | Arabic, Basque, Belarusian, Bulgarian, Catalan, Czech, Dutch, Estonian, Finnish, French, Galician, German, Hungarian, Icelandic, Italian, Polish, Portuguese, Russian, Slovenian, Spanish, Thai |
+| 26 MB shared | Bosnian, Croatian and Serbian |
+| 37–38 MB each | Chinese (Simplified), Japanese, Korean |
+
+## Manage your packs
+
+Tick **Installed only** to see your downloads and the space each uses once unpacked. Press **Remove** to delete a pack from this browser. Removing the shared pack removes offline translation for Bosnian, Croatian and Serbian together. Your other packs and engine order stay the same. Downloads stay on this device even if your settings sync.
 
 ## What to expect
 
-- Ordinary sentences come out well. Slang is weaker, though common laughter and stream phrases have set translations.
-- It can use up to about 800 MB of memory while translating, and lets it go after two quiet minutes.
-- Other languages, and messages too short to identify, go to your next engine.
+- Short messages and slang can be misread. A [language hint](chat.md#help-with-short-messages) helps with unclear messages in a channel. Keep **Detect plain Latin text** on for chat such as “Hej alle sammen”.
+- The engine loads one language at a time and releases its memory after two quiet minutes. It can use about 800 MB while translating.
+- Messages without a matching pack can go to the next engine in your list. **Local only** blocks online engines.
 
 The engine is [Bergamot](https://github.com/browsermt/bergamot-translator), with models from [Mozilla’s Firefox Translations](https://github.com/mozilla/translations). GGTranslate isn’t affiliated with Mozilla.

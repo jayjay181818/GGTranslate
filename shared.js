@@ -5,6 +5,9 @@ const ENGINE_NAMES = {
 };
 const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${index + 1}`);
 const DEVICE_ENGINES = new Set(['browser', 'offline', 'local']);
+// Mozilla ships one model for these three languages. Keep the individual
+// language codes for filters and hints until the offline engine is selected.
+const offlinePackFor = (source) => HBS_LANGUAGES.includes(source) ? 'hbs' : source;
 const isOnline = (engine) => !DEVICE_ENGINES.has(engine);
 const SECRET_KEYS = { official: 'googleApiKey', azure: 'azureApiKey' };
 const LOCAL_FIELDS = [...Object.values(SECRET_KEYS), 'legacyLocalFallback', 'offlineOnly', 'relayEnabled', 'busyEngine', 'offlinePacks',

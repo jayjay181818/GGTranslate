@@ -101,6 +101,19 @@ details > .row:last-child { padding-bottom:2px }
 .buttons .move { font-size:1.12rem; width:34px; height:34px; padding:0; font-weight:500 }
 .add-engine select { flex:1 }
 #offline-warning { margin:0 0 16px }
+.pack-filters { display:flex; align-items:center; gap:12px 18px; flex-wrap:wrap; margin:16px 0 12px }
+.pack-filters input[type=search] { flex:1; min-width:min(100%,180px); margin:0 }
+.pack-filters label { display:flex; align-items:center; gap:8px; font-size:.93rem; cursor:pointer }
+#offline-packs { --pack-row:4.8rem; max-height:min(calc(5 * var(--pack-row)),52vh); overflow-y:auto; scrollbar-color:#585865 transparent; scroll-padding:6px }
+#offline-packs .row { gap:12px; min-height:var(--pack-row); padding:10px 7px 10px 0; border-top:1px solid var(--line) }
+#offline-packs bdi { margin-left:9px }
+.pack-beta { display:inline-block; margin-left:8px; padding:1px 7px; border-radius:5px; background:#3b2d48; color:#e2befd; font-size:.78rem; font-weight:600; vertical-align:1px }
+#offline-packs small { margin-top:1px; font-variant-numeric:tabular-nums }
+#offline-packs button { min-width:7.3em; padding:8px 10px }
+#offline-note, #offline-status:empty { margin-top:0 }
+#offline-note { margin-bottom:12px }
+#offline-empty { padding:14px 0 }
+#config-offline > small { max-width:none }
 #diagnostics small { margin-top:3px }
 #diagnostics .result { color:#ffb3d8; max-width:54ch; overflow-wrap:anywhere }
 .meter { padding:17px 0 }
@@ -162,6 +175,8 @@ footer small { max-width:none }
   .checks { gap:12px 7px }
   .inline { align-items:flex-start; flex-direction:column }
   .inline label { width:100% }
+  #offline-packs bdi { display:none }
+  #offline-packs .row { gap:8px }
   .pair-target { padding-bottom:0 }
   .rank .row { gap:9px }
   .rank .name { min-width:160px }

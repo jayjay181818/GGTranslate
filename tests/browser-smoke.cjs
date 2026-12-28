@@ -98,7 +98,7 @@ async function check(name) {
     assert.doesNotMatch((await tryGoogle()).error, /agreement|off/);
     await screenshot(welcome, 'welcome');
     await welcome.click('#welcome-go');
-    assert.ok(await welcome.locator(onDevice ? '#prepare' : '#offline-ja').evaluate((node) => {
+    assert.ok(await welcome.locator(onDevice ? '#prepare' : '#offline-search').evaluate((node) => {
       const { top, bottom } = node.getBoundingClientRect();
       return top > 0 && bottom < innerHeight;
     }));
@@ -119,6 +119,71 @@ async function check(name) {
     if (name === 'helium') assert.match(await page.textContent('#browser-state'), /Unavailable/);
     if (name === 'chrome') assert.match(await page.textContent('#browser-state'), /device/);
     await page.check('#detectLatin');
+    await tab('engines');
+    await page.click('#config-offline summary');
+    const search = page.getByRole('searchbox', { name: 'Search offline languages' });
+    const results = page.locator('#offline-packs .row:visible');
+    const beforeSearch = await page.textContent('#status');
+    assert.equal(await results.count(), 42);
+    assert.equal(await page.textContent('#offline-count'), '44');
+    assert.equal(await page.textContent('#offline-state'), '0 of 42 packs installed');
+    for (const [query, code, mb] of [['Svenska', 'sv', 15], ['nb', 'no', 16], ['bokmal', 'no', 16],
+      ['Danish', 'da', 15], ['romana', 'ro', 15], ['ROMÂNĂ', 'ro', 15], ['nynorsk', 'nn', 11],
+      ['azeri', 'az', 15], ['azərbaycan', 'az', 15], ['shqip', 'sq', 15], ['беларуская', 'be', 25],
+      ['Català', 'ca', 25], ['euskara', 'eu', 26], ['galego', 'gl', 26], ['islenska', 'is', 26],
+      ...['bosanski', 'hrvatski', 'српски', 'srpski', 'bs', 'hr', 'sr'].map((word) => [word, 'hbs', 26])]) {
+      await search.fill(query);
+      assert.equal(await results.count(), 1, query);
+      assert.equal(await results.locator('button').getAttribute('id'), 'offline-' + code);
+      assert.equal(await results.locator('small').textContent(), mb + ' MB download');
+    }
+    await search.fill('Norsk');
+    assert.deepEqual(await results.locator('strong').allTextContents(), ['Norwegian Bokmål', 'Norwegian Nynorsk']);
+    await search.fill('beta');
+    assert.deepEqual(await results.locator('strong').allTextContents(), ['Azerbaijani', 'Norwegian Nynorsk']);
+    assert.deepEqual(await results.locator('.pack-beta').allTextContents(), ['Beta', 'Beta']);
+    await search.fill('not a language');
+    assert.ok(await page.isVisible('#offline-empty'));
+    await search.press('Escape');
+    assert.equal(await search.inputValue(), '');
+    assert.equal(await results.count(), 42);
+    await page.check('#offline-installed');
+    assert.equal(await results.count(), 0);
+    assert.match(await page.textContent('#offline-empty'), /installed packs/);
+    await page.uncheck('#offline-installed');
+    assert.equal(await page.textContent('#status'), beforeSearch);
+    // Simulate a pending permission prompt. Filtering must leave Cancel
+    // reachable, and an approval after Cancel must not start a download.
+    await page.evaluate(() => {
+      const { request, remove } = chrome.permissions;
+      window.packPrompt = {
+        granted: false,
+        restore: () => Object.assign(chrome.permissions, { request, remove })
+      };
+      chrome.permissions.request = () => new Promise((resolve) => {
+        packPrompt.approve = () => { packPrompt.granted = true; resolve(true); };
+      });
+      chrome.permissions.remove = async () => { packPrompt.granted = false; return true; };
+    });
+    let packRequests = 0;
+    await page.route('https://storage.googleapis.com/**', (route) => {
+      packRequests++;
+      return route.abort();
+    });
+    await search.fill('dansk');
+    await page.click('#offline-da');
+    await search.fill('swedish');
+    await page.getByRole('button', { name: 'Cancel Danish download' }).click();
+    await page.waitForFunction(() => document.querySelector('#offline-status').textContent.includes('cancelled'));
+    await page.evaluate(() => packPrompt.approve());
+    await page.waitForFunction(() => !packPrompt.granted);
+    await page.evaluate(() => { packPrompt.restore(); delete window.packPrompt; });
+    await page.unroute('https://storage.googleapis.com/**');
+    assert.equal(packRequests, 0);
+    assert.equal(await results.count(), 1);
+    await search.fill('');
+    await page.click('#config-offline summary');
+    await tab('translation');
     await page.check('#offlineOnly');
     await page.click('#skip-details summary');
     await page.check('#language-list input[value="fr"]');
@@ -127,7 +192,8 @@ async function check(name) {
     await page.click('[data-go=engines]');
     await page.click('#config-offline summary');
     assert.equal(await page.isDisabled('#offline-ja'), true);
-    assert.match(await page.textContent('#offline-status'), /Local only/);
+    assert.equal(await page.locator('#offline-packs button:disabled').count(), 42);
+    assert.match(await page.textContent('#offline-note'), /Local only/);
     // Start the real engine under the extension's own security policy.
     assert.deepEqual(await worker.evaluate(() => translateOffline([{ source: 'ja', text: 'test' }], new AbortController().signal)),
       [{ error: 'language pack missing, download it again' }]);

@@ -11,7 +11,7 @@ GGTranslate puts a translation beside each message in Twitch chat. This guide sh
 
 ![A small editor open under a Korean chat message, with its English translation ready to change](images/correct.webp "Click any translation to correct it.")
 
-If you agree to online translation, there’s nothing else to set up. To keep messages on your computer, prepare a language with the [on-device translator](on-device.md) in Chrome, or download an [offline pack](offline-packs.md) for Japanese or Korean.
+If you agree to online translation, there’s nothing else to set up. To keep messages on your computer, prepare a language with the [on-device translator](on-device.md) in Chrome or download [offline packs](offline-packs.md) for any of 44 languages in Chrome or Helium.
 
 ## Find what you need
 

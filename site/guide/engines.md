@@ -7,7 +7,7 @@ An engine is what does the translating. You can use one or several, in any order
 | Engine | Good for | You need | Messages go to |
 |---|---|---|---|
 | [On-device translator](on-device.md) | Private translation in Chrome | A language pack for each language | Nowhere |
-| [Offline packs](offline-packs.md) | Japanese and Korean into English | A 38 MB download for each | Nowhere |
+| [Offline packs](offline-packs.md) | 44 languages into English | 11–38 MB per pack | Nowhere |
 | [Local LLM](local-llm.md) | Slang and context | A model running in LM Studio, Ollama or similar | Your own server |
 | [Free Google](google.md) | Starting straight away | Nothing | Google |
 | [Google Cloud](google.md#google-cloud) | Busy chats | An API key | Google |

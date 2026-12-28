@@ -2,6 +2,13 @@
 // words such as "eaten" and can invent swearing. Handle the commonest chat forms
 // here and give the engine only the rest of the line.
 const OFFLINE_PHRASES = {
+  // Short greetings and questions where the model can repeat the answer,
+  // invent a reply or translate an idiom literally. Match the whole phrase.
+  be: { 'добры вечар': 'Good evening' },
+  ca: { 'quina passada': 'That’s amazing' },
+  eu: { 'zer moduz': 'How are you?' },
+  hbs: { 'šta se dešava': 'What’s going on?', 'шта се дешава': 'What’s going on?', 'hvala na prijenosu': 'Thanks for the stream' },
+  nn: { 'korleis går det': 'How’s it going?', 'eg veit ikkje': 'I don’t know', 'kva heiter spelet': 'What’s the game called?' },
   ja: {
     'ナイス': 'nice', 'ナイスー': 'nice', 'それな': 'so true', 'わかる': 'I get it', 'まって': 'wait', '待って': 'wait',
     'えぐい': 'insane', 'エグい': 'insane', 'やばい': 'that’s crazy', 'ヤバい': 'that’s crazy', 'うまい': 'well played', 'うますぎる': 'way too good',
@@ -58,8 +65,8 @@ function offlineParts(text, source) {
     const line = part.text.trim().replace(/(.)\1{4,}/gsu, '$1$1$1');
     if (!/\p{L}/u.test(line)) return { text: line, done: true };
     const [, phrase, mark] = line.match(/^(.*?)([\s！!？?。.…~〜～ー]*)$/su);
-    const known = OFFLINE_PHRASES[source]?.[phrase];
-    return known ? { text: known + (/[！!]/.test(mark) ? '!' : ''), done: true } : { text: line };
+    const known = OFFLINE_PHRASES[source]?.[phrase.toLowerCase()];
+    return typeof known === 'string' ? { text: known + (/[！!]/.test(mark) && !known.endsWith('?') ? '!' : ''), done: true } : { text: line };
   });
 }
 

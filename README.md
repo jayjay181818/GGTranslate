@@ -28,7 +28,7 @@ To update, replace the files in the same folder, press reload on the extension o
 | Engine | Good for | Needs | Chat leaves your computer? |
 |---|---|---|---|
 | **On-device translator** | Private translation in Chrome | A language pack for each language | No |
-| **Offline packs** | Japanese and Korean into English, in any browser | A 38 MB download each | No |
+| **Offline packs** | 44 languages into English in Chrome and Helium | 11–38 MB per pack | No |
 | **Local LLM** | Slang and context | [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) or similar, on this or another of your computers | Only to your own server |
 | **Free Google** | Starting straight away | Nothing. Unofficial and limited | Yes, to Google |
 | **Google Cloud** | Busy chats | An API key | Yes, to Google |
@@ -36,6 +36,10 @@ To update, replace the files in the same folder, press reload on the extension o
 | **DeepL** | Those with a paid API plan | A small helper program | Yes, to DeepL |
 
 A new installation checks your browser. If it can translate on your computer, that comes first and Free Google covers languages you have not prepared. Otherwise Free Google is first. Nothing goes online until you agree. Turn on **Local only** to block every online engine.
+
+To use **Offline packs**, search for a language under **Engines → Offline packs**, choose **Download**, then add **Offline packs** to the engine order, move it to the top and save. Download the languages you want before turning on **Local only**.
+
+Bosnian, Croatian and Serbian share one download. Search **Beta** to find the experimental Azerbaijani and Norwegian Nynorsk packs.
 
 ![Settings, with the engine order](docs/images/2-engines.png)
 

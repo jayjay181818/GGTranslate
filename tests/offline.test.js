@@ -43,6 +43,31 @@ test('Local only allows offline packs and never falls back online', async () => 
   assert.equal(worker.requests.length, 0);
 });
 
+test('the complete catalogue handles mixed chat locally, including Bokmål under the existing Norwegian code', async () => {
+  const codes = Object.keys(vm.runInNewContext(read('languages.js') + '; LANGUAGES')).filter((code) => code !== 'en');
+  const installed = Object.keys(vm.runInNewContext(read('offline-packs.js') + '; OFFLINE_PACKS'));
+  const { world, worker } = setup({ packs: installed, local: { offlineOnly: true } });
+  // Exercise every language without tripping the 40-line live burst cap.
+  const out = [];
+  for (let i = 0; i < codes.length; i += 22) {
+    out.push(...await send(world, worker, codes.slice(i, i + 22).map((code) => [code, 'example ' + code])));
+  }
+  assert.deepEqual(out.map((r) => r.translation), codes.map((code) => 'OFF example ' + code));
+  assert.ok(out.every((r) => r.engine === 'offline'));
+  assert.equal(worker.requests.length, 0);
+});
+
+test('one shared pack keeps individual language filters and coalesces only the model lookup', async () => {
+  const { world, worker } = setup({ packs: ['hbs'], local: { offlineOnly: true }, sync: { skippedLanguages: 'hr' } });
+  const out = await send(world, worker, [['bs', 'one'], ['hr', 'two'], ['sr', 'three'], ['hbs', 'ambiguous']]);
+  assert.deepEqual(out.map((r) => r.translation || r.skipped), ['OFF one', 'filtered', 'OFF three', 'filtered']);
+  assert.deepEqual(world.asked.flat().sort(), ['hbs:one', 'hbs:three']);
+  await worker.setLocal({ offlinePacks: [] });
+  const missing = await send(world, worker, [['bs', 'another'], ['sr', 'more']]);
+  assert.ok(missing.every((r) => !r.success));
+  assert.equal(worker.requests.length, 0);
+});
+
 test('without a pack or an English target the engine is skipped before any model is opened', async () => {
   for (const options of [{ packs: null }, { packs: [] }, { packs: 'ja' }, { packs: ['ko'] }, { sync: { targetLanguage: 'fr' } }]) {
     const { world, worker } = setup(options);
@@ -75,6 +100,7 @@ function packs({ corrupt, status = 200 } = {}) {
     Uint8Array, TransformStream, DecompressionStream, crypto: crypto.webcrypto,
     Response: class { constructor(bytes) { this.bytes = bytes; } },
     caches: { open: async () => ({
+      keys: async () => [...stored.keys()].map((url) => ({ url })),
       match: async (url) => stored.get(url), put: async (url, response) => { stored.set(url, response); },
       delete: async (url) => stored.delete(url)
     }) },
@@ -96,6 +122,50 @@ function packs({ corrupt, status = 200 } = {}) {
   }
   return { context, stored, fetched, run };
 }
+
+test('each non-English source has a complete pinned pack with unique files in worker order', () => {
+  const { catalogue, beta } = vm.runInNewContext(read('offline-packs.js') + '; ({ catalogue: OFFLINE_PACKS, beta: BETA_PACKS })');
+  const { languages, samples, packFor } = vm.runInNewContext(read('languages.js') + '\n' + read('shared.js') +
+    '; ({ languages: LANGUAGES, samples: SAMPLES, packFor: offlinePackFor })');
+  const sources = Object.keys(languages).filter((code) => code !== 'en');
+  assert.equal(sources.length, 44);
+  assert.deepEqual(Object.keys(samples).sort(), Object.keys(languages).sort());
+  assert.deepEqual(Object.keys(catalogue).sort(), [...new Set(sources.map(packFor))].sort());
+  assert.deepEqual(sources.filter((code) => packFor(code) === 'hbs'), ['bs', 'hr', 'sr']);
+  assert.deepEqual([...beta].sort(), ['az', 'nn']);
+  assert.equal(packFor('nn'), 'nn');
+  assert.equal(packFor('no'), 'no');
+  const paths = new Set();
+  for (const [code, files] of Object.entries(catalogue)) {
+    const source = code === 'no' ? 'nb' : code;
+    const pair = source + 'en';
+    const folder = files[0].path.split('/').slice(0, 3).join('/');
+    assert.match(folder, new RegExp('^' + source + '-en/[\\w-]+/exported$'));
+    assert.deepEqual(Array.from(files, (file) => file.path), [
+      `${folder}/model.${pair}.intgemm.alphas.bin.gz`, `${folder}/lex.50.50.${pair}.s2t.bin.gz`, `${folder}/vocab.${pair}.spm.gz`
+    ]);
+    for (const file of files) {
+      assert.ok(!paths.has(file.path));
+      paths.add(file.path);
+      assert.match(file.sha256, /^[0-9a-f]{64}$/);
+      assert.ok(Number.isSafeInteger(file.download) && file.download > 0);
+      assert.ok(Number.isSafeInteger(file.size) && file.size > file.download);
+    }
+  }
+});
+
+test('only full packs count as installed, and removing one leaves all the others intact', async () => {
+  const { context, stored, run } = packs();
+  const codes = Object.keys(run('OFFLINE_PACKS'));
+  for (const code of codes) await context.downloadPack(code, new AbortController().signal, () => {});
+  assert.equal(stored.size, 3 * codes.length);
+  assert.deepEqual([...(await context.storedPacks())], codes);
+  await context.deletePack('ro');
+  stored.delete(run('PACK_HOST + OFFLINE_PACKS.sv[1].path'));
+  assert.deepEqual([...(await context.storedPacks())], codes.filter((code) => !['sv', 'ro'].includes(code)));
+  assert.equal(await context.readPack('sv'), null);
+  assert.equal((await context.readPack('no')).length, 3);
+});
 
 test('a pack is unpacked, checked and stored, without credentials or a referrer', async () => {
   const { context, stored, fetched } = packs();
@@ -145,6 +215,20 @@ test('download access is optional, and the bundled engine matches its published 
 });
 
 // --- Chat language ---
+
+test('whole chat phrases avoid invented replies without replacing text in a longer message', () => {
+  const translate = vm.runInNewContext(read('offline-slang.js') + '; translateChat');
+  for (const [code, text, expected] of [
+    ['nn', 'Korleis går det?', 'How’s it going?'], ['nn', 'EG VEIT IKKJE', 'I don’t know'],
+    ['nn', 'Kva heiter spelet?', 'What’s the game called?'], ['be', 'Добры вечар!', 'Good evening!'],
+    ['eu', 'Zer moduz?', 'How are you?'], ['ca', 'Quina passada!', 'That’s amazing!'],
+    ['hbs', 'Šta se dešava?', 'What’s going on?'], ['hbs', 'Шта се дешава?', 'What’s going on?'],
+    ['hbs', 'Hvala na prijenosu!', 'Thanks for the stream!']
+  ]) assert.equal(translate(text, code, () => assert.fail(text)), expected);
+  for (const line of ['Eg veit ikkje kva han heiter', 'Korleis går det med deg?', 'constructor']) {
+    assert.equal(translate(line, 'nn', (part) => '[' + part + ']'), '[' + line + ']');
+  }
+});
 
 test('laughter, abbreviations and common phrases skip the engine, ordinary words do not', () => {
   const context = vm.createContext({});

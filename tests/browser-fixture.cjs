@@ -4,7 +4,7 @@ const { chromium } = require('playwright-core');
 const path = require('node:path');
 const fs = require('node:fs');
 const root = path.resolve(__dirname, '..');
-const output = path.join(root, 'output', 'playwright');
+const output = process.env.GGT_TEST_OUTPUT || path.join(root, 'output', 'playwright');
 fs.mkdirSync(output, { recursive: true });
 
 // GGT_SLOW=6 waits six times as long, for a busy computer.

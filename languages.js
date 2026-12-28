@@ -6,30 +6,37 @@ const CONTENT_DEFAULTS = {
 };
 
 const LANGUAGES = {
-  ar: 'Arabic', bg: 'Bulgarian', zh: 'Chinese', cs: 'Czech', da: 'Danish', nl: 'Dutch',
-  en: 'English', et: 'Estonian', fi: 'Finnish', fr: 'French', de: 'German', el: 'Greek',
-  he: 'Hebrew', hi: 'Hindi', hu: 'Hungarian', id: 'Indonesian', it: 'Italian',
-  ja: 'Japanese', ko: 'Korean', lv: 'Latvian', lt: 'Lithuanian', no: 'Norwegian',
-  pl: 'Polish', pt: 'Portuguese', ro: 'Romanian', ru: 'Russian', sk: 'Slovak',
+  sq: 'Albanian', ar: 'Arabic', az: 'Azerbaijani', eu: 'Basque', be: 'Belarusian',
+  bs: 'Bosnian', bg: 'Bulgarian', ca: 'Catalan', zh: 'Chinese', hr: 'Croatian',
+  cs: 'Czech', da: 'Danish', nl: 'Dutch', en: 'English', et: 'Estonian', fi: 'Finnish',
+  fr: 'French', gl: 'Galician', de: 'German', el: 'Greek', he: 'Hebrew', hi: 'Hindi',
+  hu: 'Hungarian', is: 'Icelandic', id: 'Indonesian', it: 'Italian', ja: 'Japanese',
+  ko: 'Korean', lv: 'Latvian', lt: 'Lithuanian', no: 'Norwegian Bokmål', nn: 'Norwegian Nynorsk',
+  pl: 'Polish', pt: 'Portuguese', ro: 'Romanian', ru: 'Russian', sr: 'Serbian', sk: 'Slovak',
   sl: 'Slovenian', es: 'Spanish', sv: 'Swedish', th: 'Thai', tr: 'Turkish',
   uk: 'Ukrainian', vi: 'Vietnamese'
 };
 
 // Manual tests are restricted to fixed, non-personal text.
 const SAMPLES = {
-  ar: 'مرحبا بالعالم', bg: 'Здравей, свят', zh: '你好世界', cs: 'Ahoj světe', da: 'Hej verden',
+  sq: 'Përshëndetje të gjithëve', ar: 'مرحبا بالعالم', az: 'Salam dünya', eu: 'Kaixo mundua',
+  be: 'Прывітанне ўсім', bs: 'Pozdrav svima', bg: 'Здравей, свят', ca: 'Hola a tothom',
+  zh: '你好世界', hr: 'Bok svima', cs: 'Ahoj světe', da: 'Hej verden',
   nl: 'Hallo wereld', en: 'Hello everyone', et: 'Tere maailm', fi: 'Hei maailma', fr: 'Bonjour tout le monde',
-  de: 'Hallo Welt', el: 'Γεια σου κόσμε', he: 'שלום עולם', hi: 'नमस्ते दुनिया', hu: 'Helló világ',
+  gl: 'Ola a todos', de: 'Hallo Welt', el: 'Γεια σου κόσμε', he: 'שלום עולם', hi: 'नमस्ते दुनिया',
+  hu: 'Helló világ', is: 'Halló heimur',
   id: 'Halo dunia', it: 'Ciao a tutti', ja: 'こんにちは', ko: '안녕하세요', lv: 'Sveika pasaule',
-  lt: 'Labas pasauli', no: 'Hei verden', pl: 'Witaj świecie', pt: 'Olá mundo', ro: 'Salut lume',
-  ru: 'Всем привет', sk: 'Ahoj svet', sl: 'Pozdravljen svet', es: 'Hola a todos', sv: 'Hej världen',
+  lt: 'Labas pasauli', no: 'Hei verden', nn: 'Hei verda', pl: 'Witaj świecie', pt: 'Olá mundo', ro: 'Salut lume',
+  ru: 'Всем привет', sr: 'Здраво свима', sk: 'Ahoj svet', sl: 'Pozdravljen svet', es: 'Hola a todos', sv: 'Hej världen',
   th: 'สวัสดีชาวโลก', tr: 'Merhaba dünya', uk: 'Привіт світе', vi: 'Xin chào thế giới'
 };
 
 function baseLanguage(code) {
-  const language = String(code || '').toLowerCase().split('-')[0];
+  const language = String(code || '').toLowerCase().split(/[-_]/)[0];
   return ({ nb: 'no', iw: 'he', in: 'id' })[language] || language;
 }
+
+const HBS_LANGUAGES = ['bs', 'hr', 'sr'];
 
 function parseNames(value) {
   return new Set(String(value || '').split(/[,\r\n]+/).map((s) => s.trim().replace(/^[@#]/, '').toLowerCase()).filter(Boolean));
@@ -57,7 +64,11 @@ function channelSource(hints, channel) {
 }
 
 function skipLanguage(settings, source) {
-  return Boolean(source) && (source === settings.targetLanguage || parseNames(settings.skippedLanguages).has(source));
+  if (!source) return false;
+  const skipped = parseNames(settings.skippedLanguages);
+  const skip = (code) => code === settings.targetLanguage || skipped.has(code);
+  // A shared phrase may be in any of the three languages the reader skips.
+  return source === 'hbs' ? HBS_LANGUAGES.some(skip) : skip(source);
 }
 
 function dictionaryEntries(settings) {
@@ -93,9 +104,33 @@ function correctDictionary(settings, text, translation) {
     slangDictionary: [...lines, `${key} = ${value}`].join('\n') } };
 }
 
+// The letters і, ы, э and ё also occur in Belarusian. A lone one is not
+// enough to distinguish it from Ukrainian or Russian.
+function cyrillicHint(line) {
+  if (/ў|дзякуй|прывітанне|вельмі|гэт[аыую]|гульн|перамог|віншую|добры вечар|як справы/u.test(line) ||
+      (line.includes('і') && /[ыэё]/u.test(line))) return 'be';
+  if (/[їєґ]|дякую|привіт|добрий|дуже|як справи|вітаю/u.test(line)) return 'uk';
+  if (/[ћђ]|хвала|свима|одлично|шта играш|честитам/u.test(line)) return 'sr';
+  // Russian ъ precedes a vowel, while Bulgarian also uses it as a vowel.
+  if (/ъ[бвгджзклмнпрстфхцчшщ]|благодаря|здравей|много добре|честита /u.test(line)) return 'bg';
+  if (/ъ[еёюя]|привет|спасибо|хорошо|добрый|как дела|очень|пожалуйста|играешь|ещё|сегодня/u.test(line)) return 'ru';
+  return '';
+}
+
+// Nynorsk and Bokmål often get the same browser code. Use distinctive
+// words or combinations. "byrjar" alone is also Icelandic, "ein" is German.
+function norwegianHint(line, hintSource) {
+  if (/\b(?:ikkje|korleis|kvifor|kven|dykk|nokon|utruleg|hei verda|alle saman|bra spelt|det var ein|når byrjar|i morgon kjem)\b/u.test(line) ||
+      /^(?:kva |eg (?:likar|elskar|trur|veit|skal|vil|har|er|heiter) |dei (?:har|er|vann) )/u.test(line) ||
+      /\bspele\b.*\bi morgon\b/u.test(line)) return 'nn';
+  if (/^(tusen takk|takk for (streamen|i dag|hjelpa)|veldig bra)[!?. ]*$/u.test(line)) return hintSource === 'nn' ? 'nn' : 'no';
+  if (/^(hei (alle sammen|verden)|bra spilt|hvordan går det med deg)[!?. ]*$/u.test(line) || /\bjeg liker\b/u.test(line)) return 'no';
+  return '';
+}
+
 // Short messages rarely give the browser detector enough evidence. Use distinctive
 // scripts and a few unambiguous chat phrases before consulting its confidence.
-function languageHint(text) {
+function languageHint(text, hintSource = '') {
   if (/[\p{Script=Katakana}\p{Script=Hiragana}]/u.test(text) || /^(?:草+|最高|神回|大丈夫|最強|天才的)[！!？?]*$/u.test(text)) return 'ja';
   if (/\p{Script=Hangul}/u.test(text)) return 'ko';
   if (/\p{Script=Han}/u.test(text)) {
@@ -108,12 +143,29 @@ function languageHint(text) {
   if (/\p{Script=Thai}/u.test(text)) return 'th';
   if (/\p{Script=Hebrew}/u.test(text)) return 'he';
   if (/\p{Script=Greek}/u.test(text)) return 'el';
-  if (/[іїєґ]/iu.test(text)) return 'uk';
-  if (/[ыэъё]/iu.test(text) || /привет|спасибо|хорошо/iu.test(text)) return 'ru';
+  const line = text.toLowerCase();
+  if (/\p{Script=Cyrillic}/u.test(line)) return cyrillicHint(line);
   if (/[\u0600-\u06ff]/u.test(text) && !/[پچژگ]/u.test(text)) return 'ar';
   if (/[\u0900-\u097f]/u.test(text)) return 'hi';
-  const line = text.toLowerCase();
-  if (/\b(hola|gracias|buen[ao]s (dias|días|noches|tardes)|que tal|como estas|muy bien)\b/u.test(line) || /^sí$/u.test(line)) return 'es';
+  if (/^(?:p[eë]rsh[eë]ndetje|faleminderit|mir[eë](?:dita|mbr[eë]ma|m[eë]ngjes))(?=$|[^\p{L}])/u.test(line)) return 'sq';
+  if (/\p{Script=Latin}ə|ə\p{Script=Latin}|çox sağ ol/u.test(line)) return 'az';
+  if (hintSource === 'az' && /^salam(?: dostlar)?[!?. ]*$/u.test(line)) return 'az';
+  if (/\b(?:merhaba|teşekkürler)\b/u.test(line)) return 'tr';
+  if (/^(?:kaixo|eskerrik asko|egun on|arratsalde on|gabon denoi|zer moduz|oso ondo)(?=$|[^\p{L}])/u.test(line)) return 'eu';
+  if (/þ\p{L}|góðan (?:dag|morgun)|gott kvöld|takk fyrir|hvenær/u.test(line)) return 'is';
+  // Catalan and Galician phrases must take precedence over shared words
+  // like "hola" and "que tal" in the Spanish rules below.
+  if (/\b(?:gràcies|bon dia|bona nit|bona tarda|a tothom|ben jugat|quina)\b|com estàs|molt bé|demà|l·l/u.test(line)) return 'ca';
+  if (/\b(?:grazas|boas noites|bos días|que tal estades|ben xogado|saúdos)\b/u.test(line)) return 'gl';
+  if (/^olá(?=$|[^\p{L}])/u.test(line)) return 'pt';
+  if (/^bok svima\b/u.test(line)) return 'hr';
+  if (/\b(?:sledeć\p{L}*|dobro veče)\b/u.test(line)) return 'sr';
+  // Some Latin-script greetings cannot distinguish these three. Use one
+  // shared model without inventing a specific language for the text.
+  if (/^(?:hvala (?:puno|(?:vam )?na pomoći)|pozdrav svima|vidimo se sutra|svaka čast|šta igraš|super si odigrao)(?=$|[^\p{L}])/u.test(line)) {
+    return HBS_LANGUAGES.includes(hintSource) ? hintSource : 'hbs';
+  }
+  if (/\b(hola|gracias|buen[ao]s (dias|días|noches|tardes)|que tal|como estas|muy bien)\b/u.test(line) || /^sí$/u.test(line) || /^¿.*ñ/u.test(line)) return 'es';
   if (/\b(bonjour|bonsoir|merci|salut tout le monde|bonne nuit)\b/.test(line)) return 'fr';
   if (/\b(guten (tag|morgen|abend)|danke|vielen dank|gute nacht|hallo (welt|zusammen))\b/.test(line)) return 'de';
   if (/\b(obrigad[oa]|bom dia|boa noite|boa tarde|tudo bem)\b/.test(line)) return 'pt';
@@ -122,6 +174,13 @@ function languageHint(text) {
   if (/^(trop fort|salut|merci beaucoup)\W*$/u.test(line)) return 'fr';
   if (/^(vamos|muy bueno)\W*$/u.test(line)) return 'es';
   if (/^muito bom\W*$/u.test(line)) return 'pt';
+  // Short greetings are easily confused across the Scandinavian languages.
+  // Keep shared words like "hej" and "tak" out of these whole-line matches.
+  if (/^(hej (allihopa|allesammans|världen)|tack så mycket|tack för (streamen|idag)|(?:bra|snyggt) spelat|hur mår du)[!?. ]*$/u.test(line) || /^vad heter /u.test(line)) return 'sv';
+  const norwegian = norwegianHint(line, hintSource);
+  if (norwegian) return norwegian;
+  if (/^(hej (alle sammen|verden)|mange tak|tusind tak|tak for (streamen|i dag)|godt spillet|hvordan går det med dig|(?:det var )?helt utroligt)[!?. ]*$/u.test(line)) return 'da';
+  if (/^(salut (lume|tuturor)|mul[țţt]umesc( mult| pentru stream)?|bine jucat|foarte bine|ce faci|bun[ăa] (ziua|seara))[!?. ]*$/u.test(line)) return 'ro';
   if (/^(hello( everyone| friends)?|thanks( everyone)?|thank you|good (morning|evening|night|luck)|nice (play|shot)|hey everyone|no way|how are you|so good|have fun)[!?. ]*$/u.test(line)) return 'en';
   return '';
 }
@@ -148,7 +207,7 @@ const SHARED_WORDS = new Set((
   'hate want hi hey lol stream clip old cool fr top all sub raid level mid fight gun').split(' '));
 
 // A hint for one of these can't explain a line written only in Latin letters.
-const OTHER_SCRIPTS = new Set(['ar', 'bg', 'zh', 'el', 'he', 'hi', 'ja', 'ko', 'ru', 'th', 'uk']);
+const OTHER_SCRIPTS = new Set(['ar', 'be', 'bg', 'zh', 'el', 'he', 'hi', 'ja', 'ko', 'ru', 'th', 'uk']);
 
 function looksEnglish(text, share) {
   const words = text.toLowerCase().replace(/[’']/g, '').match(/\p{L}+/gu) || [];
@@ -202,7 +261,7 @@ function planLanguage(text, settings, hintSource = '') {
   if (!sample) return null;
   const foreign = FOREIGN_LETTER.test(sample);
   if (!foreign && settings.targetLanguage === 'en' && !settings.detectLatin) return null;
-  const hint = languageHint(sample);
+  const hint = languageHint(sample, hintSource);
   if (hint) return hint;
   const words = sample.match(/\p{L}+/gu) || [];
   // Accents also appear in English, as in Pokémon, but one English word in a
@@ -229,11 +288,14 @@ function detectSample(sample, foreign, fallback, detect) {
     const code = baseLanguage(best.language);
     if (isReliable && best.percentage >= 75) return code;
     if (!foreign && code === 'en' && best.percentage >= 90) return 'en';
+    // An explicit channel hint can break a tie within the same language family.
+    if ((code === 'no' && fallback === 'nn') || (code === 'tr' && fallback === 'az') ||
+        (['bs', 'hr', 'sr', 'sl', 'mk'].includes(code) && HBS_LANGUAGES.includes(fallback))) return fallback;
     // CLD marks almost all chat as unreliable. Its best guess is still useful
     // for choosing between languages that share a script.
     if (best.percentage >= 90 &&
-        (/\p{Script=Cyrillic}/u.test(sample) && ['ru', 'uk', 'bg'].includes(code) ||
-         /\p{Script=Latin}/u.test(sample) && code !== 'en' && Object.hasOwn(LANGUAGES, code))) return code;
+        (/\p{Script=Cyrillic}/u.test(sample) && ['be', 'bg', 'ru', 'sr', 'uk'].includes(code) ||
+         /\p{Script=Latin}/u.test(sample) && code !== 'en' && !OTHER_SCRIPTS.has(code) && Object.hasOwn(LANGUAGES, code))) return code;
     return fallback;
   }).catch(() => fallback);
 }

@@ -27,13 +27,23 @@ node tests/browser-smoke.cjs helium chrome
 node tests/browser-upgrades.cjs helium chrome
 ```
 
-These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.9.0. Optional environment variables:
+These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.9.1. Optional environment variables:
 
 - `GGT_EXTENSION` selects an extracted package instead of the source tree.
+- `GGT_PREVIOUS_EXTENSION` adds an unpacked build such as 0.10.0 to the upgrade checks. For 0.10.0 the test seeds all 33 sets of cache keys and checks that the original Norwegian selection still means Bokmål.
+- `GGT_TEST_OUTPUT` changes the directory for temporary upgrade copies and Playwright screenshots.
 - `TAGS` limits the upgrade check to a comma-separated list, such as `v0.5.0`.
 - `GGT_SLOW=6` waits six times as long before giving up, for a busy computer.
 - `GGT_LONG_TEST=1` includes a 40-second simulated local model response.
 - `GGT_RELAY_TEST=1` exercises the helper on port 17863 with a simulated DeepL response. Stop any existing helper first or omit this option.
+
+### Checking real offline packs
+
+The catalogue in `offline-packs.js` pins the model, lexical shortlist and shared vocabulary for each download. Match a model in [Mozilla’s registry](https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json) to the [Firefox model records](https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models-v2/records) by the unpacked model hash. Use the same language, version and architecture for all three files. Verify each unpacked size and SHA-256 against the record. The compressed size is for download progress. Chinese, Japanese and Korean use the single-vocabulary, memory-optimised models.
+
+The 42 packs cover 44 languages. The Norwegian code `no` still uses Mozilla’s `nb` model. Azerbaijani (`az`) and Norwegian Nynorsk (`nn`) use Nightly models marked Beta. All other packs use released models. The three Firefox records for Bosnian (`bs`), Croatian (`hr`) and Serbian (`sr`) have matching hashes for each file. The corresponding registry entry is `hbs-en`. Settings store one `hbs` entry, and `offlinePackFor` maps all three codes to that model after filtering. A shared phrase with no more specific hint can use `hbs` directly.
+
+To exercise real translations, put the original `.gz` files from the pinned addresses in a separate directory, keeping their filenames. Set `GGT_PACK_DIR` to that directory and run `node tests/browser-packs.cjs helium chrome`. The 126 files total about 936 MB. The test simulates permission approval and serves these files in disposable profiles. The extension verifies each download, reloads the list, translates a mixed batch with the bundled worker and removes the shared pack. Neither the normal tests nor this test download any models.
 
 `node tests/store-images.cjs` redraws the pictures in `docs/images/` from the real extension, with invented chat.
 

@@ -26,7 +26,9 @@ Under **Translation**, open **Languages I read** and tick them. The language you
 
 ## Help with short messages
 
-A few letters can be too little to recognise. If a channel’s chat is mostly in one language, click the GGTranslate icon there and choose it under **When the language is unclear**. It never overrides a language that was recognised.
+A few letters can be too little to recognise. If a channel’s chat is mostly in one language, click the GGTranslate icon there and choose it under **When the language is unclear**. This helps with phrases shared by Norwegian Bokmål and Nynorsk, for example. Clear evidence in a message takes priority.
+
+Bosnian, Croatian and Serbian have separate hints and filters even though they share an offline pack. If a phrase could be any of the three and you already read one of them, GGTranslate skips it. A channel hint can identify which language to use.
 
 ## Change how translations look
 

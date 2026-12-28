@@ -10,7 +10,7 @@ function classifier({ targetLanguage = 'en', detectLatin = true, prediction = 'e
   } };
   const run = loadContent({ LanguageDetector: detector });
   run(`settings = ${JSON.stringify({ targetLanguage, detectLatin })}`);
-  const classify = run('(i18n) => { chrome.i18n = i18n; return (text) => resolveLanguage(planLanguage(text, settings), detectLocally); }')(api);
+  const classify = run('(i18n) => { chrome.i18n = i18n; return (text, hint) => resolveLanguage(planLanguage(text, settings, hint), detectLocally); }')(api);
   return { classify, calls: () => calls };
 }
 
@@ -31,6 +31,91 @@ test('an English greeting does not suppress the foreign part of a message', asyn
   }
   assert.equal(await classify('最高'), 'ja');
   assert.equal(await classify('神回'), 'ja');
+});
+
+test('short Scandinavian and Romanian chat chooses the right offline pack before a misleading browser guess', async () => {
+  const { classify, calls } = classifier({ prediction: 'de' });
+  for (const [code, examples] of Object.entries({
+    sv: ['Hej allihopa!', 'Snyggt spelat!', 'Tack så mycket!'],
+    no: ['Hei alle sammen!', 'Hei verden', 'Tusen takk!', 'Bra spilt'],
+    da: ['Hej alle sammen!', 'Hej verden', 'Mange tak!', 'Godt spillet!', 'Tak for streamen!', 'Det var helt utroligt'],
+    ro: ['Salut tuturor!', 'Mulțumesc mult!', 'Multumesc', 'Foarte bine!', 'Bine jucat!']
+  })) for (const text of examples) assert.equal(await classify(text), code, text);
+  assert.equal(calls(), 0);
+  assert.equal(await classifier({ prediction: 'nb-NO' }).classify('det var utrolig morsomt'), 'no');
+  assert.equal(await classifier({ detectLatin: false }).classify('Hei alle sammen!'), null);
+  for (const word of ['hej', 'hei', 'tak']) assert.equal(await classify(word), null);
+  assert.equal(await classify('that was a nice tack'), 'en');
+});
+
+test('Cyrillic chat uses distinctive letters and words instead of assigning shared letters to a single language', async () => {
+  const { classify, calls } = classifier({ prediction: 'ru' });
+  for (const [code, lines] of Object.entries({
+    be: ['Прывітанне ўсім!', 'Вялікі дзякуй за дапамогу!', 'Як справы?', 'Дзякуй за падтрымку!', 'Гульня ідзе', 'Віншую з перамогай!'],
+    uk: ['Щиро дякую!', 'Дякую тобі!', 'Вітаю з перемогою!', 'Як справи?', 'Калібр зброї'],
+    ru: ['Добрый вечер!', 'Большое спасибо!', 'У подъезда', 'Как дела?'],
+    bg: ['Благодаря много!', 'Здравейте!', 'Български', 'Къде си?'],
+    sr: ['Хвала вам на помоћи!', 'Здраво свима!', 'Одлично одиграно!', 'Ђорђе']
+  })) for (const line of lines) assert.equal(await classify(line), code, line);
+  assert.equal(calls(), 0);
+  for (const [line, code] of [['Ці будзеш гуляць?', 'be'], ['Іде гра', 'uk'], ['Всем доброй ночи', 'ru'], ['Здраво другари', 'sr']]) {
+    const detector = classifier({ prediction: code });
+    assert.equal(await detector.classify(line), code);
+    assert.equal(detector.calls(), 1);
+  }
+});
+
+test('distinctive greetings and accents disambiguate neighbouring Latin-script languages', async () => {
+  const { classify } = classifier({ prediction: 'de' });
+  for (const [code, lines] of Object.entries({
+    ca: ['Hola a tothom!', 'Hola, com estàs?', 'Gràcies!', 'Bona nit!'],
+    gl: ['Grazas!', 'Moitas grazas!', 'Que tal estades?', 'Boas noites!'],
+    es: ['Hola a todos!', 'Muchas gracias!', 'Buenas noches!'],
+    pt: ['Olá a todos!', 'Boa noite!'],
+    sq: ['Përshëndetje!', 'Pershendetje te gjitheve!', 'Faleminderit shumë!'],
+    eu: ['Kaixo!', 'Eskerrik asko!', 'Egun on!', 'Zer moduz?'],
+    az: ['Təşəkkürlər!', 'Çox sağ ol!', 'Sən necə oynayırsan?'],
+    tr: ['Çok teşekkürler!', 'Herkese merhaba!'],
+    is: ['Takk fyrir!', 'Góðan daginn!', 'Hvenær byrjar næsti leikur?', 'Þetta var frábært!'],
+    nn: ['Korleis går det?', 'Eg veit ikkje', 'Kva spelar du?', 'Når byrjar den neste kampen?', 'Eg likar dette spelet!'],
+    no: ['Hei verden!', 'Jeg liker dette spillet!']
+  })) for (const line of lines) assert.equal(await classify(line), code, line);
+  assert.equal(await classify('Moitas grazas!'.normalize('NFD')), 'gl');
+  assert.equal(await classify('@viewer Gràcies!'.normalize('NFD')), 'ca');
+  assert.equal(await classify('I need a 10 kVA generator'), 'en');
+  assert.equal(await classify('Das Wetter ist heiter und sonnig'), 'de');
+  assert.equal(await classifier({ detectLatin: false }).classify('Kaixo denoi!'), null);
+});
+
+test('channel hints settle short shared phrases without overriding strong evidence or treating Bokmål as Nynorsk', async () => {
+  const { classify } = classifier({ prediction: 'nb-NO' });
+  assert.equal(await classify('Tusen takk!', 'nn'), 'nn');
+  assert.equal(await classify('Tusen takk!'), 'no');
+  assert.equal(await classify('Hei verden', 'nn'), 'no');
+  assert.equal(await classify('Korleis går det?', 'no'), 'nn');
+  assert.equal(await classifier({ prediction: 'nn-NO' }).classify('Uvanleg bra spelt'), 'nn');
+  assert.equal(await classifier({ prediction: 'tr' }).classify('Burada kim var?', 'az'), 'az');
+  assert.equal(await classifier({ prediction: 'tr', reliable: true }).classify('Burada kim var?', 'az'), 'tr');
+  assert.equal(await classifier({ prediction: 'bs' }).classify('Salam dostlar!', 'az'), 'az');
+  assert.equal(await classifier({ prediction: 'und' }).classify('uncertain text', 'be'), '');
+  assert.equal(await classifier({ prediction: 'be' }).classify('uncertain text'), '');
+});
+
+test('Bosnian, Croatian and Serbian keep their own hints and filters while sharing ambiguous chat', async () => {
+  const { classify } = classifier({ prediction: 'sl' });
+  assert.equal(await classify('Bok svima!', 'bs'), 'hr');
+  assert.equal(await classify('Хвала пуно!', 'hr'), 'sr');
+  assert.equal(await classify('Kada počinje sledeća utakmica?'), 'sr');
+  assert.equal(await classify('Hvala puno!'), 'hbs');
+  const skip = loadContent()('skipLanguage');
+  for (const code of ['bs', 'hr', 'sr']) {
+    assert.equal(await classify('Pozdrav svima!', code), code);
+    assert.equal(await classify('Dobra igra!', code), code);
+    assert.equal(skip({ skippedLanguages: code, targetLanguage: 'en' }, 'hbs'), true);
+    assert.equal(skip({ skippedLanguages: 'hr', targetLanguage: 'en' }, code), code === 'hr');
+  }
+  assert.equal(await classifier({ prediction: 'sr_Latn' }).classify('Volim ovu igru'), 'sr');
+  assert.equal(skip({ skippedLanguages: 'sl', targetLanguage: 'en' }, 'hbs'), false);
 });
 
 test('noise and likely English stay on the device, and uncertain lines keep a usable guess', async () => {

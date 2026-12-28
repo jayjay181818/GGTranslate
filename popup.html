@@ -97,10 +97,16 @@
           </details>
           <details class="row" id="config-offline">
             <summary><strong>Offline packs</strong><span class="muted" id="offline-state"></span></summary>
-            <p>Translate Japanese or Korean into English on this computer, with no request limits. Slang and very short messages can come out wrong.</p>
-            <div id="offline-packs"></div>
+            <p>Translate <span id="offline-count"></span> languages into English on this computer. Beta packs may be less accurate.</p>
+            <div class="pack-filters">
+              <input id="offline-search" type="search" aria-label="Search offline languages" placeholder="Search languages" autocomplete="off" spellcheck="false" aria-controls="offline-packs">
+              <label><input type="checkbox" id="offline-installed" aria-controls="offline-packs">Installed only</label>
+            </div>
+            <p id="offline-note" class="warning" hidden></p>
+            <div id="offline-packs" role="group" aria-label="Language packs into English"></div>
+            <p id="offline-empty" role="status" hidden></p>
             <p id="offline-status" role="status"></p>
-            <small>Each language is downloaded once from Mozilla’s public storage, hosted by Google. Your browser asks for access to storage.googleapis.com, which GGTranslate gives up after the download. No chat is sent. Messages in other languages go to your next engine.</small>
+            <small>Downloads use Mozilla’s models on storage.googleapis.com. Access ends after the download. No chat is sent to get a pack. Messages without a matching pack go to your next engine.</small>
           </details>
           <details class="row" id="config-azure">
             <summary><strong>Azure Translator</strong><span class="muted">API key</span></summary>
