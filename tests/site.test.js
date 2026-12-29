@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const SITE = 'https://jayjay181818.github.io/GGTranslate/';
 let build;
@@ -50,22 +51,52 @@ test('the website loads nothing from anywhere else', () => {
     assert.ok(loaded.length);
     for (const src of loaded) assert.doesNotMatch(src, /^(?:[a-z]+:|\/\/)/i, name);
   }
-  for (const file of ['style.css', 'guide/guide.css', 'guide/guide.js']) {
-    assert.doesNotMatch(fs.readFileSync(path.join(out, file), 'utf8'), /https?:\/\/|@import/, file);
-  }
-});
-
-test('home page pictures keep their shape', () => {
-  const html = pages.find((page) => page.name === 'index.html').html;
-  const shown = [...html.matchAll(/src="([\w-]+\.webp)" width="(\d+)" height="(\d+)"/g)];
-  assert.equal(shown.length, 2);
-  for (const [, file, width, height] of shown) {
-    const size = build.webpSize(fs.readFileSync(path.join(out, file)));
-    assert.deepEqual([size.width, size.height].map((n) => Math.round(n / 2)), [Number(width), Number(height)], file);
-  }
+  // Matter.js names its own website in a comment.
+  const files = fs.readdirSync(out, { recursive: true }).filter((name) => /\.(?:css|js)$/.test(name) && !name.endsWith('matter.min.js'));
+  assert.ok(files.length > 9);
+  for (const file of files) assert.doesNotMatch(fs.readFileSync(path.join(out, file), 'utf8').replace('http://www.w3.org/2000/svg', ''), /https?:\/\/|@import/, file);
+  const home = path.join(out, 'home');
+  const fonts = [...fs.readFileSync(path.join(home, 'home.css'), 'utf8').matchAll(/url\(([^)]+)\)/g)].map((match) => match[1]);
+  assert.deepEqual(fonts.map((file) => file.replace('fonts/', '')).sort(), fs.readdirSync(path.join(home, 'fonts')).sort());
 });
 
 const text = (html, pattern) => pattern.exec(html)?.[1];
+const homePage = () => pages.find((page) => page.name === 'index.html').html;
+const extensionFile = (name) => fs.readFileSync(path.join(__dirname, '..', name), 'utf8').replace(/\r\n/g, '\n');
+
+test('the home page lists every language the extension knows, and says each thing the same way', () => {
+  const html = homePage();
+  const languages = vm.runInNewContext(`${extensionFile('languages.js')}; ({ ...LANGUAGES })`);
+  const people = [...html.matchAll(/<li data-name="([^"]+)"><b>([^<]+)<\/b> <bdi lang="(\w+)">([^<]+)<\/bdi> <i>([^<]+)<\/i><\/li>/g)]
+    .map(([, name, language, code, said, meaning]) => ({ name, language, code, said, meaning }));
+  assert.deepEqual(people.map(({ code, language }) => [code, language]).sort(), Object.entries(languages).sort());
+  assert.equal(new Set(people.map(({ name }) => name)).size, people.length);
+  assert.deepEqual(people.map(({ language }) => language), people.map(({ language }) => language).sort((a, b) => a.localeCompare(b, 'en')));
+  assert.equal(Number(text(html, /<h2>(\d+) languages/)), people.length);
+  assert.equal(Number(text(html, /turn (\d+) languages into English/)), people.length - 1);
+
+  const chat = text(html, /<ul class="lines" id="lines">([^]+?)<\/ul>/);
+  const lines = [...chat.matchAll(/<li><b>([^<]+)<\/b>: <bdi lang="(\w+)">([^<]+)<\/bdi>(?: <span class="tr"><em>([^<]+)<\/em><\/span>)?<\/li>/g)];
+  assert.equal(text(html, /id="met">([^<]+)</), `${lines.length} of ${people.length} languages`);
+  for (const [, name, code, said, meaning] of lines) {
+    const person = people.find((one) => one.code === code);
+    assert.deepEqual([name, said, meaning], [person.name, person.said, code === 'en' ? undefined : person.meaning]);
+  }
+});
+
+test('the code on the home page is the extension’s own', () => {
+  const shown = text(homePage(), /<pre><code>([^]+?)<\/code><\/pre>/).replace(/<[^>]+>/g, '').replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"');
+  assert.match(shown, /onlineAllowed !== true/);
+  assert.ok(extensionFile('limits.js').includes(shown.trimEnd().replace(/^/gm, '  ')), shown);
+});
+
+test('the home page can only run and load files from this website', () => {
+  const html = homePage();
+  assert.match(html, /http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"/);
+  // The rule above would block these without saying so.
+  assert.doesNotMatch(html, /\s(?:style|on\w+)="|<style|<script>/);
+  assert.equal(fs.readFileSync(path.join(out, 'home/flags.js'), 'utf8').replace(/\r\n/g, '\n'), extensionFile('flags.js'));
+});
 
 test('each page has its own search title, description and link preview', () => {
   const seen = new Set();
@@ -92,10 +123,10 @@ test('the sitemap lists every page once, at the address the page gives itself', 
 });
 
 test('the home page leads to the Chrome Web Store and describes the extension truthfully', () => {
-  const html = pages.find((page) => page.name === 'index.html').html;
+  const html = homePage();
   const about = JSON.parse(text(html, /<script type="application\/ld\+json">(.+?)<\/script>/));
   assert.match(about.installUrl, /^https:\/\/chromewebstore\.google\.com\/detail\/ggtranslate\/[a-p]{32}$/);
-  assert.equal(text(html, /class="button primary" href="([^"?]+)/), about.installUrl);
+  assert.equal(text(html, /class="add cut" href="([^"?]+)/), about.installUrl);
   assert.equal(about.description, text(html, /<meta name="description" content="([^"]+)">/));
   assert.ok(!('aggregateRating' in about));
 });
@@ -128,7 +159,7 @@ test('neither the extension nor the website contains analytics', () => {
   const extension = fs.readdirSync(root).filter((name) => /\.(?:js|html|json)$/.test(name));
   assert.ok(extension.includes('background.js') && extension.includes('manifest.json'));
   const sources = [...extension.map((name) => [name, fs.readFileSync(path.join(root, name), 'utf8')]), ...pages.map(({ name, html }) => [name, html]),
-    ['guide.js', fs.readFileSync(path.join(out, 'guide/guide.js'), 'utf8')]];
+    ...['guide', 'home'].flatMap((folder) => fs.readdirSync(path.join(out, folder)).filter((name) => name.endsWith('.js')).map((name) => [name, fs.readFileSync(path.join(out, folder, name), 'utf8')]))];
   for (const [name, source] of sources) {
     assert.doesNotMatch(source, /google-analytics\.com|googletagmanager|\bgtag\b|\bdataLayer\b|sendBeacon|measurement_id/i, name);
   }

@@ -1,6 +1,6 @@
-// Builds the website into site-dist/: the home and feedback pages (site/), the guide
-// (site/guide/*.md) with its search, and the privacy page from PRIVACY.md, so the policy is only
-// written once.
+// Builds the website into site-dist/: the home page (site/home.html and site/home/), the feedback
+// pages, the guide (site/guide/*.md) with its search, and the privacy page from PRIVACY.md, so the
+// policy is only written once.
 // Published by .github/workflows/pages.yml. Nothing needs installing.
 //
 // A link or picture that goes nowhere stops the build, so a small edit can't publish a broken page.
@@ -20,10 +20,11 @@ const storeLink = (campaign) => `${STORE}?utm_source=website&utm_medium=referral
 const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdmyAQ9crrBdl2LvsYg2UGRN1z85gDpDV_nnLfroH_xnNxYfw/viewform';
 const TOPICS = ['Something didn’t work', 'Poor translations', 'Something was missing, or I have an idea', 'Hard to set up',
   'Slow, or it kept pausing', 'Privacy', 'I don’t need it any more', 'I use something else now', 'Something else'];
-const COPIED = ['icons/icon48.png', 'icons/icon128.png', 'site/guide/images/correct.webp', 'site/guide/images/question.webp', 'docs/images/social.png'];
+const COPIED = ['site/style.css', 'icons/icon48.png', 'icons/icon128.png', 'docs/images/social.png'];
+const HOME_SCRIPTS = ['flags', 'world', 'chat', 'game', 'pile', 'wall', 'finish'];
 
 /** A .webp picture's size in pixels, from its header. */
-export function webpSize(bytes) {
+function webpSize(bytes) {
   const kind = bytes.toString('latin1', 12, 16);
   if (bytes.toString('latin1', 0, 4) !== 'RIFF' || bytes.toString('latin1', 8, 12) !== 'WEBP') return null;
   if (kind === 'VP8X') return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
@@ -41,7 +42,7 @@ function sendLinks(about, issue, removed, file) {
   return `<p class="send">${issue && `<a class="button primary" href="${escapeHtml(github)}">Open an issue on GitHub</a>`}<a class="button" href="${escapeHtml(form)}">Send it without an account</a></p>`;
 }
 
-const head = ({ title, summary, base, path, extra = '' }) => `<!doctype html>
+const head = ({ title, summary, base, path, style = 'style.css', extra = '' }) => `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -51,7 +52,7 @@ const head = ({ title, summary, base, path, extra = '' }) => `<!doctype html>
   <meta name="theme-color" content="#101014">
   <link rel="canonical" href="${SITE}${path}">
   <link rel="icon" href="${base}icon48.png" type="image/png">
-  <link rel="stylesheet" href="${base}style.css">
+  <link rel="stylesheet" href="${base}${style}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GGTranslate">
   <meta property="og:title" content="${escapeHtml(title)}">
@@ -229,19 +230,39 @@ ${page}
 ${footer('')}`);
 }
 
+// The lines in limits.js that keep chat offline until someone agrees, with their notes and quoted
+// words marked. Shown on the home page straight from the extension, so they can't be out of date.
+function agreementCode() {
+  const source = readFileSync(join(ROOT, 'limits.js'), 'utf8').replace(/\r\n/g, '\n');
+  const lines = /^  \/\/ Chat never goes online before[^]+?^  \}$/m.exec(source)?.[0].split('\n');
+  if (!lines || !lines.some((line) => line.includes('onlineAllowed !== true'))) throw new Error('limits.js: The home page can’t find the lines about agreeing to online translation.');
+  return lines.map((line) => {
+    const code = line.slice(2).split(/('[^']*')/).map((part, i) => (i % 2 ? `<span class="quoted">${escapeHtml(part)}</span>` : escapeHtml(part))).join('');
+    return `<span>${line.startsWith('  //') ? `<span class="note">${escapeHtml(line.slice(2))}</span>` : code}\n</span>`;
+  }).join('');
+}
+
+// The home page has its own look and header. It can only run and load what's on this website.
+function buildHome(out) {
+  const { title, summary, body } = searchText(readFileSync(join(ROOT, 'site/home.html'), 'utf8'), 'site/home.html');
+  cpSync(join(ROOT, 'site/home'), join(out, 'home'), { recursive: true });
+  cpSync(join(ROOT, 'flags.js'), join(out, 'home/flags.js'));
+  writeFileSync(join(out, 'index.html'), `${head({ title, summary, base: '', path: '', style: 'home/home.css', extra: `
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  ${['jersey-15', 'onest-latin'].map((name) => `<link rel="preload" href="home/fonts/${name}.woff2" as="font" type="font/woff2" crossorigin>`).join('\n  ')}
+  ${HOME_SCRIPTS.map((name) => `<script src="home/${name}.js" defer></script>`).join('\n  ')}
+  <script type="application/ld+json">${about(summary)}</script>` })}
+<body>
+${body.split('<!-- page -->\n')[1].trimEnd().replace('<!-- agreement -->', agreementCode)}
+${footer('')}`);
+}
+
 /** Builds the whole website into `out`, replacing what's there. Returns how many pages the guide has. */
 export function buildSite(out) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  cpSync(join(ROOT, 'site/style.css'), join(out, 'style.css'));
   for (const file of COPIED) cpSync(join(ROOT, file), join(out, basename(file)));
-  const { title, summary, body } = searchText(readFileSync(join(ROOT, 'site/home.html'), 'utf8'), 'site/home.html');
-  writeFileSync(join(out, 'index.html'), `${head({ title, summary, base: '', path: '', extra: `
-  <script type="application/ld+json">${about(summary)}</script>` })}
-<body>
-${header('', 'Home')}
-${body.split('<!-- page -->\n')[1].trimEnd()}
-${footer('')}`);
+  buildHome(out);
   buildPrivacy(out);
   buildFeedback(out, 'feedback', false);
   buildFeedback(out, 'goodbye', true);

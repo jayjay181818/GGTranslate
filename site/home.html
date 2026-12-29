@@ -1,108 +1,258 @@
 <!-- GGTranslate – Twitch Chat Translator for Chrome | Translate Twitch chat, 7TV and VOD replays beside each message. Choose offline packs, on-device translation or a local AI model. Free and open source. -->
 <!-- page -->
+  <a class="skip" href="#features">Skip the game</a>
   <main id="main">
-    <section class="hero">
-      <div>
-        <h1>Read Twitch chat in your own language</h1>
-        <p class="lede">GGTranslate is a free Twitch chat translator. It puts a translation beside each message, in live chat and video replays. Use offline packs, your browser’s own translator, your own AI model or an online service.</p>
-        <div class="actions">
-          <a class="button primary" href="https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg?utm_source=website&amp;utm_medium=referral&amp;utm_campaign=home">Add to Chrome</a>
-          <a class="button" href="guide/">Read the guide</a>
+    <section class="stream" aria-label="Live stream">
+      <div class="game" id="game">
+        <canvas id="play" tabindex="0" role="application" aria-label="A small game. Press space to jump over the walls and collect flags. It plays by itself until you do."></canvas>
+        <div class="words">
+          <span class="live cut" id="live">Live</span>
+          <h1>Jump the language barrier</h1>
+          <p>Read Twitch chat in your own language. Grab a flag and someone new joins in.</p>
         </div>
-        <p class="fine">Free and open source. For Chrome, Helium and other Chromium browsers. You can also <a href="guide/install.html#install-from-a-zip">install it from a ZIP</a>.</p>
+        <p class="how" id="how"></p>
+        <div class="player">
+          <button type="button" id="pause">Pause</button>
+          <button type="button" id="sound" aria-pressed="false">Sound off</button>
+        </div>
       </div>
-      <figure class="chat">
-        <figcaption>Example chat</figcaption>
-        <ul>
-          <li><b style="color:#ff9d5c">mochi_cat</b>: <span lang="ja">初見です！配信楽しいですね</span> <em>(First time here! This stream is fun)</em></li>
-          <li><b style="color:#5cd6a9">RioPlays</b>: gg that was so close</li>
-          <li><b style="color:#7fb2ff">haneul_02</b>: <span lang="ko">와 방금 플레이 진짜 미쳤다</span> <em>(Wow, that last play was insane)</em></li>
-          <li><b style="color:#f58ad1">lucia_vlc</b>: <span lang="es">¿A qué hora empieza el torneo mañana?</span> <em>(What time does the tournament start tomorrow?)</em></li>
-          <li><b style="color:#a99bff">MoonlitFox</b>: save the potion for phase two</li>
-          <li><b style="color:#d7c85c">north_wolf</b>: <span lang="ru">Удачи в финальном бою, ты справишься</span> <em>(Good luck in the final fight, you’ve got this)</em></li>
-          <li><b style="color:#6fd3e8">clara_bzh</b>: <span lang="fr">Je regarde depuis le début, quel niveau !</span> <em>(I’ve been watching from the start, what skill!)</em></li>
+      <div class="chat" id="chat">
+        <div class="chat-top"><span>Stream chat</span><span id="met">7 of 45 languages</span></div>
+        <ul class="lines" id="lines">
+          <li><b>MoonlitFox</b>: <bdi lang="en">gg wp</bdi></li>
+          <li><b>mochi_cat</b>: <bdi lang="ja">初見です！</bdi> <span class="tr"><em>First time here!</em></span></li>
+          <li><b>lucia_vlc</b>: <bdi lang="es">¡Qué jugada!</bdi> <span class="tr"><em>What a play!</em></span></li>
+          <li><b>haneul_02</b>: <bdi lang="ko">와 방금 진짜 미쳤다</bdi> <span class="tr"><em>Wow, that was insane</em></span></li>
+          <li><b>max_spielt</b>: <bdi lang="de">Das war knapp!</bdi> <span class="tr"><em>That was close!</em></span></li>
+          <li><b>rio_plays</b>: <bdi lang="pt">Boa noite, pessoal!</bdi> <span class="tr"><em>Good evening, everyone!</em></span></li>
+          <li><b>clara_bzh</b>: <bdi lang="fr">Quel niveau !</bdi> <span class="tr"><em>What skill!</em></span></li>
         </ul>
-      </figure>
+        <div class="options" role="group" aria-label="How translations look">
+          <p>These are GGTranslate’s own display settings. Try them.</p>
+          <button type="button" data-layout="beside" aria-pressed="true">Beside</button>
+          <button type="button" data-layout="below" aria-pressed="false">Below</button>
+          <button type="button" data-off="no-original" aria-pressed="true">Keep original</button>
+          <button type="button" data-off="no-badge" aria-pressed="true">Language badge</button>
+        </div>
+      </div>
     </section>
 
-    <section class="section" id="engines">
-      <h2>Choose what does the translating</h2>
-      <p class="section-lede">Put engines in the order you like. If one can’t handle a message or reaches a limit, the next one takes over.</p>
-      <div class="groups">
+    <div class="bar">
+      <a class="brand" href="./"><img src="icon128.png" width="40" height="40" alt=""><span><b>GGTranslate</b><small>Free Twitch chat translator. Open source.</small></span></a>
+      <nav aria-label="Site"><a href="guide/">Guide</a><a href="privacy.html">Privacy</a><a href="https://github.com/jayjay181818/GGTranslate">GitHub</a></nav>
+      <a class="add cut" href="https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg?utm_source=website&amp;utm_medium=referral&amp;utm_campaign=home">Add to Chrome</a>
+    </div>
+
+    <section class="made" id="features">
+      <div class="row first">
         <div>
+          <h2>Made for chat</h2>
+          <p class="lede">It works in live chat, pop-out chat and replays, with or without 7TV. You can turn it off for a channel, or ignore bots by name.</p>
+        </div>
+        <div class="side"></div>
+      </div>
+      <div class="row">
+        <div>
+          <h3>Skips what you can read</h3>
+          <p>Tick the languages you know and those messages are left alone.</p>
+        </div>
+        <div class="side">
+          <ul class="lines" id="skip">
+            <li><b>lucia_vlc</b>: <bdi lang="es">¿A qué hora es el torneo?</bdi> <span class="tr"><em>What time is the tournament?</em></span></li>
+            <li data-meaning="It’s going really well today"><b>lena_zockt</b>: <bdi lang="de">Heute läuft es richtig gut</bdi></li>
+            <li><b>clara_bzh</b>: <bdi lang="fr">Je regarde depuis le début !</bdi> <span class="tr"><em>I’ve been watching from the start!</em></span></li>
+            <li><b>MoonlitFox</b>: <bdi lang="en">gg that was so close</bdi></li>
+          </ul>
+          <div class="chips" role="group" aria-label="Languages you can read"><span>I can read</span>
+            <button type="button" data-know="es" aria-pressed="false">Spanish</button>
+            <button type="button" data-know="de" aria-pressed="true">German</button>
+            <button type="button" data-know="fr" aria-pressed="false">French</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <h3>Knows chat slang</h3>
+          <p>草, ㅋㅋ and jajaja are laughter, not plants or noise.</p>
+        </div>
+        <div class="side">
+          <ul class="lines" id="slang">
+            <li><b>mochi_cat</b>: <bdi lang="ja">草</bdi> <span class="tr"><em>lol</em></span></li>
+            <li><b>haneul_02</b>: <bdi lang="ko">ㅋㅋㅋㅋ</bdi> <span class="tr"><em>lol</em></span></li>
+            <li><b>lucia_vlc</b>: <bdi lang="es">jajajaja</bdi> <span class="tr"><em>hahaha</em></span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <h3>Click to correct</h3>
+          <p>Fix a translation once, and the same message uses your version from then on. <span class="scripted">Click the pink words to try it.</span></p>
+        </div>
+        <div class="side">
+          <ul class="lines" id="fix">
+            <li><b>haneul_02</b>: <bdi lang="ko">와 방금 플레이 진짜 미쳤다</bdi> <span class="tr"><em>Wow, that last play was insane</em></span></li>
+          </ul>
+          <form class="editor" id="editor" hidden>
+            <label for="better" lang="ko">와 방금 플레이 진짜 미쳤다</label>
+            <textarea id="better" rows="2"></textarea>
+            <p>Used whenever this exact message appears.</p>
+            <div><button type="button" id="cancel">Cancel</button><button type="submit" class="yes">Save</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="row last">
+        <div>
+          <h3>Write back</h3>
+          <p>See what you type in another language, press Tab to use it, then send it yourself. GGTranslate never posts for you.</p>
+        </div>
+        <div class="side">
+          <ul class="lines" id="sent">
+            <li><b>mochi_cat</b>: <bdi lang="ja">配信楽しいですね</bdi> <span class="tr"><em>This stream is fun</em></span></li>
+            <li><b>MoonlitFox</b>: <bdi lang="en">is there a Japanese hello?</bdi></li>
+          </ul>
+          <div class="typing">
+            <div class="preview" id="preview">
+              <span id="typed-out" lang="ja">みなさんこんにちは、今日の配信最高です！</span>
+              <button type="button" id="use"><kbd>Tab</kbd> to use it</button>
+            </div>
+            <div class="chips" role="group" aria-label="Type in"><span>Type in</span>
+              <button type="button" data-to="ja" aria-pressed="true">Japanese</button>
+              <button type="button" data-to="es" aria-pressed="false">Spanish</button>
+              <button type="button" data-to="ko" aria-pressed="false">Korean</button>
+            </div>
+            <div class="box"><span id="typed" lang="en">hello everyone, great stream today!</span><button type="button" id="send">Send</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="flags" id="languages">
+      <canvas id="pile" tabindex="0" role="application" aria-label="A flag for each language. Use the left and right arrow keys to hear what each one is saying."></canvas>
+      <div class="words">
+        <h2>45 languages walk into a chat</h2>
+        <div class="scripted">
+          <p>Throw a flag, or click one to hear what they’re saying.</p>
+          <button class="sort cut" id="sort" type="button">Line them up</button>
+        </div>
+      </div>
+      <!-- The game's visitors and the flags come from this list, in the order it's written. -->
+      <ul id="names">
+        <li data-name="arta_al"><b>Albanian</b> <bdi lang="sq">Lojë e bukur!</bdi> <i>Nice game!</i></li>
+        <li data-name="samir_q"><b>Arabic</b> <bdi lang="ar">لعب رائع!</bdi> <i>Great play!</i></li>
+        <li data-name="leyla_baku"><b>Azerbaijani</b> <bdi lang="az">Əla oyun idi!</bdi> <i>That was a great game!</i></li>
+        <li data-name="ane_eus"><b>Basque</b> <bdi lang="eu">Oso ondo!</bdi> <i>Very good!</i></li>
+        <li data-name="ales_by"><b>Belarusian</b> <bdi lang="be">Добрая гульня!</bdi> <i>Good game!</i></li>
+        <li data-name="emir_sa"><b>Bosnian</b> <bdi lang="bs">Svaka čast!</bdi> <i>Well done!</i></li>
+        <li data-name="ivo_sofia"><b>Bulgarian</b> <bdi lang="bg">Страхотна игра!</bdi> <i>Great game!</i></li>
+        <li data-name="jordi_cat"><b>Catalan</b> <bdi lang="ca">Quina jugada!</bdi> <i>What a play!</i></li>
+        <li data-name="tofu_88"><b>Chinese</b> <bdi lang="zh">主播太强了</bdi> <i>The streamer is too good</i></li>
+        <li data-name="ivan_split"><b>Croatian</b> <bdi lang="hr">Koji je ovo level?</bdi> <i>What level is this?</i></li>
+        <li data-name="honza_cz"><b>Czech</b> <bdi lang="cs">To bylo těsné!</bdi> <i>That was close!</i></li>
+        <li data-name="rasmus_dk"><b>Danish</b> <bdi lang="da">Flot spillet!</bdi> <i>Nicely played!</i></li>
+        <li data-name="daan_nl"><b>Dutch</b> <bdi lang="nl">Welk level is dit?</bdi> <i>What level is this?</i></li>
+        <li data-name="MoonlitFox"><b>English</b> <bdi lang="en">gg wp</bdi> <i>Good game, well played</i></li>
+        <li data-name="tiit_ee"><b>Estonian</b> <bdi lang="et">Hästi mängitud!</bdi> <i>Well played!</i></li>
+        <li data-name="aino_fi"><b>Finnish</b> <bdi lang="fi">Hyvin pelattu!</bdi> <i>Well played!</i></li>
+        <li data-name="clara_bzh"><b>French</b> <bdi lang="fr">Quel niveau !</bdi> <i>What skill!</i></li>
+        <li data-name="brais_gz"><b>Galician</b> <bdi lang="gl">Que xogada!</bdi> <i>What a play!</i></li>
+        <li data-name="max_spielt"><b>German</b> <bdi lang="de">Das war knapp!</bdi> <i>That was close!</i></li>
+        <li data-name="nikos_gr"><b>Greek</b> <bdi lang="el">Ποιο παιχνίδι είναι αυτό;</bdi> <i>What game is this?</i></li>
+        <li data-name="noam_il"><b>Hebrew</b> <bdi lang="he">איזה מהלך!</bdi> <i>What a move!</i></li>
+        <li data-name="arjun_x"><b>Hindi</b> <bdi lang="hi">क्या खेल है!</bdi> <i>What a game!</i></li>
+        <li data-name="bence_hu"><b>Hungarian</b> <bdi lang="hu">Ez szép volt!</bdi> <i>That was a nice one!</i></li>
+        <li data-name="sigga_is"><b>Icelandic</b> <bdi lang="is">Vel spilað!</bdi> <i>Well played!</i></li>
+        <li data-name="budi_main"><b>Indonesian</b> <bdi lang="id">Keren banget!</bdi> <i>So cool!</i></li>
+        <li data-name="gio_77"><b>Italian</b> <bdi lang="it">Ma come hai fatto?</bdi> <i>How did you do that?</i></li>
+        <li data-name="mochi_cat"><b>Japanese</b> <bdi lang="ja">初見です！</bdi> <i>First time here!</i></li>
+        <li data-name="haneul_02"><b>Korean</b> <bdi lang="ko">와 방금 진짜 미쳤다</bdi> <i>Wow, that was insane</i></li>
+        <li data-name="janis_lv"><b>Latvian</b> <bdi lang="lv">Labi nospēlēts!</bdi> <i>Well played!</i></li>
+        <li data-name="rasa_lt"><b>Lithuanian</b> <bdi lang="lt">Labas iš Vilniaus!</bdi> <i>Hi from Vilnius!</i></li>
+        <li data-name="fjord_per"><b>Norwegian Bokmål</b> <bdi lang="no">Husk å drikke vann</bdi> <i>Remember to drink water</i></li>
+        <li data-name="ingrid_vest"><b>Norwegian Nynorsk</b> <bdi lang="nn">Godt spela!</bdi> <i>Well played!</i></li>
+        <li data-name="kasia_gra"><b>Polish</b> <bdi lang="pl">Dobra robota!</bdi> <i>Good job!</i></li>
+        <li data-name="rio_plays"><b>Portuguese</b> <bdi lang="pt">Boa noite, pessoal!</bdi> <i>Good evening, everyone!</i></li>
+        <li data-name="andrei_ro"><b>Romanian</b> <bdi lang="ro">Ce joc e ăsta?</bdi> <i>What game is this?</i></li>
+        <li data-name="severny_volk"><b>Russian</b> <bdi lang="ru">Удачи в финале!</bdi> <i>Good luck in the final!</i></li>
+        <li data-name="mila_bgd"><b>Serbian</b> <bdi lang="sr">Поздрав из Београда!</bdi> <i>Greetings from Belgrade!</i></li>
+        <li data-name="zuzka_sk"><b>Slovak</b> <bdi lang="sk">Som tu prvýkrát</bdi> <i>It’s my first time here</i></li>
+        <li data-name="maja_slo"><b>Slovenian</b> <bdi lang="sl">Kakšna poteza!</bdi> <i>What a move!</i></li>
+        <li data-name="lucia_vlc"><b>Spanish</b> <bdi lang="es">¡Qué jugada!</bdi> <i>What a play!</i></li>
+        <li data-name="elsa_swe"><b>Swedish</b> <bdi lang="sv">Snyggt spelat!</bdi> <i>Nicely played!</i></li>
+        <li data-name="namwan"><b>Thai</b> <bdi lang="th">เก่งมาก!</bdi> <i>So good!</i></li>
+        <li data-name="deniz_tr"><b>Turkish</b> <bdi lang="tr">Bu şarkının adı ne?</bdi> <i>What’s this song called?</i></li>
+        <li data-name="olena_k"><b>Ukrainian</b> <bdi lang="uk">Оце так гра!</bdi> <i>What a game!</i></li>
+        <li data-name="linh_vn"><b>Vietnamese</b> <bdi lang="vi">Đỉnh quá!</bdi> <i>That’s awesome!</i></li>
+      </ul>
+      <div class="says" id="say" role="status"><small></small><span></span><b></b></div>
+    </section>
+
+    <section class="online" id="privacy">
+      <div class="ask">
+        <h2>Nothing goes online until you say so</h2>
+        <div class="question">
+          <h3>Can GGTranslate send chat online to translate it?</h3>
+          <p>It asks you this after you install it. <span class="scripted">Try both answers.</span></p>
+          <div class="scripted">
+            <button type="button" class="cut" id="agree" aria-pressed="false">I agree, translate online</button>
+            <button type="button" class="cut" id="refuse" aria-pressed="true">No, don’t send chat online</button>
+          </div>
+        </div>
+      </div>
+      <canvas id="wall" aria-hidden="true"></canvas>
+      <div class="under" id="engines">
+        <p class="state" id="state" role="status">Until you agree, chat stays on your computer or your own AI server.</p>
+        <div id="here">
           <h3>On your computer</h3>
           <p>Messages stay on your computer.</p>
           <ul>
-            <li><a href="guide/on-device.html">On-device translator</a><span>Built into Chrome. One language pack for each language.</span></li>
-            <li><a href="guide/offline-packs.html">Offline packs</a><span>44 languages into English in Chrome and Helium.</span></li>
+            <li><a href="guide/on-device.html">On-device translator</a> is built into Chrome.</li>
+            <li><a href="guide/offline-packs.html">Offline packs</a> turn 44 languages into English.</li>
           </ul>
         </div>
-        <div>
+        <div id="own">
           <h3>Your own AI model</h3>
           <p>Messages go only to the server you choose.</p>
-          <ul>
-            <li><a href="guide/local-llm.html">Local LLM</a><span>LM Studio, Ollama or similar, on this computer or another of yours. It’s told which game is on, which helps with names.</span></li>
-          </ul>
+          <ul><li><a href="guide/local-llm.html">Local LLM</a> works with LM Studio, Ollama or similar.</li></ul>
         </div>
-        <div>
+        <div id="cloud">
           <h3>Online</h3>
-          <p>Messages go to the provider. Off until you agree.</p>
+          <p>Messages go to the provider you pick.</p>
           <ul>
-            <li><a href="guide/google.html">Free Google</a><span>No key. Unofficial and limited.</span></li>
-            <li><a href="guide/google.html#google-cloud">Google Cloud</a><span>Your own key.</span></li>
-            <li><a href="guide/azure.html">Azure Translator</a><span>Your own Microsoft key.</span></li>
-            <li><a href="guide/deepl.html">DeepL</a><span>A paid API plan and a small helper program.</span></li>
+            <li><a href="guide/google.html">Free Google</a> needs no key. It’s unofficial and limited.</li>
+            <li><a href="guide/google.html#google-cloud">Google Cloud</a>, <a href="guide/azure.html">Azure</a> and <a href="guide/deepl.html">DeepL</a> use your own key or plan.</li>
           </ul>
         </div>
+        <p class="more">Pick any of these, in any order. If one can’t handle a message or reaches a limit, the next one takes over.</p>
+        <canvas class="footing" id="footing" aria-hidden="true"></canvas>
       </div>
     </section>
 
-    <section class="section split" id="features">
-      <div>
-        <h2>Made for chat</h2>
-        <ul class="marks">
-          <li><b>Write back.</b> <a href="guide/typing.html">See what you type in another language</a>, then send it yourself. GGTranslate never posts for you.</li>
-          <li><b>Shown your way.</b> Beside or below each message, with or without the original, and with a flag if you like.</li>
-          <li><b>Click to correct.</b> Fix a translation once. The same message uses your version from then on.</li>
-          <li><b>Skips what you can read.</b> Tick the languages you know and those messages are left alone.</li>
-          <li><b>Knows chat slang.</b> 草, ㅋㅋ and jajaja are laughter, not plants or noise.</li>
-          <li><b>Your channels, your rules.</b> Turn it off for a channel from the toolbar, or ignore bots by name.</li>
-          <li><b>Watches the limits.</b> Set your own caps for each online engine. Counts cover this browser only.</li>
-          <li><b>Works with 7TV.</b> Also in pop-out chat and replays.</li>
-        </ul>
-      </div>
-      <figure class="shot"><img src="correct.webp" width="600" height="346" loading="lazy" alt="A Korean chat message with its translation open in a small editor, with Cancel and Save buttons"></figure>
-    </section>
-
-    <section class="section split flip" id="privacy">
-      <div>
-        <h2>Nothing goes online until you say so</h2>
-        <p>After you install it, GGTranslate asks whether chat can be sent to online services. If you say no, it only uses translators on your computer or your own AI server.</p>
-        <p>There’s no GGTranslate account or server, and no advertising, analytics or tracking in the extension. Usernames aren’t added to requests, and your API keys stay in your browser and go only to the service they belong to.</p>
-        <p>Google shows the developer <a href="privacy.html#the-chrome-web-store-and-this-website">totals for store visits and installs</a>, never your chat.</p>
-        <p><a href="privacy.html">Read the privacy policy</a></p>
-      </div>
-      <figure class="shot"><img src="question.webp" width="566" height="266" loading="lazy" alt="The question GGTranslate asks before sending chat online, with buttons to agree or say no"></figure>
-    </section>
-
-    <section class="section" id="open-source">
+    <section class="open" id="open-source">
       <h2>Open source, nothing to hide</h2>
-      <p class="section-lede">You don’t have to take our word for any of this. All of GGTranslate’s code is public, and it’s plain JavaScript you can read as it is.</p>
-      <ul class="marks">
-        <li><b>See exactly what it does.</b> <a href="https://github.com/jayjay181818/GGTranslate">Read the source on GitHub</a>, including every change to it. It’s free to use, copy and change under the <a href="https://github.com/jayjay181818/GGTranslate/blob/main/LICENSE">MIT licence</a>.</li>
-        <li><b>See where chat goes.</b> The <a href="privacy.html">privacy policy</a> lists every service it can contact and what is sent.</li>
-        <li><b>Check the offline engine.</b> It’s <a href="https://github.com/browsermt/bergamot-translator">Bergamot</a>, also open source, bundled unchanged, with <a href="https://github.com/jayjay181818/GGTranslate/blob/main/offline/NOTICE.md">its source and checksums</a> listed.</li>
-        <li><b>Ask anything.</b> Bugs and ideas are <a href="https://github.com/jayjay181818/GGTranslate/issues">out in the open</a> too. You can also <a href="feedback.html">send feedback without an account</a>.</li>
-      </ul>
+      <div>
+        <p>You don’t have to take our word for any of this. All of GGTranslate’s code is public, and it’s plain JavaScript you can read as it is. It’s free to use, copy and change under the <a href="https://github.com/jayjay181818/GGTranslate/blob/main/LICENSE">MIT licence</a>.</p>
+        <p>There’s no GGTranslate account or server, and no advertising, analytics or tracking in the extension. Google shows the developer <a href="privacy.html#the-chrome-web-store-and-this-website">totals for store visits and installs</a>, never your chat.</p>
+        <p class="links"><a href="https://github.com/jayjay181818/GGTranslate">Read the source on GitHub</a><a href="privacy.html">See every service it can contact</a><a href="https://github.com/jayjay181818/GGTranslate/blob/main/offline/NOTICE.md">Check the offline engine’s source and checksums</a><a href="feedback.html">Report a bug or share an idea</a></p>
+      </div>
+      <figure>
+        <figcaption>The real lines that keep chat offline until you agree, from <a href="https://github.com/jayjay181818/GGTranslate/blob/main/limits.js">limits.js</a></figcaption>
+        <pre><code><!-- agreement --></code></pre>
+      </figure>
     </section>
 
-    <section class="section" id="install">
-      <h2>Install it</h2>
-      <ol class="steps">
-        <li>Open <a href="https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg?utm_source=website&amp;utm_medium=referral&amp;utm_campaign=home">GGTranslate in the Chrome Web Store</a> and choose <b>Add to Chrome</b>.</li>
-        <li>Settings open by themselves. Answer the question about online translation.</li>
-        <li>Refresh your Twitch tabs.</li>
-      </ol>
-      <p class="fine">It updates by itself. Google checks each update first, so the store can be a version behind. The guide covers <a href="guide/install.html">updating and installing from a ZIP</a>. The GG is gaming slang, as in “good game”.</p>
+    <section class="end" id="install">
+      <div class="finish">
+        <h2>GG</h2>
+        <div>
+          <p class="lede">That’s “good game”, and you’ve reached the end of this one. To start the next:</p>
+          <ol>
+            <li>Open <a href="https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg?utm_source=website&amp;utm_medium=referral&amp;utm_campaign=home">GGTranslate in the Chrome Web Store</a> and choose <b>Add to Chrome</b>.</li>
+            <li>Settings open by themselves. Answer the question about online translation.</li>
+            <li>Refresh your Twitch tabs.</li>
+          </ol>
+          <p class="fine">For Chrome, Helium and other Chromium browsers. It updates by itself. Google checks each update first, so the store can be a version behind. You can also <a href="guide/install.html#install-from-a-zip">install it from a ZIP</a>.</p>
+        </div>
+      </div>
+      <canvas id="goal" aria-hidden="true"></canvas>
     </section>
   </main>

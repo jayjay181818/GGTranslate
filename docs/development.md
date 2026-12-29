@@ -25,6 +25,7 @@ Browser checks use Playwright Core, installed separately from the extension. On 
 ```sh
 node tests/browser-smoke.cjs helium chrome
 node tests/browser-upgrades.cjs helium chrome
+node tests/browser-site.cjs
 ```
 
 These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.12.0. Optional environment variables:
@@ -49,7 +50,7 @@ To exercise real translations, put the original `.gz` files from the pinned addr
 
 ## Website
 
-`node scripts/build-site.mjs` builds the website into `site-dist/`, which is ignored by Git. The home page is `site/home.html`. `site/feedback.html` and `site/goodbye.html`, the page that opens after removal, share their links to GitHub and the Google Form through `<!-- send: topic | issue form -->` comments. A topic has to match one of the form's choices exactly, or the form won't fill it in. The guide's pages are the Markdown files in `site/guide/`, and the privacy page comes from `PRIVACY.md`. A link or picture that goes nowhere stops the build. The first line of the home page and of each guide page is a comment with its search title and description, `<!-- title | description -->`. The build also writes `sitemap.xml`, link previews and a description of the extension for search engines. Links to the Chrome Web Store carry a label that says which page they are on, listed in [Chrome Web Store statistics](store-statistics.md). Pushing a change to `main` publishes it through `.github/workflows/pages.yml`. `node scripts/capture-guide.cjs` retakes the guide's pictures from the real extension, with invented chat.
+`node scripts/build-site.mjs` builds the website into `site-dist/`, which is ignored by Git. The home page is `site/home.html`, with its scripts, styles and fonts in `site/home/`. Its chat, its list of languages and the people in the game are written in the page itself, so it can be read without scripts. The build adds the extension’s own `flags.js`, and quotes the lines about online translation from `limits.js`. [`site/home/NOTICE.txt`](../site/home/NOTICE.txt) covers the two fonts and Matter.js, which only the website uses. `site/feedback.html` and `site/goodbye.html`, the page that opens after removal, share their links to GitHub and the Google Form through `<!-- send: topic | issue form -->` comments. A topic has to match one of the form's choices exactly, or the form won't fill it in. The guide's pages are the Markdown files in `site/guide/`, and the privacy page comes from `PRIVACY.md`. A link or picture that goes nowhere stops the build. The first line of the home page and of each guide page is a comment with its search title and description, `<!-- title | description -->`. The build also writes `sitemap.xml`, link previews and a description of the extension for search engines. Links to the Chrome Web Store carry a label that says which page they are on, listed in [Chrome Web Store statistics](store-statistics.md). Pushing a change to `main` publishes it through `.github/workflows/pages.yml`. `node scripts/capture-guide.cjs` retakes the guide's pictures from the real extension, with invented chat.
 
 ## Test output
 

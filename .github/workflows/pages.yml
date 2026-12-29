@@ -1,10 +1,10 @@
-# Publishes site/ and PRIVACY.md to https://jayjay181818.github.io/GGTranslate/
+# Publishes site/ and PRIVACY.md, with the flags and a few lines of the extension, to https://jayjay181818.github.io/GGTranslate/
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'scripts/build-site.mjs', 'scripts/guide-markdown.mjs', 'PRIVACY.md', 'icons/**', 'docs/images/social.png', '.github/workflows/pages.yml']
+    paths: ['site/**', 'flags.js', 'limits.js', 'scripts/build-site.mjs', 'scripts/guide-markdown.mjs', 'PRIVACY.md', 'icons/**', 'docs/images/social.png', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
