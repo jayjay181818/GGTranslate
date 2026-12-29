@@ -21,6 +21,9 @@
   }
 }
 
+/* Korean lines and Japanese headings break between words, not in the middle of one. */
+:root:lang(ko) { word-break: keep-all; }
+:root:lang(ja) :is(h1, h2, h3) { word-break: auto-phrase; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
 a { color: var(--link); text-underline-offset: 3px; }

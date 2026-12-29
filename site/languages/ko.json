@@ -1,0 +1,19 @@
+{
+  "name": "한국어",
+  "skip": "본문으로 건너뛰기",
+  "site": "사이트",
+  "home": "홈",
+  "guide": "가이드",
+  "privacy": "개인정보",
+  "links": "프로젝트 링크",
+  "store": "Chrome 웹 스토어",
+  "releases": "릴리스",
+  "news": "새로운 소식",
+  "source": "소스 코드",
+  "feedback": "의견 보내기",
+  "policy": "개인정보처리방침",
+  "languages": "다른 언어",
+  "about": "GGTranslate는 독립 프로젝트예요. Twitch, Google, Mozilla와 제휴 관계가 없고, 보증이나 후원도 받지 않아요. Twitch는 Twitch Interactive, Inc.의 상표이고, Google 번역은 Google LLC의 상표예요.",
+  "add": "Chrome에 추가",
+  "preview": "GGTranslate: 일본어 채팅 메시지와 그 옆에 표시된 영어 번역."
+}

@@ -59,6 +59,7 @@ Use lower case, with hyphens between words. Never put a person’s name or usern
 | Website home page | `website` | `referral` | `home` |
 | Installation guide | `website` | `referral` | `install-guide` |
 | Bottom of every website page | `website` | `referral` | `footer` |
+| Page in another language, such as Spanish | `website` | `referral` | `page-es`, `page-pt-br`, `page-de`, `page-fr`, `page-ja`, `page-ko` |
 | Page that opens after GGTranslate is removed | `website` | `referral` | `goodbye` |
 
 The website’s description for search engines keeps the plain address. `tests/site.test.js` checks all of these.

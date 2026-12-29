@@ -1,0 +1,19 @@
+{
+  "name": "日本語",
+  "skip": "本文へスキップ",
+  "site": "サイト",
+  "home": "ホーム",
+  "guide": "ガイド",
+  "privacy": "プライバシー",
+  "links": "プロジェクトのリンク",
+  "store": "Chrome ウェブストア",
+  "releases": "リリース",
+  "news": "更新情報",
+  "source": "ソースコード",
+  "feedback": "フィードバック",
+  "policy": "プライバシーポリシー",
+  "languages": "ほかの言語",
+  "about": "GGTranslateは独立したプロジェクトです。Twitch、Google、Mozillaとの提携関係はなく、承認や後援も受けていません。TwitchはTwitch Interactive, Inc.の商標です。Google 翻訳はGoogle LLCの商標です。",
+  "add": "Chrome に追加",
+  "preview": "GGTranslate: 日本語のチャットメッセージと、その横に表示された英語の翻訳。"
+}

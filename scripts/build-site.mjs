@@ -1,6 +1,6 @@
 // Builds the website into site-dist/: the home page (site/home.html and site/home/), the feedback
-// pages, the guide (site/guide/*.md) with its search, and the privacy page from PRIVACY.md, so the
-// policy is only written once.
+// pages, the guide (site/guide/*.md) with its search, one page in each other language
+// (site/languages/), and the privacy page from PRIVACY.md, so the policy is only written once.
 // Published by .github/workflows/pages.yml. Nothing needs installing.
 //
 // A link or picture that goes nowhere stops the build, so a small edit can't publish a broken page.
@@ -44,8 +44,18 @@ function sendLinks(about, issue, removed, file) {
   return `<p class="send">${issue && `<a class="button primary" href="${escapeHtml(github)}">Open an issue on GitHub</a>`}<a class="button" href="${escapeHtml(form)}">Send it without an account</a></p>`;
 }
 
-const head = ({ title, summary, base, path, style = 'style.css', extra = '' }) => `<!doctype html>
-<html lang="en">
+// Words around the page in each language, by language tag. The page itself is in the .md file beside them.
+const LANGUAGE_FILES = join(ROOT, 'site/languages');
+const WORDS = Object.fromEntries(readdirSync(LANGUAGE_FILES).filter((name) => name.endsWith('.json')).map((name) => [name.slice(0, -5), JSON.parse(readFileSync(join(LANGUAGE_FILES, name), 'utf8'))]));
+const TAGS = Object.keys(WORDS).filter((tag) => tag !== 'en').sort((a, b) => WORDS[a].name.localeCompare(WORDS[b].name, 'en'));
+const folderOf = (tag) => (tag === 'en' ? '' : `${tag.toLowerCase()}/`);
+// The same page in each language, so a search engine can show people their own.
+const SAME_PAGE = 'guide/translate-twitch-chat.html';
+const sameInOthers = () => ['x-default', 'en', ...TAGS].map((tag) =>
+  `\n  <link rel="alternate" hreflang="${tag}" href="${SITE}${WORDS[tag] && tag !== 'en' ? folderOf(tag) : SAME_PAGE}">`).join('');
+
+const head = ({ title, summary, base, path, lang = 'en', style = 'style.css', extra = '' }) => `<!doctype html>
+<html lang="${lang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -63,8 +73,8 @@ const head = ({ title, summary, base, path, style = 'style.css', extra = '' }) =
   <meta property="og:image" content="${SITE}social.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="GGTranslate: a Japanese chat message with its English translation beside it.">
-  <meta name="twitter:card" content="summary_large_image">${extra}
+  <meta property="og:image:alt" content="${escapeHtml(WORDS[lang].preview)}">
+  <meta name="twitter:card" content="summary_large_image">${path === SAME_PAGE || lang !== 'en' ? sameInOthers() : ''}${extra}
 </head>`;
 
 // Search titles and descriptions sit in a comment on a page's first line: <!-- title | description -->.
@@ -94,22 +104,45 @@ const about = (summary) => JSON.stringify({
   sameAs: [REPOSITORY, STORE]
 }).replace(/</g, '\\u003c');
 
-const header = (base, current) => `  <a class="skip" href="#main">Skip to content</a>
+const header = (base, current, lang = 'en') => {
+  const words = WORDS[lang];
+  return `  <a class="skip" href="#main">${words.skip}</a>
   <header class="top">
     <a class="brand" href="${base || './'}"><img src="${base}icon48.png" width="32" height="32" alt=""><span>GGTranslate</span></a>
-    <nav aria-label="Site"><a href="${base || './'}">Home</a>${[['guide/', 'Guide'], ['privacy.html', 'Privacy']].map(([to, name]) =>
-    `<a class="keep" href="${base}${to}"${name === current ? ' aria-current="true"' : ''}>${name}</a>`).join('')}<a href="${REPOSITORY}">GitHub</a></nav>
+    <nav aria-label="${words.site}"><a href="${base || './'}">${words.home}</a>${[['guide/', 'guide'], ['privacy.html', 'privacy']].map(([to, name]) =>
+    `<a class="keep" href="${base}${to}"${name === current ? ' aria-current="true"' : ''}>${words[name]}</a>`).join('')}<a href="${REPOSITORY}">GitHub</a></nav>
   </header>`;
+};
 
-const footer = (base) => `  <footer class="bottom">
-    <nav aria-label="Project links"><a href="${escapeHtml(storeLink('footer'))}">Chrome Web Store</a><a href="${base}guide/">Guide</a><a href="${REPOSITORY}/releases">Releases</a><a href="${REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a><a href="${REPOSITORY}">Source code</a><a href="${base}feedback.html">Feedback</a><a href="${base}privacy.html">Privacy policy</a></nav>
-    <p>GGTranslate is an independent project. It is not affiliated with, endorsed by or sponsored by Twitch, Google or Mozilla. Twitch is a trademark of Twitch Interactive, Inc. Google Translate is a trademark of Google LLC.</p>
+const footer = (base, lang = 'en') => {
+  const words = WORDS[lang];
+  const links = [[storeLink('footer'), 'store'], [`${base}guide/`, 'guide'], [`${REPOSITORY}/releases`, 'releases'], [`${base}guide/whats-new.html`, 'news'],
+    [REPOSITORY, 'source'], [`${base}feedback.html`, 'feedback'], [`${base}privacy.html`, 'policy']];
+  return `  <footer class="bottom">
+    <nav aria-label="${words.links}">${links.map(([to, name]) => `<a href="${escapeHtml(to)}">${words[name]}</a>`).join('')}</nav>
+    <nav aria-label="${words.languages}">${['en', ...TAGS].filter((tag) => tag !== lang).map((tag) =>
+    `<a href="${base}${folderOf(tag) || (base ? '' : './')}" lang="${tag}" hreflang="${tag}">${WORDS[tag].name}</a>`).join('')}</nav>
+    <p>${escapeHtml(words.about)}</p>
   </footer>
 </body>
 </html>
 `;
+};
 
 const address = (page) => (page === 'index' ? './' : `${page}.html`);
+
+// The "What's new" page shows the newest versions from CHANGELOG.md, so they're only written once.
+const VERSIONS_SHOWN = 8;
+function newestVersions() {
+  const versions = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8').replace(/\r\n/g, '\n').split(/^(?=## \[)/m).slice(1, VERSIONS_SHOWN + 1);
+  return versions.map((version) => version
+    .replace(/^## \[([\d.]+)\] - (.+)/, (_, number, when) => {
+      const date = /^\d{4}-\d\d-\d\d$/.test(when) && new Date(when).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+      return `## ${number} · ${date || when}`;
+    })
+    .replace(/^### (.+)/gm, '**$1**')
+    .replace(/\]\((?!https:)([^)]+)\)/g, `](${REPOSITORY}/blob/main/$1)`).trim()).join('\n\n');
+}
 
 function buildGuide(source, out) {
   const files = readdirSync(source);
@@ -143,7 +176,7 @@ function buildGuide(source, out) {
     };
     const file = `site/guide/${page}.md`;
     const search = searchText(readFileSync(join(source, `${page}.md`), 'utf8'), file);
-    return [page, { search, ...renderMarkdown(search.body, { file, link, image }) }];
+    return [page, { search, ...renderMarkdown(search.body.replace('<!-- changelog -->', newestVersions), { file, link, image }) }];
   }));
   for (const { to, id, fail } of links) {
     if (!pages.has(to)) fail(`There’s no page ${to}.md.`);
@@ -170,7 +203,7 @@ function buildGuide(source, out) {
       extra: '\n  <link rel="stylesheet" href="guide.css">\n  <script src="guide.js" defer></script>'
     })}
 <body class="guide-page">
-${header('../', 'Guide')}
+${header('../', 'guide')}
   <div class="guide">
     <div class="side">
       <form class="search" role="search" hidden>
@@ -201,6 +234,36 @@ ${footer('../')}`);
   return order;
 }
 
+// One page in each other language. The rest of the website is in English.
+function buildLanguages(out) {
+  for (const tag of TAGS) {
+    const file = `site/languages/${tag}.md`;
+    const picture = `chat-${tag}.webp`;
+    const { title, summary, body } = searchText(readFileSync(join(ROOT, file), 'utf8'), file);
+    const page = renderMarkdown(body, {
+      file,
+      // Links are "store", a page on this website such as guide/typing.html, or a full address.
+      link: (href) => (href === 'store' ? storeLink(`page-${tag.toLowerCase()}`) : /^(?:https:|#)/.test(href) ? href : `../${href}`),
+      image: ({ src, alt }, fail) => {
+        if (src !== `images/${picture}`) fail(`The picture for this page is images/${picture}.`);
+        const { width, height } = webpSize(readFileSync(join(LANGUAGE_FILES, 'images', picture)));
+        return `<img src="${picture}" alt="${escapeHtml(alt)}" width="${Math.round(width / 2)}" height="${Math.round(height / 2)}">`;
+      }
+    });
+    const target = join(out, folderOf(tag));
+    mkdirSync(target);
+    cpSync(join(LANGUAGE_FILES, 'images', picture), join(target, picture));
+    writeFileSync(join(target, 'index.html'), `${head({ title, summary, base: '../', path: folderOf(tag), lang: tag, extra: '\n  <link rel="stylesheet" href="../guide/guide.css">' })}
+<body class="guide-page">
+${header('../', '', tag)}
+  <main id="main" class="guide policy"><article>
+    <h1>${escapeHtml(page.title)}</h1>
+${page.html.replace('</p>', () => `</p>\n<p><a class="button primary" href="${escapeHtml(storeLink(`page-${tag.toLowerCase()}`))}">${escapeHtml(WORDS[tag].add)}</a></p>`)}
+  </article></main>
+${footer('../', tag)}`);
+  }
+}
+
 function buildPrivacy(out) {
   // Files in the repository are linked there. Everything else is a full address.
   const { html, summary } = renderMarkdown(readFileSync(join(ROOT, 'PRIVACY.md'), 'utf8'), {
@@ -208,7 +271,7 @@ function buildPrivacy(out) {
   });
   writeFileSync(join(out, 'privacy.html'), `${head({ title: 'GGTranslate privacy policy', summary, base: '', path: 'privacy.html', extra: '\n  <link rel="stylesheet" href="guide/guide.css">' })}
 <body class="guide-page">
-${header('', 'Privacy')}
+${header('', 'privacy')}
   <main id="main" class="guide policy"><article>
     <h1>Privacy policy</h1>
 ${html}
@@ -268,8 +331,9 @@ export function buildSite(out) {
   buildPrivacy(out);
   buildFeedback(out, 'feedback', false);
   buildFeedback(out, 'goodbye', true);
+  buildLanguages(out);
   const guide = buildGuide(join(ROOT, 'site/guide'), out);
-  const addresses = ['', ...guide.map((page) => (page === 'index' ? 'guide/' : `guide/${page}.html`)), 'feedback.html', 'privacy.html'];
+  const addresses = ['', ...TAGS.map(folderOf), ...guide.map((page) => (page === 'index' ? 'guide/' : `guide/${page}.html`)), 'feedback.html', 'privacy.html'];
   writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${addresses.map((path) => `  <url><loc>${SITE}${path}</loc></url>`).join('\n')}

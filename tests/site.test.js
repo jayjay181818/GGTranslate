@@ -7,6 +7,7 @@ const vm = require('node:vm');
 
 const SITE = 'https://jayjay181818.github.io/GGTranslate/';
 const OWNERSHIP = 'googled684daa5b49473e6.html';
+const OTHERS = ['de', 'es', 'fr', 'ja', 'ko', 'pt-br'];
 let build;
 let out;
 let pages;
@@ -48,7 +49,7 @@ test('every link and file on the website exists', () => {
 
 test('the website loads nothing from anywhere else', () => {
   for (const { name, html } of pages) {
-    const loaded = [...html.matchAll(/<(?:script|img|iframe|link(?! rel="canonical"))\b[^>]*?\s(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
+    const loaded = [...html.matchAll(/<(?:script|img|iframe|link(?! rel="(?:canonical|alternate)"))\b[^>]*?\s(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
     assert.ok(loaded.length);
     for (const src of loaded) assert.doesNotMatch(src, /^(?:[a-z]+:|\/\/)/i, name);
   }
@@ -109,7 +110,9 @@ test('each page has its own search title, description and link preview', () => {
       seen.add(words);
     }
     assert.ok(title.length <= 65, `${name}: “${title}” is too long for a search result`);
-    if (name !== 'privacy.html') assert.ok(description.length >= 100 && description.length <= 160, `${name}: the description has ${description.length} characters`);
+    // Japanese and Korean say as much in fewer characters.
+    const [least, most] = /^(?:ja|ko)\//.test(name) ? [50, 130] : [100, 160];
+    if (name !== 'privacy.html') assert.ok(description.length >= least && description.length <= most, `${name}: the description has ${description.length} characters`);
     assert.equal(text(html, /<meta property="og:title" content="([^"]+)">/), title, name);
     assert.equal(text(html, /<meta property="og:url" content="([^"]+)">/), text(html, /<link rel="canonical" href="([^"]+)">/), name);
   }
@@ -121,6 +124,36 @@ test('the sitemap lists every page once, at the address the page gives itself', 
   const [hidden, shown] = [true, false].map((state) => pages.filter(({ html }) => html.includes('<meta name="robots" content="noindex">') === state));
   assert.deepEqual(hidden.map(({ name }) => name), ['goodbye.html']);
   assert.deepEqual([...listed].sort(), shown.map(({ html }) => text(html, /<link rel="canonical" href="([^"]+)">/)).sort());
+});
+
+test('each other language has one page, and search engines can find the same page in every language', () => {
+  const tagOf = (html) => text(html, /<html lang="([\w-]+)">/);
+  assert.deepEqual(pages.filter(({ html }) => tagOf(html) !== 'en').map(({ name }) => name).sort(), OTHERS.map((tag) => `${tag}/index.html`));
+  const same = pages.filter(({ html }) => html.includes('rel="alternate"'));
+  assert.equal(same.length, OTHERS.length + 1);
+  const expected = same.map(({ html }) => [tagOf(html), text(html, /<link rel="canonical" href="([^"]+)">/)]);
+  const english = expected.find(([tag]) => tag === 'en')[1];
+  for (const { name, html } of same) {
+    const listed = [...html.matchAll(/<link rel="alternate" hreflang="([\w-]+)" href="([^"]+)">/g)].map((match) => match.slice(1));
+    assert.deepEqual(listed.sort(), [['x-default', english], ...expected].sort(), name);
+  }
+  // Every page lists the other languages at the bottom, each in its own words.
+  for (const { name, html } of pages) assert.equal((html.match(/<a href="[^"]*" lang="[\w-]+" hreflang=/g) || []).length, OTHERS.length, name);
+  const words = fs.readdirSync(path.join(__dirname, '../site/languages')).filter((name) => name.endsWith('.json'))
+    .map((name) => JSON.parse(fs.readFileSync(path.join(__dirname, '../site/languages', name), 'utf8')));
+  assert.equal(words.length, OTHERS.length + 1);
+  for (const one of words) {
+    assert.deepEqual(Object.keys(one), Object.keys(words[0]));
+    assert.ok(Object.values(one).every((value) => value.trim()));
+  }
+});
+
+test('the newest versions on the website come from the changelog', () => {
+  const html = pages.find((page) => page.name === 'guide/whats-new.html').html;
+  const versions = [...extensionFile('CHANGELOG.md').matchAll(/^## \[([\d.]+)\]/gm)].map((match) => match[1]);
+  const shown = [...html.matchAll(/<h2 id="[^"]+">([\d.]+) · /g)].map((match) => match[1]);
+  assert.ok(shown.length > 5);
+  assert.deepEqual(shown, versions.slice(0, shown.length));
 });
 
 test('the file that proves ownership to Google Search Console is published unchanged', () => {
@@ -147,7 +180,7 @@ test('links to the store say which page they are on, the same for everyone', () 
   });
   const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   assert.deepEqual(labels(read('README.md')), Array(2).fill('github referral readme'));
-  const own = { 'index.html': Array(2).fill('website referral home'), 'guide/install.html': ['website referral install-guide'], 'goodbye.html': ['website referral goodbye'] };
+  const own = { ...Object.fromEntries(OTHERS.map((tag) => [`${tag}/index.html`, Array(2).fill(`website referral page-${tag}`)])), 'index.html': Array(2).fill('website referral home'), 'guide/install.html': ['website referral install-guide'], 'goodbye.html': ['website referral goodbye'] };
   for (const { name, html } of pages) {
     // The description for search engines keeps the plain address.
     const shown = html.replace(/<script type="application\/ld\+json">.+?<\/script>/, '');
