@@ -2,7 +2,7 @@
 
 **Read Twitch chat in your own language.** GGTranslate is a free, open-source Twitch chat translator for Chrome, Helium and other Chromium browsers. Translations appear beside each message in live chat, 7TV chat and video replays.
 
-**[Add to Chrome](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg)** · [Website](https://jayjay181818.github.io/GGTranslate/) · [Guide](https://jayjay181818.github.io/GGTranslate/guide/) · [Releases](https://github.com/jayjay181818/GGTranslate/releases/latest)
+**[Add to Chrome](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg?utm_source=github&utm_medium=referral&utm_campaign=readme)** · [Website](https://jayjay181818.github.io/GGTranslate/) · [Guide](https://jayjay181818.github.io/GGTranslate/guide/) · [Releases](https://github.com/jayjay181818/GGTranslate/releases/latest)
 
 ![Twitch-style chat with pink translations beside messages in Japanese, Korean, Spanish and Russian](docs/images/1-chat.png)
 
@@ -18,7 +18,7 @@ The GG is gaming slang, as in “good game”.
 
 ## Install
 
-1. Open [GGTranslate in the Chrome Web Store](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg) and choose **Add to Chrome**.
+1. Open [GGTranslate in the Chrome Web Store](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg?utm_source=github&utm_medium=referral&utm_campaign=readme) and choose **Add to Chrome**.
 2. Settings open by themselves. Choose whether chat can be sent online, then refresh your Twitch tabs.
 
 The store copy updates by itself. Google checks each update first, so the store can be a version behind the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest).
@@ -55,7 +55,9 @@ The [guide](https://jayjay181818.github.io/GGTranslate/guide/) covers each engin
 
 ## Privacy
 
-There is no GGTranslate server, account or tracking. Online translation needs your agreement first, and messages only go to the engines you use. GGTranslate never posts in chat. Usernames are not added to them, and your API keys stay in your browser. Read the [privacy policy](PRIVACY.md) for exactly what is sent where.
+There is no GGTranslate server or account, and the extension contains no analytics or tracking. Online translation needs your agreement first, and messages only go to the engines you use. Usernames are not added to them, and your API keys stay in your browser. GGTranslate never posts in chat. Read the [privacy policy](PRIVACY.md) for exactly what is sent where.
+
+Google shows the developer totals for visits to the Chrome Web Store page and installs. These never include your chat or how you use GGTranslate. See [what those statistics show](docs/store-statistics.md).
 
 ## Open source, nothing to hide
 

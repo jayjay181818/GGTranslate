@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+These changes are to the documentation and website. The extension is the same as 0.12.0.
+
+### Changed
+- The privacy policy now explains the totals Google shows the developer about the Chrome Web Store page, the labels on store links, and what GitHub records. The extension still contains no analytics or tracking.
+- Links to the Chrome Web Store say which page they were on, in the same way for everyone. See [Chrome Web Store statistics](docs/store-statistics.md).
+
 ## [0.12.0] - 2026-12-28
 
 ### Added

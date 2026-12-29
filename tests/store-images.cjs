@@ -44,7 +44,7 @@ const openPage = (question) => `<!DOCTYPE html><meta charset="utf-8"><style>${st
   li b{display:block;font-weight:650} li span{color:#c3c0ce;font-size:19px} img{margin-top:26px;border:1px solid #303039} code{color:#ff8cc4;font:600 20px Consolas,monospace}</style>
   <div><h1>Open source.<br>Nothing to hide.</h1><p>Every line of code is public under the MIT licence. Read it, check it or change it.</p>
   <p style="margin-top:22px"><code>github.com/jayjay181818/<wbr>GGTranslate</code></p></div>
-  <div><ul><li><b>No account, server, adverts or tracking</b><span>The developer never receives your chat.</span></li>
+  <div><ul><li><b>No account, server or adverts</b><span>No tracking in the extension. The developer never receives your chat.</span></li>
   <li><b>Never posts in chat</b><span>Only you can send a message.</span></li>
   <li><b>Asks before anything goes online</b><span>This is the first thing you see:</span></li></ul><img src="data:image/png;base64,${question}" alt=""></div>`;
 

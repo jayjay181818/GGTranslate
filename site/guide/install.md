@@ -5,7 +5,7 @@ GGTranslate works in Chrome, Helium and other Chromium browsers on a computer. T
 
 ## Install
 
-1. Open [GGTranslate in the Chrome Web Store](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg) and choose **Add to Chrome**.
+1. Open [GGTranslate in the Chrome Web Store](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg?utm_source=website&utm_medium=referral&utm_campaign=install-guide) and choose **Add to Chrome**.
 2. Settings open by themselves. Answer the question about online translation.
 3. Refresh any Twitch tabs you already had open.
 

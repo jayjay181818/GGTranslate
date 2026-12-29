@@ -12,6 +12,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://jayjay181818.github.io/GGTranslate/';
 const REPOSITORY = 'https://github.com/jayjay181818/GGTranslate';
 const STORE = 'https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg';
+// Tells the store's statistics which page a link was on. See docs/store-statistics.md.
+const storeLink = (campaign) => `${STORE}?utm_source=website&utm_medium=referral&utm_campaign=${campaign}`;
 const COPIED = ['icons/icon48.png', 'icons/icon128.png', 'site/guide/images/correct.webp', 'site/guide/images/question.webp', 'docs/images/social.png'];
 
 /** A .webp picture's size in pixels, from its header. */
@@ -82,7 +84,7 @@ const header = (base, current) => `  <a class="skip" href="#main">Skip to conten
   </header>`;
 
 const footer = (base) => `  <footer class="bottom">
-    <nav aria-label="Project links"><a href="${STORE}">Chrome Web Store</a><a href="${base}guide/">Guide</a><a href="${REPOSITORY}/releases">Releases</a><a href="${REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a><a href="${REPOSITORY}">Source code</a><a href="${REPOSITORY}/issues">Report an issue</a><a href="${base}privacy.html">Privacy policy</a></nav>
+    <nav aria-label="Project links"><a href="${escapeHtml(storeLink('footer'))}">Chrome Web Store</a><a href="${base}guide/">Guide</a><a href="${REPOSITORY}/releases">Releases</a><a href="${REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a><a href="${REPOSITORY}">Source code</a><a href="${REPOSITORY}/issues">Report an issue</a><a href="${base}privacy.html">Privacy policy</a></nav>
     <p>GGTranslate is an independent project. It is not affiliated with, endorsed by or sponsored by Twitch, Google or Mozilla. Twitch is a trademark of Twitch Interactive, Inc. Google Translate is a trademark of Google LLC.</p>
   </footer>
 </body>

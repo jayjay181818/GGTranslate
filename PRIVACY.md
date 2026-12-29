@@ -1,8 +1,10 @@
 # GGTranslate privacy policy
 
-Last updated: 28 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0.
+Last updated: 29 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0.
 
-GGTranslate translates Twitch chat in your browser. There is no GGTranslate server and no account. The developer does not receive, collect or sell any of your data. There are no analytics, adverts or tracking.
+GGTranslate translates Twitch chat in your browser. There is no GGTranslate server and no account. The developer does not receive, collect or sell your chat, what you type, your settings or information about how you use GGTranslate. The extension contains no analytics, adverts or tracking.
+
+Google shows the developer totals for visits to the Chrome Web Store page and installs. [That part is explained below](#the-chrome-web-store-and-this-website).
 
 Some translation engines are online services run by other companies. When you use one, chat messages are sent to that company. This page explains what goes where.
 
@@ -54,6 +56,16 @@ GGTranslate never sends a chat message. It can put the translation in the chat b
 - Pressing **Download** under Offline packs gets files from Mozilla's public storage, hosted by Google at storage.googleapis.com. Access to that address is given up when the download ends.
 
 No chat is part of either download.
+
+## The Chrome Web Store and this website
+
+This part is about web pages, not the extension. None of it includes your chat, what you type, your keys, your settings or how you use GGTranslate.
+
+**The store page.** Google runs the Chrome Web Store and measures visits to it with Google Analytics. The developer has turned on Google’s reports for GGTranslate’s page. They show totals, such as how many people visited and how many installed GGTranslate, by country, type of device and the link they followed. Google removes identifiers, turns off reports about individual people and can hide small numbers. The store’s own dashboard also shows how many browsers have GGTranslate installed, by version, country, language and operating system. [Google’s privacy policy](https://policies.google.com/privacy) covers what Google itself keeps.
+
+**Links to the store.** Links in the README and on the website end in a label, such as `utm_source=github`. It says which page the link was on, and it is the same for everyone. [All the labels are listed here](docs/store-statistics.md).
+
+**The website and GitHub.** The website has no analytics, cookies or adverts. GitHub hosts it, and records visitors’ IP addresses for security. GitHub also shows the developer totals for visits to the project and downloads of each release. See [GitHub’s privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## What is stored
 

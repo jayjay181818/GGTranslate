@@ -92,9 +92,43 @@ test('the home page leads to the Chrome Web Store and describes the extension tr
   const html = pages.find((page) => page.name === 'index.html').html;
   const about = JSON.parse(text(html, /<script type="application\/ld\+json">(.+?)<\/script>/));
   assert.match(about.installUrl, /^https:\/\/chromewebstore\.google\.com\/detail\/ggtranslate\/[a-p]{32}$/);
-  assert.equal(text(html, /class="button primary" href="([^"]+)"/), about.installUrl);
+  assert.equal(text(html, /class="button primary" href="([^"?]+)/), about.installUrl);
   assert.equal(about.description, text(html, /<meta name="description" content="([^"]+)">/));
   assert.ok(!('aggregateRating' in about));
+});
+
+// The labels are explained in docs/store-statistics.md.
+test('links to the store say which page they are on, the same for everyone', () => {
+  const STORE = /https:\/\/chromewebstore\.google\.com\/detail\/[^\s"')<`]*/g;
+  const labels = (source) => (source.match(STORE) || []).map((link) => {
+    const { origin, pathname, searchParams } = new URL(link.replaceAll('&amp;', '&'));
+    assert.equal(origin + pathname, 'https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg');
+    assert.deepEqual([...searchParams.keys()], ['utm_source', 'utm_medium', 'utm_campaign'], link);
+    return [...searchParams.values()].join(' ');
+  });
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  assert.deepEqual(labels(read('README.md')), Array(2).fill('github referral readme'));
+  const own = { 'index.html': Array(2).fill('website referral home'), 'guide/install.html': ['website referral install-guide'] };
+  for (const { name, html } of pages) {
+    // The description for search engines keeps the plain address.
+    const shown = html.replace(/<script type="application\/ld\+json">.+?<\/script>/, '');
+    assert.deepEqual(labels(shown), [...(own[name] || []), 'website referral footer'], name);
+  }
+  const ready = labels(read('docs/store-statistics.md'));
+  assert.ok(ready.length > 10);
+  assert.equal(new Set(ready).size, ready.length);
+  for (const label of ready) assert.match(label, /^[a-z0-9-]+ (?:referral|social|video|email) [a-z0-9-]+$/);
+});
+
+test('neither the extension nor the website contains analytics', () => {
+  const root = path.join(__dirname, '..');
+  const extension = fs.readdirSync(root).filter((name) => /\.(?:js|html|json)$/.test(name));
+  assert.ok(extension.includes('background.js') && extension.includes('manifest.json'));
+  const sources = [...extension.map((name) => [name, fs.readFileSync(path.join(root, name), 'utf8')]), ...pages.map(({ name, html }) => [name, html]),
+    ['guide.js', fs.readFileSync(path.join(out, 'guide/guide.js'), 'utf8')]];
+  for (const [name, source] of sources) {
+    assert.doesNotMatch(source, /google-analytics\.com|googletagmanager|\bgtag\b|\bdataLayer\b|sendBeacon|measurement_id/i, name);
+  }
 });
 
 test('the store summary fits', () => {
