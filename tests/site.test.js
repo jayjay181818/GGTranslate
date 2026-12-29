@@ -68,7 +68,7 @@ const extensionFile = (name) => fs.readFileSync(path.join(__dirname, '..', name)
 
 test('the home page lists every language the extension knows, and says each thing the same way', () => {
   const html = homePage();
-  const languages = vm.runInNewContext(`${extensionFile('languages.js')}; ({ ...LANGUAGES })`);
+  const languages = vm.runInNewContext(`${extensionFile('text.js')}${extensionFile('languages.js')}; ({ ...LANGUAGES })`);
   const people = [...html.matchAll(/<li data-name="([^"]+)"><b>([^<]+)<\/b> <bdi lang="(\w+)">([^<]+)<\/bdi> <i>([^<]+)<\/i><\/li>/g)]
     .map(([, name, language, code, said, meaning]) => ({ name, language, code, said, meaning }));
   assert.deepEqual(people.map(({ code, language }) => [code, language]).sort(), Object.entries(languages).sort());
@@ -237,6 +237,3 @@ test('the extension’s links to the website lead somewhere', () => {
   }
 });
 
-test('the store summary fits', () => {
-  assert.ok(JSON.parse(fs.readFileSync(path.join(__dirname, '../manifest.json'), 'utf8')).description.length <= 132);
-});

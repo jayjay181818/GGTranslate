@@ -11,7 +11,7 @@ A Twitch não traduz o chat para você. Com o GGTranslate, uma extensão de nave
 2. As configurações abrem sozinhas. Escolha se o chat pode ser enviado online para ser traduzido.
 3. Abra um canal da Twitch ou recarregue a página se ele já estava aberto.
 
-No começo, o GGTranslate traduz para o inglês, e os menus dele ainda estão em inglês. Clique no ícone dele na barra de ferramentas e escolha português (**Portuguese**) em **Translate into**. Você só precisa fazer isso uma vez.
+Se o seu navegador está em português do Brasil, os menus do GGTranslate também ficam em português, e ele já começa traduzindo para o português. Você pode mudar o idioma pelo ícone na barra de ferramentas.
 
 ## O que ele faz
 

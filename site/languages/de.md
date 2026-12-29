@@ -11,7 +11,7 @@ Twitch übersetzt den Chat nicht für dich. Mit GGTranslate, einer kostenlosen B
 2. Die Einstellungen öffnen sich von selbst. Entscheide, ob der Chat zum Übersetzen online gesendet werden darf.
 3. Öffne einen Twitch-Kanal, oder lade ihn neu, wenn er schon offen war.
 
-GGTranslate übersetzt am Anfang ins Englische, und seine Menüs sind noch auf Englisch. Klick auf sein Symbol in der Symbolleiste und wähl unter **Translate into** Deutsch (**German**) aus. Das merkt es sich.
+Ist dein Browser auf Deutsch eingestellt, sind auch die Menüs von GGTranslate auf Deutsch, und es übersetzt von Anfang an ins Deutsche. Die Sprache kannst du über das Symbol in der Symbolleiste ändern.
 
 ## Das kann GGTranslate
 

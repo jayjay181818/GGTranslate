@@ -11,7 +11,7 @@ Twitch no te traduce el chat. Con GGTranslate, una extensión gratuita para el n
 2. La configuración se abre sola. Elige si el chat se puede enviar por internet para traducirlo.
 3. Abre un canal de Twitch, o recárgalo si ya lo tenías abierto.
 
-Al principio, GGTranslate traduce al inglés, y sus menús todavía están en inglés. Haz clic en su icono en la barra de herramientas y elige español (**Spanish**) en **Translate into**. Solo hace falta una vez.
+Si tu navegador está en español, los menús de GGTranslate también, y traduce al español desde el principio. Puedes cambiar el idioma desde su icono en la barra de herramientas.
 
 ## Qué hace
 

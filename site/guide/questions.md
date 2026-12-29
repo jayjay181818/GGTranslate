@@ -37,7 +37,7 @@ That depends on the engine you choose. [On-device translation](on-device.md) and
 
 You can translate into any of 45 languages, including Spanish, Portuguese, German, French, Japanese, Korean, Chinese and Russian. [Offline packs](offline-packs.md) only translate into English.
 
-GGTranslate’s own menus are in English.
+GGTranslate’s own menus are in English, Spanish, Brazilian Portuguese, German, French, Japanese and Korean. They follow your browser’s language.
 
 ## Why wasn’t a message translated?
 
