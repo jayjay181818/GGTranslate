@@ -1,5 +1,6 @@
-// Builds the website into site-dist/: the home page (site/), the guide (site/guide/*.md) with its
-// search, and the privacy page from PRIVACY.md, so the policy is only written once.
+// Builds the website into site-dist/: the home and feedback pages (site/), the guide
+// (site/guide/*.md) with its search, and the privacy page from PRIVACY.md, so the policy is only
+// written once.
 // Published by .github/workflows/pages.yml. Nothing needs installing.
 //
 // A link or picture that goes nowhere stops the build, so a small edit can't publish a broken page.
@@ -14,6 +15,11 @@ const REPOSITORY = 'https://github.com/jayjay181818/GGTranslate';
 const STORE = 'https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg';
 // Tells the store's statistics which page a link was on. See docs/store-statistics.md.
 const storeLink = (campaign) => `${STORE}?utm_source=website&utm_medium=referral&utm_campaign=${campaign}`;
+// A Google Form that asks for no name, email address or sign-in. It fills in a choice from the
+// address only if the words match one of its own exactly.
+const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdmyAQ9crrBdl2LvsYg2UGRN1z85gDpDV_nnLfroH_xnNxYfw/viewform';
+const TOPICS = ['Something didn’t work', 'Poor translations', 'Something was missing, or I have an idea', 'Hard to set up',
+  'Slow, or it kept pausing', 'Privacy', 'I don’t need it any more'];
 const COPIED = ['icons/icon48.png', 'icons/icon128.png', 'site/guide/images/correct.webp', 'site/guide/images/question.webp', 'docs/images/social.png'];
 
 /** A .webp picture's size in pixels, from its header. */
@@ -24,6 +30,15 @@ export function webpSize(bytes) {
   if (kind === 'VP8 ') return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
   if (kind === 'VP8L') { const bits = bytes.readUInt32LE(21); return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 }; }
   return null;
+}
+
+// Two ways to send feedback: a GitHub issue, or the form. Both start with what it's about.
+function sendLinks(about, issue, removed, file) {
+  if (!TOPICS.includes(about) || !['problem', 'idea', ''].includes(issue)) throw new Error(`${file}: The form has no “${about}”, or there’s no ${issue} issue form.`);
+  const query = (values) => new URLSearchParams(values).toString().replaceAll('+', '%20');
+  const github = `${REPOSITORY}/issues/new?${query({ template: `${issue}.yml`, ...(removed && { what: `${about}. I removed GGTranslate because ` }) })}`;
+  const form = `${FORM}?${query({ usp: 'pp_url', 'entry.1821433036': about, ...(removed && { 'entry.1882094028': 'Yes' }) })}`;
+  return `<p class="send">${issue && `<a class="button primary" href="${escapeHtml(github)}">Open an issue on GitHub</a>`}<a class="button" href="${escapeHtml(form)}">Send it without an account</a></p>`;
 }
 
 const head = ({ title, summary, base, path, extra = '' }) => `<!doctype html>
@@ -84,7 +99,7 @@ const header = (base, current) => `  <a class="skip" href="#main">Skip to conten
   </header>`;
 
 const footer = (base) => `  <footer class="bottom">
-    <nav aria-label="Project links"><a href="${escapeHtml(storeLink('footer'))}">Chrome Web Store</a><a href="${base}guide/">Guide</a><a href="${REPOSITORY}/releases">Releases</a><a href="${REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a><a href="${REPOSITORY}">Source code</a><a href="${REPOSITORY}/issues">Report an issue</a><a href="${base}privacy.html">Privacy policy</a></nav>
+    <nav aria-label="Project links"><a href="${escapeHtml(storeLink('footer'))}">Chrome Web Store</a><a href="${base}guide/">Guide</a><a href="${REPOSITORY}/releases">Releases</a><a href="${REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a><a href="${REPOSITORY}">Source code</a><a href="${base}feedback.html">Feedback</a><a href="${base}privacy.html">Privacy policy</a></nav>
     <p>GGTranslate is an independent project. It is not affiliated with, endorsed by or sponsored by Twitch, Google or Mozilla. Twitch is a trademark of Twitch Interactive, Inc. Google Translate is a trademark of Google LLC.</p>
   </footer>
 </body>
@@ -198,6 +213,20 @@ ${html}
 ${footer('')}`);
 }
 
+// The page after removal is left out of search results: it only makes sense at that moment.
+function buildFeedback(out, name, removed) {
+  const file = `site/${name}.html`;
+  const { title, summary, body } = searchText(readFileSync(join(ROOT, file), 'utf8'), file);
+  const page = body.split('<!-- page -->\n')[1].trimEnd()
+    .replace(/<!-- send: ([^|]+?) \| ?(\w*) ?-->/g, (_, about, issue) => sendLinks(about, issue, removed, file))
+    .replace('<!-- ways -->', '<p class="fine ways">GitHub needs an account. Issues are public, and you can get an answer. The form is a Google Form that asks for no name, email address or sign-in, so the developer can’t reply.</p>');
+  writeFileSync(join(out, `${name}.html`), `${head({ title, summary, base: '', path: `${name}.html`, extra: removed ? '\n  <meta name="robots" content="noindex">' : '' })}
+<body>
+${header('', '')}
+${page}
+${footer('')}`);
+}
+
 /** Builds the whole website into `out`, replacing what's there. Returns how many pages the guide has. */
 export function buildSite(out) {
   rmSync(out, { recursive: true, force: true });
@@ -212,8 +241,10 @@ ${header('', 'Home')}
 ${body.split('<!-- page -->\n')[1].trimEnd()}
 ${footer('')}`);
   buildPrivacy(out);
+  buildFeedback(out, 'feedback', false);
+  buildFeedback(out, 'goodbye', true);
   const guide = buildGuide(join(ROOT, 'site/guide'), out);
-  const addresses = ['', ...guide.map((page) => (page === 'index' ? 'guide/' : `guide/${page}.html`)), 'privacy.html'];
+  const addresses = ['', ...guide.map((page) => (page === 'index' ? 'guide/' : `guide/${page}.html`)), 'feedback.html', 'privacy.html'];
   writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${addresses.map((path) => `  <url><loc>${SITE}${path}</loc></url>`).join('\n')}
@@ -223,5 +254,5 @@ ${addresses.map((path) => `  <url><loc>${SITE}${path}</loc></url>`).join('\n')}
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  console.log(`Built the home page, the privacy policy and a guide of ${buildSite(join(ROOT, 'site-dist'))} pages into site-dist/`);
+  console.log(`Built the home page, the feedback pages, the privacy policy and a guide of ${buildSite(join(ROOT, 'site-dist'))} pages into site-dist/`);
 }

@@ -97,6 +97,7 @@ async function loadState() {
     stats = (await chrome.storage.session.get('engineStats').catch(() => ({}))).engineStats || {};
   }
   updateBadge();
+  updateGoodbye();
 }
 
 function effectiveSettings(saved = savedSettings, local = device) {
@@ -163,6 +164,21 @@ function updateBadge() {
   ]).catch(() => { badge = undefined; });
 }
 
+// When someone removes GGTranslate, the browser can open a page that asks why. Its address
+// is the same for everyone. Removing it must not go online for anyone who said no to that
+// or turned on Local only, so for them no page is set.
+const GOODBYE_PAGE = 'https://jayjay181818.github.io/GGTranslate/goodbye.html';
+let goodbye;
+function updateGoodbye() {
+  const page = device.onlineAllowed === true && !settings.offlineOnly ? GOODBYE_PAGE : '';
+  if (goodbye === page || !chrome.runtime.setUninstallURL) return;
+  goodbye = page;
+  chrome.runtime.setUninstallURL(page).catch((error) => {
+    goodbye = undefined;
+    console.warn('Could not set the page for after removal:', error);
+  });
+}
+
 function routeStatus() {
   if (!settings.enabled) return { state: 'off' };
   const checks = engineOrder(settings).map((engine) => ({ engine, problem: findProblem(engine, 1) }));
@@ -205,6 +221,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     else target[key] = changes[key].newValue;
   }
   settings = effectiveSettings();
+  updateGoodbye();
   settingsChanged(changes, changed, area);
 });
 

@@ -5,9 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.13.0] - 2026-12-29
 
-These changes are to the documentation and website. The extension is the same as 0.12.0.
+### Added
+- **Report a problem** and **Suggest a feature** in settings, and **Feedback** in the toolbar menu. You can use GitHub, or a short form that needs no account.
+- A page that asks what went wrong if you remove GGTranslate, with a likely fix for each reason. Its address is the same for everyone and says nothing about you. It doesn’t open if you said no to online translation or use **Local only**.
 
 ### Changed
 - The privacy policy now explains the totals Google shows the developer about the Chrome Web Store page, the labels on store links, and what GitHub records. The extension still contains no analytics or tracking.

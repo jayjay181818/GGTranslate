@@ -85,7 +85,10 @@ test('each page has its own search title, description and link preview', () => {
 
 test('the sitemap lists every page once, at the address the page gives itself', () => {
   const listed = [...fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-  assert.deepEqual([...listed].sort(), pages.map(({ html }) => text(html, /<link rel="canonical" href="([^"]+)">/)).sort());
+  // Only the page after removal stays out of search results.
+  const [hidden, shown] = [true, false].map((state) => pages.filter(({ html }) => html.includes('<meta name="robots" content="noindex">') === state));
+  assert.deepEqual(hidden.map(({ name }) => name), ['goodbye.html']);
+  assert.deepEqual([...listed].sort(), shown.map(({ html }) => text(html, /<link rel="canonical" href="([^"]+)">/)).sort());
 });
 
 test('the home page leads to the Chrome Web Store and describes the extension truthfully', () => {
@@ -108,7 +111,7 @@ test('links to the store say which page they are on, the same for everyone', () 
   });
   const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   assert.deepEqual(labels(read('README.md')), Array(2).fill('github referral readme'));
-  const own = { 'index.html': Array(2).fill('website referral home'), 'guide/install.html': ['website referral install-guide'] };
+  const own = { 'index.html': Array(2).fill('website referral home'), 'guide/install.html': ['website referral install-guide'], 'goodbye.html': ['website referral goodbye'] };
   for (const { name, html } of pages) {
     // The description for search engines keeps the plain address.
     const shown = html.replace(/<script type="application\/ld\+json">.+?<\/script>/, '');
@@ -128,6 +131,39 @@ test('neither the extension nor the website contains analytics', () => {
     ['guide.js', fs.readFileSync(path.join(out, 'guide/guide.js'), 'utf8')]];
   for (const [name, source] of sources) {
     assert.doesNotMatch(source, /google-analytics\.com|googletagmanager|\bgtag\b|\bdataLayer\b|sendBeacon|measurement_id/i, name);
+  }
+});
+
+test('feedback can be sent with or without a GitHub account, and starts with what it is about', () => {
+  const repository = path.join(__dirname, '..');
+  const links = (name) => attributes(pages.find((page) => page.name === name).html, 'href').map((href) => href.replaceAll('&amp;', '&'));
+  const at = (name, start) => links(name).filter((href) => href.startsWith(start)).map((href) => new URL(href).searchParams);
+  const count = { 'goodbye.html': [6, 7], 'feedback.html': [2, 2] };
+  for (const [name, [issues, forms]] of Object.entries(count)) {
+    const github = at(name, 'https://github.com/jayjay181818/GGTranslate/issues/new');
+    const form = at(name, 'https://docs.google.com/forms/d/e/');
+    assert.deepEqual([github.length, form.length], [issues, forms], name);
+    for (const query of github) {
+      // A form or field that GitHub doesn't know is ignored, so a typo would go unnoticed.
+      const template = fs.readFileSync(path.join(repository, '.github/ISSUE_TEMPLATE', query.get('template')), 'utf8');
+      for (const field of query.keys()) if (field !== 'template') assert.match(template, new RegExp(`^    id: ${field}$`, 'm'));
+    }
+    const removed = name === 'goodbye.html';
+    assert.equal(new Set(form.map((query) => query.get('entry.1821433036'))).size, forms);
+    for (const query of form) assert.equal(query.get('entry.1882094028'), removed ? 'Yes' : null);
+    for (const query of github) assert.equal(/removed GGTranslate/.test(query.get('what')), removed);
+  }
+});
+
+test('the extension’s links to the website lead somewhere', () => {
+  const root = path.join(__dirname, '..');
+  const linked = ['background.js', 'popup.html', 'quick.html', 'popup.js'].flatMap((name) =>
+    [...fs.readFileSync(path.join(root, name), 'utf8').matchAll(/https:\/\/jayjay181818\.github\.io\/GGTranslate\/[\w./#-]*/g)].map((match) => match[0]));
+  assert.ok(linked.some((href) => href.endsWith('goodbye.html')) && linked.some((href) => href.endsWith('feedback.html#idea')));
+  for (const href of linked) {
+    const { file, id } = find('index.html', href);
+    assert.ok(fs.existsSync(path.join(out, file)), href);
+    if (id) assert.ok(attributes(pages.find((page) => page.name === file).html, 'id').includes(id), href);
   }
 });
 

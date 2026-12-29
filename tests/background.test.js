@@ -211,3 +211,49 @@ test('settings from v0.1.0 are moved out of synced storage', async () => {
   assert.equal(world.local.usage.officialMonthlyChars, 1200);
   assert.equal(world.local.usage.officialDailyChars, 300);
 });
+
+const GOODBYE = 'https://jayjay181818.github.io/GGTranslate/goodbye.html';
+
+test('the page after removal opens only for people who agreed to go online', async () => {
+  for (const [local, expected] of [
+    [{ onlineAllowed: true }, GOODBYE],
+    [{ onlineAllowed: false }, ''],
+    [{ onlineAllowed: undefined }, ''],
+    [{ onlineAllowed: true, offlineOnly: true }, ''],
+    // A damaged Local only setting counts as on everywhere else, so it does here too.
+    [{ onlineAllowed: true, offlineOnly: 'yes' }, '']
+  ]) {
+    const world = createWorld({ local });
+    assert.equal(await startBackground(world, () => ({})).settingsReady(), true);
+    assert.deepEqual(world.goodbyes, [expected], JSON.stringify(local));
+  }
+});
+
+test('the page after removal follows a change of mind at once, and says nothing about the person', async () => {
+  const world = createWorld({ local: { onlineAllowed: undefined } });
+  const background = startBackground(world, () => ({}));
+  await background.settingsReady();
+  await background.setLocal({ onlineAllowed: true });
+  await background.setLocal({ offlineOnly: true });
+  await background.setLocal({ offlineOnly: false });
+  await background.setLocal({ onlineAllowed: false });
+  // Unrelated settings don't set it again.
+  await background.set({ targetLanguage: 'de' });
+  assert.deepEqual(world.goodbyes, ['', GOODBYE, '', GOODBYE, '']);
+  assert.equal(background.requests.length, 0);
+});
+
+test('a save that wakes the worker also updates the page after removal, and a refusal is retried', async () => {
+  const world = createWorld({ local: { onlineAllowed: true } });
+  await startBackground(world, () => ({})).settingsReady();
+  const background = startBackground(world, () => ({}));
+  await background.setLocal({ offlineOnly: true });
+  await background.settingsReady();
+  assert.equal(world.goodbyes.at(-1), '');
+  world.failGoodbye = true;
+  await background.setLocal({ offlineOnly: false });
+  await world.run(10);
+  world.failGoodbye = false;
+  await background.set({ targetLanguage: 'de' });
+  assert.deepEqual(world.goodbyes.slice(-2), [GOODBYE, GOODBYE]);
+});

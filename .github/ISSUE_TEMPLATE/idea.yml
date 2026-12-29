@@ -1,0 +1,19 @@
+name: Suggest a feature
+description: Something GGTranslate could do, or do better
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Leave out API keys, personal details and other people’s names.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like to do?
+      description: Say what you’re trying to do and why it would help.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you manage without it?
+      description: Another extension or a workaround, if there is one.

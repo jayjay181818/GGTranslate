@@ -108,6 +108,7 @@ async function check(name) {
     assert.match(await welcome.locator('#ranks').textContent(), /Free GoogleNeeds your agreement/);
     assert.match(await welcome.textContent('footer'), /not affiliated with.*Twitch or Google.*Privacy policy/s);
     await screenshot(welcome, 'consent');
+    for (const link of ['Report a problem', 'Suggest a feature']) assert.ok(await welcome.getByRole('link', { name: link }).isVisible());
     for (const width of [320, 390, 768, 1240]) {
       await welcome.setViewportSize({ width, height: 910 });
       assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth), width, name + ' overflow on the question');
@@ -476,6 +477,7 @@ async function check(name) {
     await quick.check('#composeEnabled');
     await quick.waitForSelector('#compose-row:visible');
     assert.ok(await quick.evaluate(() => document.documentElement.scrollHeight) <= 600, 'the toolbar menu does not fit');
+    assert.equal(await quick.getByRole('link', { name: 'Feedback' }).getAttribute('href'), 'https://jayjay181818.github.io/GGTranslate/feedback.html');
     await screenshot(quick, 'toolbar');
     const shown = chat.locator('.gg-draft');
     await chat.waitForFunction(() => document.querySelector('.gg-draft')?.textContent === 'Result hello');
@@ -660,7 +662,40 @@ async function check(name) {
   }
 }
 
+// Remove the extension the way someone would, and see which page the browser opens.
+async function checkRemoval(name) {
+  const GOODBYE = 'https://jayjay181818.github.io/GGTranslate/goodbye.html';
+  for (const [choice, expected] of [[{ onlineAllowed: true }, true], [{ onlineAllowed: false }, false], [{ onlineAllowed: true, offlineOnly: true }, false], [{}, false]]) {
+    const { context, page, url } = await launch(name, process.env.GGT_EXTENSION || root);
+    try {
+      await page.goto(url);
+      await page.waitForFunction(() => !document.getElementById('save').disabled);
+      // Agree first each time, so this also covers changing your mind.
+      if (Object.keys(choice).length) await page.evaluate(() => chrome.storage.local.set({ onlineAllowed: true }));
+      await page.waitForTimeout(300 * SLOW);
+      await page.evaluate((values) => chrome.storage.local.set(values), choice);
+      await page.waitForTimeout(500 * SLOW);
+      // The test page may close along with the extension.
+      const blank = await context.newPage();
+      const seen = [];
+      context.on('request', (request) => seen.push(request.url()));
+      await page.evaluate(() => { setTimeout(() => chrome.management.uninstallSelf(), 50); });
+      await blank.waitForTimeout(2500 * SLOW);
+      const opened = [...seen, ...context.pages().map((p) => p.url())].filter((address) => address.startsWith('https://jayjay181818.github.io/'));
+      assert.equal(opened.includes(GOODBYE), expected, `${name}: removal after ${JSON.stringify(choice)} opened ${opened}`);
+      assert.ok(opened.every((address) => address === GOODBYE), 'the address carries something: ' + opened);
+      await assert.rejects(blank.goto(url), 'the extension is still installed');
+    } finally {
+      await context.close();
+    }
+  }
+  console.log(name, 'the page after removal opens only with agreement and without Local only');
+}
+
 (async () => {
   const names = process.argv.slice(2);
-  for (const name of names.length ? names : ['helium', 'chrome']) await check(name);
+  for (const name of names.length ? names : ['helium', 'chrome']) {
+    await check(name);
+    await checkRemoval(name);
+  }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

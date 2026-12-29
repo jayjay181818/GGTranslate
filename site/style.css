@@ -104,3 +104,33 @@ h1 { margin: 0 0 20px; font-size: clamp(38px, 5.2vw, 60px); font-weight: 800; li
   .chat { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .chat em { animation: none; } }
+
+/* The feedback page and the one that opens after GGTranslate is removed. */
+.feedback { padding-top: 44px; max-width: 760px; }
+.feedback h1 { font-size: clamp(34px, 4.6vw, 48px); }
+.reasons { border-top: 1px solid var(--border); }
+.reasons details { border-bottom: 1px solid var(--border); }
+.reasons summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 4px; font-size: 18px; font-weight: 600; cursor: pointer; list-style: none; }
+.reasons summary::-webkit-details-marker { display: none; }
+.reasons summary::after { content: ''; flex: none; width: 9px; height: 9px; margin-right: 6px; border: solid var(--link); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.reasons details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.reasons summary:hover { color: var(--link); }
+.reasons details p { margin: 0 4px 18px; max-width: 40em; }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.kinds > div { display: flex; flex-direction: column; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); scroll-margin-top: 20px; }
+.kinds > div:target { border-color: var(--pink); }
+.kinds h2 { margin: 0 0 8px; font-size: 23px; line-height: 1.25; letter-spacing: -.02em; }
+.kinds p { margin: 0 0 20px; }
+.kinds .send { flex-direction: column; margin: auto 0 0; }
+.kinds .button { justify-content: center; background: var(--bg); }
+.kinds .button.primary { background: var(--button); }
+.send { display: flex; flex-wrap: wrap; gap: 10px; }
+.ways { margin: 26px 0 0; }
+.again { margin: 16px 0 0; }
+
+@media (max-width: 700px) {
+  .kinds { grid-template-columns: minmax(0, 1fr); }
+  .feedback { padding-top: 20px; }
+  .reasons .send { flex-direction: column; }
+  .reasons .button { justify-content: center; }
+}

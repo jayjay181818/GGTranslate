@@ -1,6 +1,6 @@
 # GGTranslate privacy policy
 
-Last updated: 29 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0.
+Last updated: 29 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0, and the page that opens after removal is new in 0.13.0.
 
 GGTranslate translates Twitch chat in your browser. There is no GGTranslate server and no account. The developer does not receive, collect or sell your chat, what you type, your settings or information about how you use GGTranslate. The extension contains no analytics, adverts or tracking.
 
@@ -56,6 +56,21 @@ GGTranslate never sends a chat message. It can put the translation in the chat b
 - Pressing **Download** under Offline packs gets files from Mozilla's public storage, hosted by Google at storage.googleapis.com. Access to that address is given up when the download ends.
 
 No chat is part of either download.
+
+## If you remove GGTranslate
+
+Your browser opens [a page on this website](https://jayjay181818.github.io/GGTranslate/goodbye.html) that asks what went wrong. You can close it. Its address is the same for everyone, so it doesn’t say who you are, which version you had or how you used GGTranslate. GitHub hosts the page and sees your IP address, [as it does for the rest of this website](#the-chrome-web-store-and-this-website).
+
+It doesn’t open if you said no to online translation, never answered that question or turned on **Local only**.
+
+## Feedback
+
+The feedback page and the page after removal link to two places. Nothing is sent unless you send it.
+
+- **GitHub issues** are public and show your GitHub username.
+- **A Google Form** asks what went wrong or what you’d like. It doesn’t ask for your name, email address or a sign-in. The answers are kept in the developer’s Google account and are used only to improve GGTranslate. [Google’s privacy policy](https://policies.google.com/privacy) covers what Google itself keeps.
+
+Please leave out personal details, API keys and other people’s names.
 
 ## The Chrome Web Store and this website
 

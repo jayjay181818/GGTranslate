@@ -45,4 +45,4 @@ Your browser doesn’t include one, or the pack was removed to free up space. Se
 
 ## Still stuck
 
-[Open an issue](https://github.com/jayjay181818/GGTranslate/issues) and say which browser and version you use. Issues are public, so leave out API keys and personal details.
+[Report the problem](https://jayjay181818.github.io/GGTranslate/feedback.html#problem) and say which browser and version you use. You can open an issue on GitHub, or use a short form that needs no account. Issues are public, so leave out API keys and personal details.

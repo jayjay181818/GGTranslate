@@ -65,7 +65,7 @@ All of GGTranslate’s code is in this repository, under the [MIT licence](LICEN
 
 ## Help and development
 
-[Open an issue](https://github.com/jayjay181818/GGTranslate/issues) for a bug or an idea. Leave out API keys and personal details. The code is plain JavaScript with no build step. See [how it works and how to test it](docs/development.md), and the [changelog](CHANGELOG.md).
+[Open an issue](https://github.com/jayjay181818/GGTranslate/issues/new/choose) for a bug or an idea, or [send feedback without an account](https://jayjay181818.github.io/GGTranslate/feedback.html). Leave out API keys and personal details. The code is plain JavaScript with no build step. See [how it works and how to test it](docs/development.md), and the [changelog](CHANGELOG.md).
 
 ## Credits
 

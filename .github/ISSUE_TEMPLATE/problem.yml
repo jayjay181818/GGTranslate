@@ -1,0 +1,35 @@
+name: Report a problem
+description: Something isn’t working, or a translation is wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out API keys, personal details and other people’s names.
+        [Fix a problem](https://jayjay181818.github.io/GGTranslate/guide/problems.html) has quick fixes for the most common ones.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you expected and what happened instead. For a wrong translation, include the original message.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can someone else make it happen?
+      placeholder: |
+        1. Open a Korean stream
+        2. …
+  - type: input
+    id: engine
+    attributes:
+      label: Engine
+      description: The first one listed under Engines in the toolbar menu.
+      placeholder: Free Google
+  - type: input
+    id: version
+    attributes:
+      label: Browser and GGTranslate version
+      description: GGTranslate’s version is at the bottom left of its settings.
+      placeholder: Chrome 150, GGTranslate 0.13.0

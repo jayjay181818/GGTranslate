@@ -142,7 +142,11 @@ function startBackground(world, respond) {
         id: 'fixture', getURL: (file) => extension + file,
         onMessage: event('message'), onInstalled: event('installed'),
         getContexts: async () => world.documents ? [{}] : [],
-        sendMessage: async (message) => world.model(message)
+        sendMessage: async (message) => world.model(message),
+        setUninstallURL: async (url) => {
+          (world.goodbyes ||= []).push(url);
+          if (world.failGoodbye) throw new Error('refused');
+        }
       },
       action: {
         onClicked: event('click'),

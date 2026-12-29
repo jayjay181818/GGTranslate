@@ -22,7 +22,10 @@ nav { display:grid; gap:5px; margin-top:49px }
 nav button { display:flex; gap:13px; align-items:center; border:none; padding:12px 14px; color:var(--muted); text-align:left; font-size:1rem; font-weight:500; background:none }
 nav button[aria-current], nav button[aria-current]:hover:not(:disabled) { color:#ff96ca; background:#392334; font-weight:600 }
 svg { width:20px; height:20px; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; fill:none; flex:none }
-.version { margin-top:auto; padding:10px; display:flex; gap:8px; align-items:center; justify-content:space-between; color:var(--muted); font-size:.85rem }
+.help { display:grid; gap:9px; margin:auto 0 0; padding:0 10px 12px; font-size:.91rem }
+.help a { width:fit-content; color:var(--muted); text-decoration:none }
+.help a:hover { color:var(--fg); text-decoration:underline }
+.version { padding:10px; display:flex; gap:8px; align-items:center; justify-content:space-between; color:var(--muted); font-size:.85rem }
 .version button { background:none; border:none; color:inherit; padding:6px; font-weight:500; font-size:inherit }
 main { width:min(100%,900px); padding:0 46px 56px; margin:0 auto; min-width:0 }
 header { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:34px 0 26px; background:var(--bg); position:sticky; top:0; z-index:2 }
@@ -153,6 +156,7 @@ footer small { max-width:none }
   nav { margin-top:15px; display:flex; flex-wrap:wrap; gap:5px }
   nav button { font-size:.91rem; padding:8px 10px }
   nav svg { width:17px; height:17px }
+  .help { display:flex; flex-wrap:wrap; gap:6px 20px; margin:11px 0 0; padding:0 }
   .version { position:absolute; top:15px; right:15px; padding:0 }
   main { padding:0 17px 32px }
   header { padding:19px 0; gap:6px }

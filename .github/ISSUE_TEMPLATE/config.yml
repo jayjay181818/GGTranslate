@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Fix a problem
+    url: https://jayjay181818.github.io/GGTranslate/guide/problems.html
+    about: Quick fixes for the most common problems.
+  - name: Send feedback without GitHub
+    url: https://jayjay181818.github.io/GGTranslate/feedback.html
+    about: A short form that needs no account. The developer can’t reply to it.
