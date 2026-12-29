@@ -82,6 +82,8 @@ This part is about web pages, not the extension. None of it includes your chat, 
 
 **The website and GitHub.** The website has no analytics, cookies or adverts. GitHub hosts it, and records visitors’ IP addresses for security. GitHub also shows the developer totals for visits to the project and downloads of each release. See [GitHub’s privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
+**Google Search.** Google Search Console shows the developer how the website does in Google’s search results. It gives totals, such as which searches the website appeared in and how many people clicked through, by country and type of device. Google counts these on its own results pages and leaves out rare searches, and nothing was added to the website to track visits.
+
 ## What is stored
 
 | Where | What |

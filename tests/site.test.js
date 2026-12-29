@@ -6,6 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const SITE = 'https://jayjay181818.github.io/GGTranslate/';
+const OWNERSHIP = 'googled684daa5b49473e6.html';
 let build;
 let out;
 let pages;
@@ -14,7 +15,7 @@ before(async () => {
   build = await import('../scripts/build-site.mjs');
   out = fs.mkdtempSync(path.join(os.tmpdir(), 'ggtranslate-site-'));
   build.buildSite(out);
-  pages = fs.readdirSync(out, { recursive: true }).map((name) => name.replaceAll('\\', '/')).filter((name) => name.endsWith('.html'))
+  pages = fs.readdirSync(out, { recursive: true }).map((name) => name.replaceAll('\\', '/')).filter((name) => name.endsWith('.html') && name !== OWNERSHIP)
     .map((name) => ({ name, html: fs.readFileSync(path.join(out, name), 'utf8') }));
 });
 after(() => fs.rmSync(out, { recursive: true, force: true }));
@@ -120,6 +121,10 @@ test('the sitemap lists every page once, at the address the page gives itself', 
   const [hidden, shown] = [true, false].map((state) => pages.filter(({ html }) => html.includes('<meta name="robots" content="noindex">') === state));
   assert.deepEqual(hidden.map(({ name }) => name), ['goodbye.html']);
   assert.deepEqual([...listed].sort(), shown.map(({ html }) => text(html, /<link rel="canonical" href="([^"]+)">/)).sort());
+});
+
+test('the file that proves ownership to Google Search Console is published unchanged', () => {
+  assert.equal(fs.readFileSync(path.join(out, OWNERSHIP), 'utf8'), `google-site-verification: ${OWNERSHIP}`);
 });
 
 test('the home page leads to the Chrome Web Store and describes the extension truthfully', () => {

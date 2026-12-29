@@ -20,7 +20,9 @@ const storeLink = (campaign) => `${STORE}?utm_source=website&utm_medium=referral
 const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdmyAQ9crrBdl2LvsYg2UGRN1z85gDpDV_nnLfroH_xnNxYfw/viewform';
 const TOPICS = ['Something didn’t work', 'Poor translations', 'Something was missing, or I have an idea', 'Hard to set up',
   'Slow, or it kept pausing', 'Privacy', 'I don’t need it any more', 'I use something else now', 'Something else'];
-const COPIED = ['site/style.css', 'icons/icon48.png', 'icons/icon128.png', 'docs/images/social.png'];
+// Proves to Google Search Console who owns the website. Google checks it again now and then, so it has to stay.
+const OWNERSHIP = 'site/googled684daa5b49473e6.html';
+const COPIED = [OWNERSHIP, 'site/style.css', 'icons/icon48.png', 'icons/icon128.png', 'docs/images/social.png'];
 const HOME_SCRIPTS = ['flags', 'world', 'chat', 'game', 'pile', 'wall', 'finish'];
 
 /** A .webp picture's size in pixels, from its header. */
