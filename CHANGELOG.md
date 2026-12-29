@@ -9,10 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **GGTranslate in six more languages.** The toolbar menu, settings and messages in chat are now also in Spanish, Brazilian Portuguese, German, French, Japanese and Korean. They follow your browser’s language, and nothing is downloaded for them.
+- **Rate** in the toolbar menu and **Rate GGTranslate** in settings. They open the reviews in the Chrome Web Store. GGTranslate never asks you for one.
 
 ### Changed
 - A new installation translates into your browser’s language instead of always into English, if GGTranslate can translate into it. Your choice stays as it is if you update or already use GGTranslate on another computer.
 - The name in the Chrome Web Store and on the browser’s extensions page is now “GGTranslate – Twitch Chat Translator”.
+
+### Fixed
+- In the settings for the on-device translator, two labels touched the menu and the checkbox beside them.
 
 ## [0.13.0] - 2026-12-29
 

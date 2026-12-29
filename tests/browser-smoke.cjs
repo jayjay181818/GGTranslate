@@ -108,7 +108,7 @@ async function check(name) {
     assert.match(await welcome.locator('#ranks').textContent(), /Free GoogleNeeds your agreement/);
     assert.match(await welcome.textContent('footer'), /not affiliated with.*Twitch or Google.*Privacy policy/s);
     await screenshot(welcome, 'consent');
-    for (const link of ['Report a problem', 'Suggest a feature']) assert.ok(await welcome.getByRole('link', { name: link }).isVisible());
+    for (const link of ['Report a problem', 'Suggest a feature', 'Rate GGTranslate']) assert.ok(await welcome.getByRole('link', { name: link }).isVisible());
     for (const width of [320, 390, 768, 1240]) {
       await welcome.setViewportSize({ width, height: 910 });
       assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth), width, name + ' overflow on the question');
@@ -478,6 +478,7 @@ async function check(name) {
     await quick.waitForSelector('#compose-row:visible');
     assert.ok(await quick.evaluate(() => document.documentElement.scrollHeight) <= 600, 'the toolbar menu does not fit');
     assert.equal(await quick.getByRole('link', { name: 'Feedback' }).getAttribute('href'), 'https://jayjay181818.github.io/GGTranslate/feedback.html');
+    assert.equal(await quick.getByRole('link', { name: 'Rate' }).getAttribute('href'), 'https://chromewebstore.google.com/detail/kiohbbhbcbhlidgggckkekihlpccakgg/reviews');
     await screenshot(quick, 'toolbar');
     const shown = chat.locator('.gg-draft');
     await chat.waitForFunction(() => document.querySelector('.gg-draft')?.textContent === 'Result hello');

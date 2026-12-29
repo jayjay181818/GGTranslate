@@ -84,7 +84,7 @@ details { scroll-margin-top:110px }
 .sample p + p b { color:#70dfbf }
 .grid { display:grid; gap:17px; grid-template-columns:1fr 1fr; margin:18px 0 0 }
 .grid.three { grid-template-columns:repeat(3,1fr) }
-.grid label, details > label:not(.switch),.inline label { font-size:.93rem; display:block }
+.grid label, details > label:not(.switch, .both-ways),.inline label { font-size:.93rem; display:block }
 details > label,details > small,details > p { margin-top:14px }
 details > .row:last-child { padding-bottom:2px }
 .inline { align-items:flex-end; flex-wrap:wrap; gap:12px; margin-top:15px }
@@ -97,7 +97,7 @@ details > .row:last-child { padding-bottom:2px }
 .pair-target { padding-bottom:10px }
 #compose-note { margin:0; padding-bottom:18px }
 .row > .gg-pick, .row > select { min-width:215px }
-details > .both-ways { display:flex; align-items:center; gap:9px; font-size:.93rem; font-weight:400; cursor:pointer }
+.both-ways { display:flex; align-items:center; gap:9px; font-size:.93rem; font-weight:400; cursor:pointer }
 .sample .pink-translation { cursor:default }
 .sample .gg-only-line > span { display:none }
 .checks .gg-flag { margin-right:-2px }
