@@ -1,0 +1,4 @@
+{
+  "app_name": { "message": "GGTranslate – Twitch Chat Translator" },
+  "app_description": { "message": "Translate live Twitch chat, 7TV and VOD replays beside each message. Use offline packs, a local AI model or online services." }
+}

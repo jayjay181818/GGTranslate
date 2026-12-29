@@ -5,6 +5,8 @@
   font: 15px/1.48 "Segoe UI", system-ui, sans-serif;
   color:var(--fg); background:var(--bg);
 }
+/* Korean lines break between words, not in the middle of one. */
+:root:lang(ko) { word-break:keep-all }
 * { box-sizing:border-box }
 [hidden] { display:none !important }
 body { font:inherit; display:grid; grid-template-columns:244px minmax(0,1fr); margin:0 }
@@ -87,6 +89,7 @@ details > label,details > small,details > p { margin-top:14px }
 details > .row:last-child { padding-bottom:2px }
 .inline { align-items:flex-end; flex-wrap:wrap; gap:12px; margin-top:15px }
 .inline label { flex:1; min-width:150px }
+.inline .gg-pick { width:100%; margin-top:7px }
 #prompt-field { margin-top:14px }
 #prompt-field label { font-size:.93rem; display:block }
 #prompt-field .inline { align-items:center; margin-top:8px }
@@ -94,7 +97,7 @@ details > .row:last-child { padding-bottom:2px }
 .pair-target { padding-bottom:10px }
 #compose-note { margin:0; padding-bottom:18px }
 .row > .gg-pick, .row > select { min-width:215px }
-.both-ways { display:flex; align-items:center; gap:9px; font-size:.93rem; font-weight:400; cursor:pointer }
+details > .both-ways { display:flex; align-items:center; gap:9px; font-size:.93rem; font-weight:400; cursor:pointer }
 .sample .pink-translation { cursor:default }
 .sample .gg-only-line > span { display:none }
 .checks .gg-flag { margin-right:-2px }

@@ -25,30 +25,30 @@ class EngineError extends Error {
 
 function httpError(engine, status, redirected) {
   if (engine === 'gtx') {
-    if (redirected) return new EngineError('request redirected', { pause: true });
-    if ([403, 429, 503].includes(status)) return new EngineError('too many requests', { pause: true });
-    return new EngineError(`error ${status}`);
+    if (redirected) return new EngineError(t('request redirected'), { pause: true });
+    if ([403, 429, 503].includes(status)) return new EngineError(t('too many requests'), { pause: true });
+    return new EngineError(t('error $1', status));
   }
   if (engine === 'local') {
-    const reason = status === 403 ? 'server refused the extension' : `error ${status}`;
-    return new EngineError(redirected ? 'server redirected the request' : reason, { pause: true });
+    const reason = status === 403 ? t('server refused the extension') : t('error $1', status);
+    return new EngineError(redirected ? t('server redirected the request') : reason, { pause: true });
   }
-  if (redirected) return new EngineError('request redirected', { pause: true });
+  if (redirected) return new EngineError(t('request redirected'), { pause: true });
   const refund = engine === 'official' || [400, 401, 403, 429, 456].includes(status);
-  if (status === 429) return new EngineError('too many requests', { refund, pause: true });
-  if (status === 456) return new EngineError('provider quota exhausted', { refund, pause: true });
+  if (status === 429) return new EngineError(t('too many requests'), { refund, pause: true });
+  if (status === 456) return new EngineError(t('provider quota exhausted'), { refund, pause: true });
   if (status < 500) {
-    const reason = engine === 'deepl' ? 'check the helper, extension ID and DeepL account' :
-      engine === 'azure' ? 'check the API key and region' : 'request refused, check the API key';
+    const reason = engine === 'deepl' ? t('check the helper, extension ID and DeepL account') :
+      engine === 'azure' ? t('check the API key and region') : t('request refused, check the API key');
     return new EngineError(reason, { refund, pause: true });
   }
-  return new EngineError(`error ${status}`, { refund, pause: engine !== 'official' });
+  return new EngineError(t('error $1', status), { refund, pause: engine !== 'official' });
 }
 
 async function requestJson(engine, url, options, signal) {
   // Defence in depth. Even the loopback DeepL relay forwards text online.
   if (signal.aborted || (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl))) throw new EngineError('blocked');
-  if (engine === 'local' && !isAllowedLocalUrl(url)) throw new EngineError('invalid local address');
+  if (engine === 'local' && !isAllowedLocalUrl(url)) throw new EngineError(t('invalid local address'));
   const controller = new AbortController();
   const abort = () => controller.abort();
   const timer = setTimeout(abort, engine === 'local' ? 60000 : 10000);
@@ -60,15 +60,15 @@ async function requestJson(engine, url, options, signal) {
     const redirected = response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400);
     if (redirected || !response.ok) throw httpError(engine, response.status, redirected);
     if (engine === 'gtx' && response.headers?.get('content-type')?.includes('text/html')) {
-      throw new EngineError('unexpected web page', { pause: true });
+      throw new EngineError(t('unexpected web page'), { pause: true });
     }
     return await response.json();
   } catch (error) {
     if (signal.aborted || error instanceof EngineError) throw error;
     const pause = engine === 'local' || engine === 'deepl';
-    if (controller.signal.aborted || error.name === 'TimeoutError') throw new EngineError('took too long to answer', { pause });
-    if (error.name === 'SyntaxError') throw new EngineError('unexpected answer', { pause });
-    throw new EngineError(engine === 'deepl' ? 'could not reach the local helper' : 'could not connect', { pause });
+    if (controller.signal.aborted || error.name === 'TimeoutError') throw new EngineError(t('took too long to answer'), { pause });
+    if (error.name === 'SyntaxError') throw new EngineError(t('unexpected answer'), { pause });
+    throw new EngineError(engine === 'deepl' ? t('could not reach the local helper') : t('could not connect'), { pause });
   } finally {
     clearTimeout(timer);
     signal.removeEventListener('abort', abort);
@@ -88,7 +88,7 @@ async function translateFree(jobs, signal) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: jobs.map((job) => 'q=' + encodeURIComponent(job.text)).join('&')
   }, signal);
-  if (!Array.isArray(data)) throw new EngineError('unexpected answer');
+  if (!Array.isArray(data)) throw new EngineError(t('unexpected answer'));
   return data.map((row) => ({ text: row?.[0], detected: row?.[1] }));
 }
 
@@ -121,7 +121,7 @@ function localMessages(job) {
   const target = LANGUAGES[targetOf(job)];
   if (settings.localPreset === 'translategemma') {
     const from = LANGUAGES[source];
-    if (!from) throw new EngineError('source language unknown');
+    if (!from) throw new EngineError(t('source language unknown'));
     // Ollama's TranslateGemma template takes a single user message, including
     // the language names, codes and a blank line before the untrusted text.
     return [{ role: 'user', content:
@@ -173,12 +173,12 @@ async function translateLocal([job], signal) {
   const choice = data?.choices?.[0];
   const message = choice?.message;
   const content = message?.content;
-  if (typeof content !== 'string') throw new EngineError('unexpected answer');
+  if (typeof content !== 'string') throw new EngineError(t('unexpected answer'));
   const thinks = Boolean(message.reasoning_content || message.reasoning ||
     data.usage?.completion_tokens_details?.reasoning_tokens || /<(?:think|thinking|reasoning|analysis)>\s*[^\s<]/i.test(content));
   const answer = content.replace(/<(think|thinking|reasoning|analysis)>[\s\S]*?<\/\1>/gi, '');
   if (choice.finish_reason === 'length' || /<\/?(?:think|thinking|reasoning|analysis)\b/i.test(answer)) {
-    throw new EngineError(thinks && choice.finish_reason === 'length' ? 'model thought for too long before answering' : 'incomplete answer');
+    throw new EngineError(thinks && choice.finish_reason === 'length' ? t('model thought for too long before answering') : t('incomplete answer'));
   }
   const text = withoutOriginal(job.text, answer);
   return [{ text, thinks, detected: repeats(job.text, text) ? targetOf(job) : undefined }];

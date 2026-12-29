@@ -28,17 +28,17 @@ function openLanguages({ anchor, label, choices, value, pick }) {
   panel.setAttribute('aria-label', label);
   const search = make('input', 'gg-search');
   search.type = 'text';
-  search.placeholder = 'Search languages';
+  search.placeholder = t('Search languages');
   search.autocomplete = 'off';
   search.spellcheck = false;
   const list = make('div', 'gg-list');
   list.id = 'gg-language-list';
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', label);
-  for (const [name, text] of Object.entries({ role: 'combobox', 'aria-expanded': 'true', 'aria-controls': list.id, 'aria-autocomplete': 'list', 'aria-label': 'Search languages' })) {
+  for (const [name, text] of Object.entries({ role: 'combobox', 'aria-expanded': 'true', 'aria-controls': list.id, 'aria-autocomplete': 'list', 'aria-label': t('Search languages') })) {
     search.setAttribute(name, text);
   }
-  const empty = make('p', 'gg-empty', 'No matching language.');
+  const empty = make('p', 'gg-empty', t('No matching language.'));
   empty.setAttribute('role', 'status');
   empty.hidden = true;
 

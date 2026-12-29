@@ -1,7 +1,7 @@
 // Shared by the settings page and worker. The order also defines the choices in the UI.
 const ENGINE_NAMES = {
-  browser: 'On-device translator', offline: 'Offline packs', azure: 'Azure Translator', official: 'Google Cloud',
-  local: 'Local LLM', deepl: 'DeepL', gtx: 'Free Google'
+  browser: t('On-device translator'), offline: t('Offline packs'), azure: 'Azure Translator', official: 'Google Cloud',
+  local: t('Local LLM'), deepl: 'DeepL', gtx: t('Free Google')
 };
 const ENGINE_SLOTS = Object.keys(ENGINE_NAMES).map((_, index) => `priority${index + 1}`);
 const DEVICE_ENGINES = new Set(['browser', 'offline', 'local']);

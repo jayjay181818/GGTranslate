@@ -9,11 +9,13 @@ const quick = { id: 'fixture', url: 'chrome-extension://fixture/quick.html' };
 
 // `translator` is what the browser says about its own translator.
 // `agreed` is the answer about online translation. Null leaves the question open.
-async function install(translator, { sync, previous, agreed = true } = {}) {
+async function install(translator, { sync, previous, agreed = true, language } = {}) {
   const world = createWorld({ sync });
+  world.language = language;
+  world.asked = [];
   delete world.local.onlineAllowed;
   if (translator !== undefined) {
-    world.model = (request) => request.type === 'model_support' ? { supported: translator } : { translation: 'device ' + request.text };
+    world.model = (request) => request.type === 'model_support' ? (world.asked.push(request.target), { supported: translator }) : { translation: 'device ' + request.text };
   }
   const worker = startBackground(world, () => ({}));
   worker.install(previous);
@@ -41,6 +43,22 @@ test('a new installation puts a supported on-device translator first, and Free G
   assert.equal(await send('ko'), 'gtx');
   assert.equal(await send(''), 'gtx');
   assert.deepEqual({ ...await worker.send({ type: 'route_status' }, quick) }, { state: 'ready', message: 'On-device translator' });
+});
+
+test('a new installation translates into the browser’s language, unless there are settings already', async () => {
+  const first = async (language, options) => (await install(true, { language, ...options })).world.sync;
+  assert.deepEqual(await first('es-419'), { targetLanguage: 'es' });
+  assert.deepEqual(await first('pt-BR'), { targetLanguage: 'pt' });
+  assert.deepEqual(await first('nb'), { targetLanguage: 'no' });
+  // English is already the default, and Swahili isn't one of the languages.
+  for (const language of ['en-GB', 'sw', undefined]) assert.deepEqual(await first(language), {});
+  assert.deepEqual(await first('ja', { sync: { color: '#ffffff' } }), { color: '#ffffff' });
+  assert.deepEqual(await first('ja', { previous: '0.13.0' }), {});
+  // The browser is asked about its translator for that language, and chat goes into it.
+  const { world, send, worker } = await install(true, { language: 'ja' });
+  assert.deepEqual(world.asked, ['ja']);
+  assert.equal(await send('ko'), 'gtx');
+  assert.equal(new URL(worker.requests.at(-1).url).searchParams.get('tl'), 'ja');
 });
 
 test('a browser without a translator keeps Free Google first', async () => {

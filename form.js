@@ -4,10 +4,10 @@ let savedBackup = '';
 // Saved as soon as it is answered, not with the form. Undefined means not asked yet.
 let onlineAllowed;
 const NUMBER_FIELDS = {
-  gtxHourlyLimit: 'Hourly requests', gtxDailyLimit: 'Daily requests', gtxRpm: 'Requests per minute',
-  officialDailyLimit: 'Google daily limit', officialMonthlyLimit: 'Google monthly limit',
-  azureDailyLimit: 'Azure daily limit', azureMonthlyLimit: 'Azure monthly limit',
-  deeplTotalLimit: 'DeepL total limit'
+  gtxHourlyLimit: t('Hourly requests'), gtxDailyLimit: t('Daily requests'), gtxRpm: t('Requests per minute'),
+  officialDailyLimit: t('Google daily limit'), officialMonthlyLimit: t('Google monthly limit'),
+  azureDailyLimit: t('Azure daily limit'), azureMonthlyLimit: t('Azure monthly limit'),
+  deeplTotalLimit: t('DeepL total limit')
 };
 
 async function loadForm() {
@@ -42,8 +42,8 @@ function readForm(order) {
       const n = raw === '' ? DEFAULTS[id] : Number(raw);
       const valid = Number.isSafeInteger(n) && (id === 'gtxRpm' ? n >= 1 && n <= 120 : n >= 0);
       if (!valid || field.validity.badInput) {
-        const range = id === 'gtxRpm' ? ' from 1 to 120' : ' of zero or more';
-        throw new Error(`${NUMBER_FIELDS[id]} must be a whole number${range}.`);
+        throw new Error(id === 'gtxRpm' ? t('$1 must be a whole number from 1 to 120.', NUMBER_FIELDS[id]) :
+          t('$1 must be a whole number of zero or more.', NUMBER_FIELDS[id]));
       }
       settings[id] = n;
     } else settings[id] = typeof DEFAULTS[id] === 'boolean' ? field.checked : field.value.trim();
@@ -58,19 +58,19 @@ function readForm(order) {
     relayEnabled: byId('relayEnabled').checked,
     legacyLocalFallback: false
   };
-  if (local.googleApiKey && local.googleApiKey.length < 20) throw new Error('That Google API key looks too short.');
-  if (local.azureApiKey && local.azureApiKey.length < 20) throw new Error('That Azure API key looks too short.');
-  if (!/^[a-z0-9-]{0,60}$/i.test(settings.azureRegion)) throw new Error('Use the Azure region identifier, such as uksouth.');
+  if (local.googleApiKey && local.googleApiKey.length < 20) throw new Error(t('That Google API key looks too short.'));
+  if (local.azureApiKey && local.azureApiKey.length < 20) throw new Error(t('That Azure API key looks too short.'));
+  if (!/^[a-z0-9-]{0,60}$/i.test(settings.azureRegion)) throw new Error(t('Use the Azure region identifier, such as uksouth.'));
   if (settings.localUrl && !isAllowedLocalUrl(settings.localUrl)) {
-    throw new Error('Use an http:// address for a server on this computer (localhost) or your own network, such as 192.168.1.20 or a Tailscale address.');
+    throw new Error(t('Use an http:// address for a server on this computer (localhost) or your own network, such as 192.168.1.20 or a Tailscale address.'));
   }
   if (![...parseNames(settings.channels)].every((s) => /^[a-z0-9_]{1,25}$/.test(s))) {
-    throw new Error('Use Twitch channel logins separated by commas or line breaks.');
+    throw new Error(t('Use Twitch channel logins separated by commas or line breaks.'));
   }
   if (settings.slangEnabled && settings.slangDictionary.split(/\r?\n/).some((s) => s.trim() && !/^[^=]*[^=\s]\s*=\s*\S/.test(s))) {
-    throw new Error('Each dictionary entry needs a phrase and a translation separated by =.');
+    throw new Error(t('Each dictionary entry needs a phrase and a translation separated by =.'));
   }
-  if (!Object.hasOwn(LANGUAGES, settings.targetLanguage)) throw new Error('Choose a supported target language.');
+  if (!Object.hasOwn(LANGUAGES, settings.targetLanguage)) throw new Error(t('Choose a language to translate into.'));
   return { settings, local };
 }
 
@@ -92,8 +92,8 @@ async function storeForm({ settings, local }) {
     await chrome.storage.local.set(local);
     savedBackup = local.busyEngine;
   } catch (error) {
-    if (syncSaved) throw new Error('Preferences saved, but device settings failed. Check Local only and your API keys, then retry.');
-    const reason = /quota_?bytes/i.test(error.message) ? 'A list or prompt is too long.' : 'Could not write settings. Try again.';
-    throw new Error((guardSaved ? 'Local only is on. Other changes were not saved. ' : 'Not saved. ') + reason);
+    if (syncSaved) throw new Error(t('Preferences saved, but device settings failed. Check Local only and your API keys, then retry.'));
+    const reason = /quota_?bytes/i.test(error.message) ? t('A list or prompt is too long.') : t('Could not write settings. Try again.');
+    throw new Error((guardSaved ? t('Local only is on. Other changes were not saved.') : t('Not saved.')) + ' ' + reason);
   }
 }

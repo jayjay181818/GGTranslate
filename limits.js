@@ -2,25 +2,25 @@
 // on-device engines, which have no budget. Status checks take a snapshot.
 function limitProblem(engine, chars) {
   const counts = currentUsage(usage);
-  const off = { reason: 'turned off', notSetUp: true };
-  const dailyCap = () => ({ reason: 'daily limit reached', retryAt: new Date().setHours(24, 0, 0, 0) });
+  const off = { reason: t('turned off'), notSetUp: true };
+  const dailyCap = () => ({ reason: t('daily limit reached'), retryAt: new Date().setHours(24, 0, 0, 0) });
   if (engine === 'gtx') {
     if (settings.gtxDailyLimit <= 0 || settings.gtxHourlyLimit <= 0) return off;
     if (counts.gtxDaily >= settings.gtxDailyLimit) return dailyCap();
     if (counts.gtxTimestamps.length >= settings.gtxHourlyLimit) {
-      return { reason: 'hourly limit reached', retryAt: counts.gtxTimestamps.at(-settings.gtxHourlyLimit) + ONE_HOUR_MS };
+      return { reason: t('hourly limit reached'), retryAt: counts.gtxTimestamps.at(-settings.gtxHourlyLimit) + ONE_HOUR_MS };
     }
   }
   if (engine === 'official' || engine === 'azure') {
     const daily = settings[`${engine}DailyLimit`];
     const monthly = settings[`${engine}MonthlyLimit`];
     if (!Number.isSafeInteger(daily) || !Number.isSafeInteger(monthly) || daily <= 0 || monthly <= 0) return off;
-    if (counts[`${engine}MonthlyChars`] + chars > monthly) return { reason: 'monthly limit reached' };
+    if (counts[`${engine}MonthlyChars`] + chars > monthly) return { reason: t('monthly limit reached') };
     if (counts[`${engine}DailyChars`] + chars > daily) return dailyCap();
   }
   if (engine === 'deepl') {
     if (!Number.isSafeInteger(settings.deeplTotalLimit) || settings.deeplTotalLimit <= 0) return off;
-    if (counts.deeplTotalChars + chars > settings.deeplTotalLimit) return { reason: 'total limit reached' };
+    if (counts.deeplTotalChars + chars > settings.deeplTotalLimit) return { reason: t('total limit reached') };
   }
   return null;
 }
@@ -30,43 +30,43 @@ const mainProblem = (problems) => problems.find((problem) => !problem.notSetUp) 
 
 function findProblem(engine, chars, source, target = settings.targetLanguage) {
   const missing = (reason) => ({ reason, notSetUp: true });
-  if (!Object.hasOwn(PROVIDERS, engine)) return missing('unknown engine');
-  if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return missing('blocked by Local only');
+  if (!Object.hasOwn(PROVIDERS, engine)) return missing(t('unknown engine'));
+  if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return missing(t('blocked by Local only'));
   // Chat never goes online before someone agrees to it on this device. A missing
   // answer counts as no.
   if (isOnline(engine) && device.onlineAllowed !== true) {
-    return device.onlineAllowed === false ? missing('online translation is off') : { ...missing('needs your agreement'), agree: true };
+    return device.onlineAllowed === false ? missing(t('online translation is off')) : { ...missing(t('needs your agreement')), agree: true };
   }
-  if (SECRET_KEYS[engine] && !device[SECRET_KEYS[engine]]) return missing('no API key');
-  if (engine === 'azure' && !grantedOrigins.has(AZURE_PERMISSION.origins[0])) return missing('allow Azure access in settings');
-  if (engine === 'deepl' && device.relayEnabled !== true) return missing('enable the DeepL helper on this device');
+  if (SECRET_KEYS[engine] && !device[SECRET_KEYS[engine]]) return missing(t('no API key'));
+  if (engine === 'azure' && !grantedOrigins.has(AZURE_PERMISSION.origins[0])) return missing(t('allow Azure access in settings'));
+  if (engine === 'deepl' && device.relayEnabled !== true) return missing(t('enable the DeepL helper on this device'));
   if (engine === 'browser') {
-    if (!chrome.offscreen || !chrome.runtime.getContexts) return missing('not available in this browser');
-    if (source === '') return missing('source language unknown');
+    if (!chrome.offscreen || !chrome.runtime.getContexts) return missing(t('not available in this browser'));
+    if (source === '') return missing(t('source language unknown'));
     // Unknown until settings are opened once after an upgrade from before 0.9.0.
     if (Array.isArray(device.browserPairs)) {
       const pairs = device.browserPairs.filter((pair) => pair.endsWith(':' + target));
-      if (!pairs.length) return { ...missing('prepare a language in settings'), prepare: true };
-      if (source !== undefined && !pairs.includes(`${source}:${target}`)) return missing('language not prepared');
+      if (!pairs.length) return { ...missing(t('prepare a language in settings')), prepare: true };
+      if (source !== undefined && !pairs.includes(`${source}:${target}`)) return missing(t('language not prepared'));
     }
   }
   if (engine === 'offline') {
     const packs = Array.isArray(device.offlinePacks) ? device.offlinePacks : [];
-    if (!chrome.offscreen || !chrome.runtime.getContexts) return missing('not available in this browser');
-    if (target !== 'en') return missing('only translates into English');
-    if (!packs.length) return missing('download a language in settings');
-    if (source === '') return missing('source language unknown');
-    if (source !== undefined && !packs.includes(offlinePackFor(source))) return missing('language not downloaded');
+    if (!chrome.offscreen || !chrome.runtime.getContexts) return missing(t('not available in this browser'));
+    if (target !== 'en') return missing(t('only translates into English'));
+    if (!packs.length) return missing(t('download a language in settings'));
+    if (source === '') return missing(t('source language unknown'));
+    if (source !== undefined && !packs.includes(offlinePackFor(source))) return missing(t('language not downloaded'));
   }
   if (engine === 'local') {
-    if (!settings.localUrl) return missing('no server address');
-    if (!isAllowedLocalUrl(settings.localUrl)) return { reason: 'server must be on localhost or your own network' };
+    if (!settings.localUrl) return missing(t('no server address'));
+    if (!isAllowedLocalUrl(settings.localUrl)) return { reason: t('server must be on localhost or your own network') };
     if (isNetworkServer(settings.localUrl) && !grantedOrigins.has(serverOrigin(settings.localUrl))) {
-      return missing('allow access to your server in settings');
+      return missing(t('allow access to your server in settings'));
     }
-    if (!settings.localModel) return missing('no model name');
+    if (!settings.localModel) return missing(t('no model name'));
     if (settings.localPreset === 'translategemma' && source !== undefined && !Object.hasOwn(LANGUAGES, source)) {
-      return missing('source language unknown');
+      return missing(t('source language unknown'));
     }
   }
   const problem = limitProblem(engine, chars);
@@ -75,7 +75,7 @@ function findProblem(engine, chars, source, target = settings.targetLanguage) {
     const maxPause = PROVIDERS[engine].maxPause;
     if (maxPause && pausedUntil[engine] - Date.now() > maxPause) pause(engine);
     const minutes = Math.ceil((pausedUntil[engine] - Date.now()) / 60000);
-    return { reason: `paused after an error, retrying in ${minutes} min`, retryAt: pausedUntil[engine] };
+    return { reason: t('paused after an error, retrying in $1 min', minutes), resting: true, retryAt: pausedUntil[engine] };
   }
   return null;
 }
@@ -139,7 +139,7 @@ function charge(engine, jobs, before, now) {
   } else if (engine === 'deepl') {
     counts.deeplTotalChars += chars;
   } else {
-    throw new EngineError('unknown engine');
+    throw new EngineError(t('unknown engine'));
   }
   return counts;
 }
@@ -164,14 +164,14 @@ async function sendReserved(engine, jobs, signal) {
     } catch {
       if (reserved) await restoreUsage(before);
       else usage = before;
-      throw new EngineError('could not save usage count');
+      throw new EngineError(t('could not save usage count'));
     }
     if (signal.aborted || !jobs.every(isLive)) continue;
     if (dayKey(now) === dayKey() && billingMonthKey(now) === billingMonthKey() && utcMonth(now) === utcMonth()) break;
   }
   try {
     const answers = await PROVIDERS[engine].send(jobs, signal);
-    if (!Array.isArray(answers) || answers.length !== jobs.length) throw new EngineError('unexpected answer');
+    if (!Array.isArray(answers) || answers.length !== jobs.length) throw new EngineError(t('unexpected answer'));
     return { jobs, answers };
   } catch (error) {
     // After dispatch, cancellation or a timeout may still have incurred a charge.

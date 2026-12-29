@@ -12,6 +12,7 @@
 - **Shown your way.** Beside or below each message, with or without the original, and with a flag for its language.
 - **Write back.** See what you type in another language, press Tab to use it and send it yourself. Off until you turn it on.
 - **Click to correct.** Fix a translation once and it stays fixed.
+- **In your language.** Menus and settings are in English, Spanish, Brazilian Portuguese, German, French, Japanese and Korean. Chat can be translated into 45 languages.
 - **Careful with limits.** Usage caps on this device help you stay inside a free allowance.
 
 The GG is gaming slang, as in “good game”.
@@ -65,7 +66,7 @@ All of GGTranslate’s code is in this repository, under the [MIT licence](LICEN
 
 ## Help and development
 
-[Open an issue](https://github.com/jayjay181818/GGTranslate/issues/new/choose) for a bug or an idea, or [send feedback without an account](https://jayjay181818.github.io/GGTranslate/feedback.html). Leave out API keys and personal details. The code is plain JavaScript with no build step. See [how it works and how to test it](docs/development.md), and the [changelog](CHANGELOG.md).
+[Open an issue](https://github.com/jayjay181818/GGTranslate/issues/new/choose) for a bug or an idea, or [send feedback without an account](https://jayjay181818.github.io/GGTranslate/feedback.html). Leave out API keys and personal details. The code is plain JavaScript with no build step. Corrections to the translated menus are very welcome too. See [how it works and how to test it](docs/development.md), and the [changelog](CHANGELOG.md).
 
 ## Credits
 

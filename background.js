@@ -1,4 +1,5 @@
 // MV3 worker. Keep network access and all credentials out of content scripts.
+importScripts('text.js');
 importScripts('languages.js');
 importScripts('shared.js');
 importScripts('games.js');
@@ -52,9 +53,13 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
 // ask before any chat goes online and to offer the language packs.
 async function welcome(ready) {
   if (!ready) return;
-  const { priority1 } = await chrome.storage.sync.get('priority1');
-  const { supported } = priority1 !== undefined ? {} :
-    await askModels({ type: 'model_support', target: settings.targetLanguage }, new AbortController().signal).catch(() => ({}));
+  const synced = await chrome.storage.sync.get(null);
+  // Start with the browser's language, unless there are settings from another computer.
+  const own = baseLanguage(chrome.i18n?.getUILanguage());
+  const target = Object.keys(synced).length || !Object.hasOwn(LANGUAGES, own) ? settings.targetLanguage : own;
+  if (target !== settings.targetLanguage) await chrome.storage.sync.set({ targetLanguage: target });
+  const { supported } = synced.priority1 !== undefined ? {} :
+    await askModels({ type: 'model_support', target }, new AbortController().signal).catch(() => ({}));
   await chrome.storage.local.set({ browserPairs: [], ...(supported && { onDeviceFirst: true }) });
   if (engineOrder(settings).some(isOnline)) await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
 }
@@ -189,7 +194,7 @@ function routeStatus() {
     return { state: 'ready', message: ENGINE_NAMES[ready.engine], ...(prepare && { prepare }), ...(ready.engine === 'gtx' && { left, limit: settings.gtxHourlyLimit }) };
   }
   const shown = mainProblem(checks.map(({ engine, problem }) => ({ engine, ...problem })));
-  if (!shown) return { state: 'blocked', message: 'No translation engine selected' };
+  if (!shown) return { state: 'blocked', message: t('No translation engine selected') };
   const times = checks.map(({ problem }) => problem.retryAt).filter(Boolean);
   return {
     state: 'blocked', message: `${ENGINE_NAMES[shown.engine]}: ${shown.reason}`,
@@ -276,6 +281,7 @@ function engineStatus() {
     selected: selected.includes(engine),
     problem: findProblem(engine, 1)?.reason,
     paused: pausedUntil[engine] > Date.now(),
+    resting: findProblem(engine, 1)?.resting,
     last: stats[engine]
   }]));
 }
@@ -381,16 +387,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!['engine_status', 'engine_test'].includes(request.type) || sender.id !== chrome.runtime.id ||
       sender.url !== chrome.runtime.getURL('popup.html')) return;
   ensureReady().then(async (ready) => {
-    if (!ready) return sendResponse({ error: 'Could not load settings' });
+    if (!ready) return sendResponse({ error: t('Could not load settings') });
     if (request.type === 'engine_status') return sendResponse(engineStatus());
     const engine = request.engine;
-    if (!engineOrder(settings).includes(engine)) return sendResponse({ error: 'Choose this engine and save first' });
-    if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return sendResponse({ error: 'Blocked by Local only' });
+    if (!engineOrder(settings).includes(engine)) return sendResponse({ error: t('Choose this engine and save first') });
+    if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return sendResponse({ error: t('Blocked by Local only') });
     if (request.retry && engine !== 'gtx') await resume(engine);
     const source = Object.hasOwn(SAMPLES, request.source) ? request.source : 'ja';
-    if (source === settings.targetLanguage) return sendResponse({ error: 'Choose a different source language' });
+    if (source === settings.targetLanguage) return sendResponse({ error: t('Choose a different source language') });
     enqueue({ text: SAMPLES[source], source, test: engine }, { tabId: sender.tab?.id, sendResponse });
-  }).catch(() => sendResponse({ error: 'Could not run diagnostics' }));
+  }).catch(() => sendResponse({ error: t('Could not run diagnostics') }));
   return true;
 });
 

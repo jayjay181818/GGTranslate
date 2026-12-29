@@ -1,0 +1,25 @@
+{
+  "header": "Stream chat",
+  "lines": [
+    ["mochi_cat", "初見です！配信楽しいですね", "First time here! This stream is fun"],
+    ["RioPlays", "gg that was so close"],
+    ["haneul_02", "와 방금 플레이 진짜 미쳤다", "Wow, that last play was insane"],
+    ["lucia_vlc", "¿A qué hora empieza el torneo mañana?", "What time does the tournament start tomorrow?"],
+    ["north_wolf", "Удачи в финальном бою, ты справишься", "Good luck in the final fight, you’ve got this"],
+    ["MoonlitFox", "save the potion for phase two"],
+    ["tanuki_p", "今のボス、動き速すぎない？", "Isn’t that boss moving way too fast?"],
+    ["clara_bzh", "Je regarde depuis le début, quel niveau !", "I’ve been watching from the start, what skill!"]
+  ],
+  "typing": { "into": "ja", "text": "hello everyone, great stream today!", "answer": "みなさんこんにちは、今日の配信最高です！" },
+  "pictures": {
+    "1-chat": ["Read chat in your own language", "Translations appear beside each message, in live chat and replays on Twitch."],
+    "2-display": ["Shown your way", "Put translations beside or below each message, hide the original, or add a flag for its language."],
+    "3-typing": ["Write back in their language", "See what you type in another language and press Tab to use it. You send it yourself. GGTranslate never posts for you."],
+    "4-open-source": ["Open source.<br>Nothing to hide.", "Every line of code is public under the MIT licence. Read it, check it or change it."]
+  },
+  "promises": [
+    ["No account, server or adverts", "No tracking in the extension. The developer never receives your chat."],
+    ["Never posts in chat", "Only you can send a message."],
+    ["Asks before anything goes online", "This is the first thing you see:"]
+  ]
+}

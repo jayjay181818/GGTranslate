@@ -11,6 +11,23 @@
 7. `browser-engine.js` sends on-device work to `models.html` and `models.js` in the extension origin. A prepared pair must still be available before a session can be created. The document caches at most three sessions, releases them after two idle minutes and closes itself. This also supports browser versions that only expose Translator in a document. On a new installation the worker asks it whether the browser can translate, then puts the on-device engine first on that device only and opens settings. An engine order that is already synced wins. `onlineAllowed` in local storage holds the answer about online translation. `limits.js` skips every online engine unless it is exactly `true`. Settings keep the list of prepared languages in local storage, so the worker can skip this engine for any other language.
 8. `offline-packs.js` lists the offline models with fixed addresses, sizes and checksums, and downloads them from the settings page into Cache Storage. `offline-worker.js` runs the engine from `offline/` in a worker owned by `models.js`. It keeps one language loaded, because each needs over 500 MB of working memory. `offline-slang.js` handles laughter, abbreviations and common phrases before the engine sees a line. A stuck engine is ended after 14 seconds and replaced. The list of ready packs in local storage lets the background worker choose a route without opening the document.
 9. `popup.html`, `settings.css`, `form.js` and `popup.js` implement the standalone settings page. `shared.js` defines synced defaults and usage periods. `tools/deepl-helper.cjs` is a separate, optional process. No browser script runs it automatically.
+10. `text.js` translates the extension’s own text. See [Languages](#languages).
+
+## Languages
+
+Text is written in English where it’s used, as `t('Settings saved')` or `t('$1 of $2 packs installed', 3, 42)`. `t()` makes a key from the English words, such as `settings_saved`, and Chrome looks it up in the `_locales` folder for the browser’s language. Text without a translation stays in English. `popup.html` and `quick.html` are translated by `translatePage()`. A sentence with links or bold words in it is marked `data-text` and kept as one piece, as in `Read the <1>privacy policy</1>.`
+
+Chrome’s translations can’t be reached from `models.html`. `models.js` and `offline-worker.js` report problems in English, and `browser-engine.js` translates them.
+
+`node scripts/interface-text.mjs` lists every text with its key and the files that use it. After changing English text, change its key and translation in all six languages. The tests fail if a language lacks a text, has one that is no longer used, or has lost a value or a link.
+
+To add a language, for example Italian:
+
+1. `_locales/it/messages.json` holds the store name and summary, `language` with the language’s code, and every text from the list.
+2. `site/languages/it.json` and `it.md` hold the words around each page and the page itself. The build finds them and links them from every other page.
+3. `tests/store-text/it.json` holds the words in the store’s pictures. `node tests/store-images.cjs it` draws them into `output/store/it/`, along with the picture for the website. Without a name it redraws the English ones.
+4. Add the page’s label to [Chrome Web Store statistics](store-statistics.md), and the language to the README, `site/guide/questions.md` and the lists in `tests/text.test.js` and `tests/site.test.js`.
+5. Ask someone who speaks it to read the result. No native speaker has checked the first six translations yet.
 
 ## Verification
 
@@ -28,7 +45,7 @@ node tests/browser-upgrades.cjs helium chrome
 node tests/browser-site.cjs
 ```
 
-These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.12.0. Optional environment variables:
+These scripts run the extension in disposable profiles. They use fake chat and a local simulated provider. The upgrade check also needs the Git tags from v0.1.0 to v0.13.0. Optional environment variables:
 
 - `GGT_EXTENSION` selects an extracted package instead of the source tree.
 - `GGT_PREVIOUS_EXTENSION` adds an unpacked build such as 0.10.0 to the upgrade checks. For 0.10.0 the test seeds all 33 sets of cache keys and checks that the original Norwegian selection still means Bokmål.
@@ -47,6 +64,10 @@ The 42 packs cover 44 languages. The Norwegian code `no` still uses Mozilla’s 
 To exercise real translations, put the original `.gz` files from the pinned addresses in a separate directory, keeping their filenames. Set `GGT_PACK_DIR` to that directory and run `node tests/browser-packs.cjs helium chrome`. The 126 files total about 936 MB. The test simulates permission approval and serves these files in disposable profiles. The extension verifies each download, reloads the list, translates a mixed batch with the bundled worker and removes the shared pack. Neither the normal tests nor this test download any models.
 
 `node tests/store-images.cjs` redraws the pictures in `docs/images/` from the real extension, with invented chat.
+
+## Packages
+
+`node scripts/build-package.mjs` packs the last commit into `dist/`, once for the Chrome Web Store and once for the release page. The version comes from `manifest.json`. A new folder that the extension needs has to be added to the list in that script.
 
 ## Website
 

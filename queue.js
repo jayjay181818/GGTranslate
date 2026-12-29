@@ -131,7 +131,7 @@ function dictionaryResponse(job, respond) {
 
 function reportProblem(job) {
   const shown = mainProblem(job.problems);
-  const message = shown ? `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` : 'No translation engine selected';
+  const message = shown ? `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` : t('No translation engine selected');
   const engine = shown?.engine;
   const pauseEnd = pausedUntil[engine] > Date.now() ? pausedUntil[engine] : undefined;
   // A countdown changes on every minute tick, but represents the same outage.
@@ -163,7 +163,7 @@ function nextEngine(job) {
     job.waiters = job.waiters.filter((waiter) => accept(job, waiter));
     if (!job.waiters.length) return;
     if (!Object.hasOwn(LANGUAGES, targetOf(job))) {
-      finish(job, { success: false, error: 'Choose a supported target language' });
+      finish(job, { success: false, error: t('Choose a supported target language') });
       return;
     }
     if (!job.test && dictionaryResponse(job, (result) => finish(job, result))) return;
@@ -267,7 +267,7 @@ function deliver(job, answer, engine, ms) {
   const raw = answer?.text;
   const result = typeof raw === 'string' && raw.trim().slice(0, 1000);
   if (!result) {
-    job.problems.push({ engine, reason: answer?.error || (typeof raw === 'string' ? 'empty answer' : 'unexpected answer') });
+    job.problems.push({ engine, reason: answer?.error || (typeof raw === 'string' ? t('empty answer') : t('unexpected answer')) });
     return;
   }
   const same = result.toLowerCase() === job.text.toLowerCase();
@@ -292,10 +292,10 @@ async function dispatch({ engine, jobs, controller: { signal } }) {
     const ms = Math.max(0, Date.now() - start);
     reply.jobs.forEach((job, index) => deliver(job, reply.answers[index], engine, ms));
     const incomplete = reply.answers.some((answer) => typeof answer?.text !== 'string' || !answer.text.trim());
-    record(engine, reply.jobs.length, ms, incomplete ? 'Incomplete response' : '');
+    record(engine, reply.jobs.length, ms, incomplete ? t('Incomplete response') : '');
   } catch (error) {
     if (signal.aborted) return;
-    const reason = error instanceof EngineError ? error.message : 'could not connect';
+    const reason = error instanceof EngineError ? error.message : t('could not connect');
     record(engine, jobs.length, Math.max(0, Date.now() - start), reason);
     if (error.pause) await pause(engine);
     for (const job of jobs) job.problems.push({ engine, reason });
@@ -318,7 +318,7 @@ async function perform(run) {
     requestQueue.unshift(...retry.filter((job) => job.waiters.length));
     trimQueue();
   } catch {
-    for (const job of run.jobs) finish(job, { success: false, error: 'Translation failed' });
+    for (const job of run.jobs) finish(job, { success: false, error: t('Translation failed') });
   } finally {
     runs.delete(run);
     updateBadge();
@@ -334,7 +334,7 @@ async function processQueue() {
   processing = true;
   try {
     if (!await ensureReady()) {
-      while (requestQueue.length) finish(requestQueue.shift(), { success: false, error: 'Could not load settings' });
+      while (requestQueue.length) finish(requestQueue.shift(), { success: false, error: t('Could not load settings') });
       return;
     }
     trimQueue();

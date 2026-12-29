@@ -58,6 +58,7 @@ function startBackground(world, respond) {
     async get(keys) {
       const stored = world[name];
       if (typeof keys === 'string') keys = [keys];
+      if (keys === null) keys = Object.keys(stored);
       const names = Array.isArray(keys) ? keys : Object.keys(keys);
       const defaults = Array.isArray(keys) ? {} : keys;
       const snapshot = clone({ ...defaults, ...Object.fromEntries(names.filter((k) => k in stored).map((k) => [k, stored[k]])) });
@@ -137,6 +138,7 @@ function startBackground(world, respond) {
         getAll: async () => ({ origins: [...(world.azureAllowed ? ['https://api.cognitive.microsofttranslator.com/*'] : []), ...(world.origins || [])] }),
         onAdded: event('allowed'), onRemoved: event('revoked')
       },
+      i18n: world.language && { getUILanguage: () => world.language, getMessage: (key) => world.texts?.[key]?.message || '' },
       offscreen: world.model && { createDocument: async () => { world.documents = (world.documents || 0) + 1; } },
       runtime: {
         id: 'fixture', getURL: (file) => extension + file,

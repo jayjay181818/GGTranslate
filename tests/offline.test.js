@@ -9,8 +9,9 @@ const { createWorld, startBackground, read, root } = require('./helpers');
 
 const route = (...engines) => Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`priority${i + 1}`, engines[i] || 'none']));
 
-function setup({ engines = ['offline', 'gtx'], packs = ['ja', 'ko'], sync = {}, local = {}, model } = {}) {
+function setup({ engines = ['offline', 'gtx'], packs = ['ja', 'ko'], sync = {}, local = {}, model, locale } = {}) {
   const world = createWorld({ sync: { ...route(...engines), ...sync }, local: { ...(packs && { offlinePacks: packs }), ...local } });
+  if (locale) Object.assign(world, { language: locale, texts: JSON.parse(read(`_locales/${locale}/messages.json`)) });
   world.asked = [];
   world.model = async (message) => {
     if (message.type !== 'offline_translate') return;
@@ -44,7 +45,7 @@ test('Local only allows offline packs and never falls back online', async () => 
 });
 
 test('the complete catalogue handles mixed chat locally, including Bokmål under the existing Norwegian code', async () => {
-  const codes = Object.keys(vm.runInNewContext(read('languages.js') + '; LANGUAGES')).filter((code) => code !== 'en');
+  const codes = Object.keys(vm.runInNewContext(read('text.js') + read('languages.js') + '; LANGUAGES')).filter((code) => code !== 'en');
   const installed = Object.keys(vm.runInNewContext(read('offline-packs.js') + '; OFFLINE_PACKS'));
   const { world, worker } = setup({ packs: installed, local: { offlineOnly: true } });
   // Exercise every language without tripping the 40-line live burst cap.
@@ -74,6 +75,14 @@ test('without a pack or an English target the engine is skipped before any model
     assert.equal((await send(world, worker, [['ja', 'a']]))[0].engine, 'gtx');
     assert.equal(world.documents, undefined);
   }
+});
+
+test('problems with an offline pack are explained in the browser’s language', async () => {
+  const missing = setup({ engines: ['offline'], locale: 'ko', model: ({ lines }) => ({ answers: lines.map(() => ({ error: 'language pack missing, download it again' })) }) });
+  const [line] = await send(missing.world, missing.worker, [['ko', '안녕하세요']]);
+  assert.match(line.error, /언어 팩 없음, 다시 다운로드 필요/);
+  const broken = setup({ engines: ['offline'], locale: 'ko', model: () => ({ error: 'offline engine failed' }) });
+  assert.match((await send(broken.world, broken.worker, [['ko', '안녕하세요']]))[0].error, /오프라인 엔진 오류/);
 });
 
 test('one missing pack fails only its own lines, and downloading a pack puts it to use', async () => {
@@ -125,7 +134,7 @@ function packs({ corrupt, status = 200 } = {}) {
 
 test('each non-English source has a complete pinned pack with unique files in worker order', () => {
   const { catalogue, beta } = vm.runInNewContext(read('offline-packs.js') + '; ({ catalogue: OFFLINE_PACKS, beta: BETA_PACKS })');
-  const { languages, samples, packFor } = vm.runInNewContext(read('languages.js') + '\n' + read('shared.js') +
+  const { languages, samples, packFor } = vm.runInNewContext(read('text.js') + read('languages.js') + '\n' + read('shared.js') +
     '; ({ languages: LANGUAGES, samples: SAMPLES, packFor: offlinePackFor })');
   const sources = Object.keys(languages).filter((code) => code !== 'en');
   assert.equal(sources.length, 44);

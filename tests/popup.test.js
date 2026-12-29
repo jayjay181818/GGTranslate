@@ -34,7 +34,7 @@ async function openSettings({ sync = {}, local = {}, ready = true, failWrite } =
     },
     URL
   });
-  for (const file of ['languages.js', 'shared.js', 'form.js']) vm.runInContext(read(file), context);
+  for (const file of ['text.js', 'languages.js', 'shared.js', 'form.js']) vm.runInContext(read(file), context);
   const order = Array.from(await context.loadForm());
   return { fields, sync, local, writes, order, save: async () => context.storeForm(context.readForm(order)) };
 }

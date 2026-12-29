@@ -2,12 +2,12 @@
 const all = (selector) => [...document.querySelectorAll(selector)];
 const browserCapable = !!globalThis.Translator && !!chrome.offscreen;
 const unavailable = (engine) => engine === 'browser' ? !browserCapable : engine === 'offline' && !chrome.offscreen;
-const packNames = { ...LANGUAGES, hbs: 'Bosnian, Croatian and Serbian', zh: 'Chinese (Simplified)' };
-const packCodes = Object.keys(OFFLINE_PACKS).sort((a, b) => packNames[a].localeCompare(packNames[b], 'en'));
+const packNames = { ...Object.fromEntries(languageChoices()), hbs: t('Bosnian, Croatian and Serbian'), zh: t('Chinese (Simplified)') };
+const packCodes = Object.keys(OFFLINE_PACKS).sort((a, b) => packNames[a].localeCompare(packNames[b], UI_LANGUAGE));
 const packSources = Object.keys(LANGUAGES).filter((code) => Object.hasOwn(OFFLINE_PACKS, offlinePackFor(code)));
 const labels = {
-  browser: 'Prepared language packs', offline: `${packSources.length} languages into English`, gtx: 'Unofficial Google endpoint', official: 'Cloud Translation v2',
-  azure: 'Microsoft Translator', local: 'This computer', deepl: 'Via a local helper'
+  browser: t('Prepared language packs'), offline: t('$1 languages into English', packSources.length), gtx: t('Unofficial Google endpoint'), official: 'Cloud Translation v2',
+  azure: 'Microsoft Translator', local: t('This computer'), deepl: t('Via a local helper')
 };
 const serverField = () => completeLocalUrl(byId('localUrl').value);
 const blockedHere = (engine) => byId('offlineOnly').checked && !staysOnDevice(engine, serverField());
@@ -26,11 +26,11 @@ let offlineDownload;
 let savedElsewhere = {};
 // The toolbar and corrections made in chat can change these while settings are open.
 const SHARED_FIELDS = {
-  'The main switch or language': ['enabled', 'targetLanguage'],
-  'Display options': ['layout', 'showOriginal', 'languageBadge'],
-  'Typing options': COMPOSE_FIELDS,
-  'Channel rules': ['channels', 'channelMode'],
-  'Chat dictionary entries': ['slangEnabled', 'slangTarget', 'slangDictionary']
+  [t('The main switch or language')]: ['enabled', 'targetLanguage'],
+  [t('Display options')]: ['layout', 'showOriginal', 'languageBadge'],
+  [t('Typing options')]: COMPOSE_FIELDS,
+  [t('Channel rules')]: ['channels', 'channelMode'],
+  [t('Chat dictionary entries')]: ['slangEnabled', 'slangTarget', 'slangDictionary']
 };
 let sampleRevision = 0;
 
@@ -50,7 +50,7 @@ function button(text, label, action, className) {
 
 function showStatus(text, kind = '') {
   byId('status').className = kind;
-  byId('status').textContent = kind === 'error' ? 'Check settings' : text;
+  byId('status').textContent = kind === 'error' ? t('Check settings') : text;
   byId('notice').hidden = kind !== 'error';
   byId('notice').textContent = kind === 'error' ? text : '';
 }
@@ -59,7 +59,7 @@ function changed() {
   dirty = true;
   sampleRevision++;
   byId('sample-feedback').textContent = '';
-  showStatus('Unsaved changes');
+  showStatus(t('Unsaved changes'));
   preview();
   updateTestButtons();
 }
@@ -99,26 +99,26 @@ function renderOrder(backup = byId('busyEngine').value) {
   const ranks = byId('ranks');
   renderConsent();
   ranks.replaceChildren();
-  if (!order.length) ranks.append(element('div', 'Choose an engine below to start translating.', 'row muted'));
+  if (!order.length) ranks.append(element('div', t('Choose an engine below to start translating.'), 'row muted'));
   order.forEach((engine, index) => {
     const row = element('div', undefined, 'row');
     const name = element('div', undefined, 'name');
     const label = ENGINE_NAMES[engine];
     const blocked = blockedHere(engine);
     const place = engine === 'local' && isNetworkServer(serverField()) ? serverHost(serverField()) : labels[engine];
-    const hint = blocked ? 'Blocked by Local only' : notAgreed(engine) ? (onlineAllowed === false ? 'Online translation is off' : 'Needs your agreement') : unavailable(engine) ? 'Unavailable in this browser' : place;
-    name.append(button(label, `Configure ${label}`, () => {
+    const hint = blocked ? t('Blocked by Local only') : notAgreed(engine) ? (onlineAllowed === false ? t('Online translation is off') : t('Needs your agreement')) : unavailable(engine) ? t('Unavailable in this browser') : place;
+    name.append(button(label, t('Configure $1', label), () => {
       const detail = byId(`config-${engine}`);
       detail.open = true;
       detail.scrollIntoView({ block: 'start' });
       detail.querySelector('summary').focus({ preventScroll: true });
     }), element('small', hint));
     const controls = element('div', undefined, 'buttons');
-    const up = button('↑', `Move ${label} up`, () => moveEngine(index, -1), 'move');
-    const down = button('↓', `Move ${label} down`, () => moveEngine(index, 1), 'move');
+    const up = button('↑', t('Move $1 up', label), () => moveEngine(index, -1), 'move');
+    const down = button('↓', t('Move $1 down', label), () => moveEngine(index, 1), 'move');
     up.disabled = index === 0;
     down.disabled = index === order.length - 1;
-    controls.append(up, down, button('Remove', `Remove ${label}`, () => {
+    controls.append(up, down, button(t('Remove'), t('Remove $1', label), () => {
       order.splice(index, 1);
       renderOrder();
       changed();
@@ -133,17 +133,15 @@ function renderOrder(backup = byId('busyEngine').value) {
   const select = byId('add-choice');
   select.replaceChildren();
   for (const engine of available) {
-    const option = new Option(ENGINE_NAMES[engine], engine);
-    if (unavailable(engine)) {
-      option.disabled = true;
-      option.textContent += ' · unavailable';
-    }
+    const missing = unavailable(engine);
+    const option = new Option(missing ? t('$1 · unavailable', ENGINE_NAMES[engine]) : ENGINE_NAMES[engine], engine);
+    option.disabled = missing;
     select.add(option);
   }
-  if (!available.length) select.add(new Option('All engines selected', ''));
+  if (!available.length) select.add(new Option(t('All engines selected'), ''));
   byId('add-engine').disabled = !select.value || select.selectedOptions[0]?.disabled;
   const busy = byId('busyEngine');
-  busy.replaceChildren(new Option('Off', ''));
+  busy.replaceChildren(new Option(t('Off'), ''));
   if (order[0] === 'gtx') {
     for (const engine of order.slice(1)) {
       if (!unavailable(engine)) busy.add(new Option(ENGINE_NAMES[engine], engine));
@@ -152,8 +150,8 @@ function renderOrder(backup = byId('busyEngine').value) {
   busy.disabled = busy.options.length === 1;
   busy.value = [...busy.options].some((opt) => opt.value === backup) ? backup : '';
   byId('busy-help').textContent = busy.disabled ?
-    'Put Free Google first and add another engine to use this option.' :
-    'On this device, send messages to the chosen engine between Free Google requests when it is likely to answer sooner. This can use paid quota. Local only and limits still apply.';
+    t('Put Free Google first and add another engine to use this option.') :
+    t('On this device, send messages to the chosen engine between Free Google requests when it is likely to answer sooner. This can use paid quota. Local only and limits still apply.');
 }
 
 function preview() {
@@ -163,12 +161,15 @@ function preview() {
     (e !== 'offline' || target === 'en'));
   byId('route').textContent = route.map((e) => {
     const key = { official: 'apiKey', azure: 'azureApiKey' }[e];
-    return ENGINE_NAMES[e] + (notAgreed(e) ? (onlineAllowed === false ? ' (off)' : ' (needs your agreement)') : key && !byId(key).value.trim() ? ' (needs key)' : e === 'offline' && !offlinePacks.length ? ' (needs download)' :
-      e === 'browser' && !browserPairs.some((pair) => pair.endsWith(':' + target)) ? ' (needs a language)' : '');
-  }).join(' → ') || 'No available engine selected';
+    const name = ENGINE_NAMES[e];
+    if (notAgreed(e)) return onlineAllowed === false ? t('$1 (off)', name) : t('$1 (needs your agreement)', name);
+    if (key && !byId(key).value.trim()) return t('$1 (needs key)', name);
+    if (e === 'offline' && !offlinePacks.length) return t('$1 (needs download)', name);
+    return e === 'browser' && !browserPairs.some((pair) => pair.endsWith(':' + target)) ? t('$1 (needs a language)', name) : name;
+  }).join(' → ') || t('No available engine selected');
   const missing = byId('offline-warning');
   missing.hidden = route.length > 0 || !byId('enabled').checked;
-  missing.textContent = offline ? 'Local only will block every selected engine here. Add Offline packs, a supported on-device translator or a Local LLM on this computer.' : 'Add a supported engine to translate messages.';
+  missing.textContent = offline ? t('Local only will block every selected engine here. Add Offline packs, a supported on-device translator or a Local LLM on this computer.') : t('Add a supported engine to translate messages.');
   byId('color-value').textContent = byId('color').value.toUpperCase();
   const result = byId('preview-result');
   const below = byId('layout').value === 'below', original = byId('showOriginal').checked;
@@ -186,30 +187,30 @@ function preview() {
   byId('compose-note').hidden = !byId('composeEnabled').checked;
   result.hidden = !byId('enabled').checked || !route.length;
   document.querySelector('.sample p span').textContent = target === 'ja' ? 'Hello everyone' : 'こんにちは！';
-  byId('latin-help').textContent = target === 'en' ? 'Include phrases like “hola amigos”. Likely English and single words are skipped on this device. An unclear message can still be sent to your engine.' :
-    'Latin text is also checked for English when your target is not English.';
+  byId('latin-help').textContent = target === 'en' ? t('Include phrases like “hola amigos”. Likely English and single words are skipped on this device. An unclear message can still be sent to your engine.') :
+    t('Latin text is also checked for English when your target is not English.');
   byId('detectLatin').disabled = target !== 'en';
   byId('cost-warning').hidden = Number(byId('officialMonthlyLimit').value) <= FREE_TIER_CHARS;
   byId('prompt-field').hidden = byId('localPreset').value !== 'chat';
   byId('gemma-help').hidden = !byId('prompt-field').hidden;
   byId('restore-prompt').disabled = byId('localPrompt').value.trim() === DEFAULT_PROMPT;
-  byId('dictionary-help').textContent = byId('slangTarget').value === target ? 'Write one phrase = translation per line. You can also click a translation in chat to correct it.' :
-    'The dictionary is paused because its language differs from your target.';
+  byId('dictionary-help').textContent = byId('slangTarget').value === target ? t('Write one phrase = translation per line. You can also click a translation in chat to correct it.') :
+    t('The dictionary is paused because its language differs from your target.');
   byId('channel-toggle').checked = allowedChannel({ channelMode: byId('channelMode').value, channels: byId('channels').value }, currentChannel);
   const skipped = parseNames(byId('skippedLanguages').value);
-  const list = [...skipped].map((code) => LANGUAGES[code]).filter(Boolean);
-  byId('skip-summary').textContent = list.length > 2 ? `${list.length} selected` : list.join(', ') || 'None selected';
+  const list = [...skipped].map(languageName).filter(Boolean);
+  byId('skip-summary').textContent = list.length > 2 ? t('$1 selected', list.length) : list.join(', ') || t('None selected');
   for (const source of [byId('pack-source'), byId('test-source')]) {
     for (const opt of source.options) opt.disabled = opt.value === target;
     if (source.value === target) source.value = target === 'ja' ? 'en' : 'ja';
   }
-  document.querySelector('.pair-target').textContent = '→ ' + LANGUAGES[target];
-  byId('pack-typing-text').textContent = `Also prepare ${LANGUAGES[target]} → ${LANGUAGES[byId('pack-source').value]}, for what I type`;
+  document.querySelector('.pair-target').textContent = '→ ' + languageName(target);
+  byId('pack-typing-text').textContent = t('Also prepare $1 → $2, for what I type', languageName(target), languageName(byId('pack-source').value));
   showPicked();
 }
 
 function fillLanguages() {
-  for (const [code, name] of Object.entries(LANGUAGES)) {
+  for (const [code, name] of languageChoices()) {
     for (const id of ['targetLanguage', 'composeLanguage', 'slangTarget', 'test-source', 'pack-source']) byId(id).add(new Option(name, code));
     const check = element('input');
     check.type = 'checkbox';
@@ -220,15 +221,15 @@ function fillLanguages() {
   }
   byId('test-source').value = 'ja';
   byId('pack-source').value = 'ja';
-  for (const [id, label] of [['targetLanguage', 'Translate into'], ['composeLanguage', 'Translate what I type into'],
-    ['slangTarget', 'Dictionary language'], ['pack-source', 'Translate from'], ['test-source', 'Test language']]) addPicker(byId(id), label);
+  for (const [id, label] of [['targetLanguage', t('Translate into')], ['composeLanguage', t('Translate what I type into')],
+    ['slangTarget', t('Dictionary language')], ['pack-source', t('Translate from')], ['test-source', t('Test language')]]) addPicker(byId(id), label);
 }
 
 async function channelHint() {
   const { currentChannel: current } = await chrome.storage.session.get('currentChannel');
   currentChannel = current || '';
   byId('current-channel').hidden = !currentChannel;
-  byId('current-login').textContent = `Translate #${currentChannel}`;
+  byId('current-login').textContent = t('Translate #$1', currentChannel);
   preview();
 }
 
@@ -252,34 +253,34 @@ async function checkSample() {
     if (id === sampleRevision) byId('sample-feedback').textContent = text;
   };
   const text = byId('sample-text').value.trim().normalize('NFC').replace(/\s+/g, ' ');
-  if (!text) return show('Enter a message first.');
+  if (!text) return show(t('Enter a message first.'));
   const prefs = Object.fromEntries(Object.entries(CONTENT_DEFAULTS).map(([key, value]) =>
     [key, typeof value === 'boolean' ? byId(key).checked : byId(key).value]));
-  if (!prefs.enabled) return show('Translation is switched off.');
-  if (currentChannel && !allowedChannel(prefs, currentChannel)) return show('This channel is excluded.');
+  if (!prefs.enabled) return show(t('Translation is switched off.'));
+  if (currentChannel && !allowedChannel(prefs, currentChannel)) return show(t('This channel is excluded.'));
   const entry = dictionaryEntries(prefs).get(text.toLowerCase());
   const { sourceHints } = await chrome.storage.sync.get('sourceHints');
   const hint = channelSource(sourceHints, currentChannel);
   const plan = entry ? languageHint(text) : planLanguage(text, prefs, hint);
   if (plan === null) {
-    if (!chatSample(text)) return show('Skipped as a command, link, mention, face or line without words.');
+    if (!chatSample(text)) return show(t('Skipped as a command, link, mention, face or line without words.'));
     if (prefs.targetLanguage === 'en' && !prefs.detectLatin && !FOREIGN_LETTER.test(chatSample(text))) {
-      return show('Skipped because Detect plain Latin text is off.');
+      return show(t('Skipped because Detect plain Latin text is off.'));
     }
-    return show('Skipped because a single plain word is usually a name, an emote or slang.');
+    return show(t('Skipped because a single plain word is usually a name, an emote or slang.'));
   }
   const source = await resolveLanguage(plan, detectLocally);
-  if (source === null) return show('Skipped because the language is uncertain.');
-  const label = LANGUAGES[source] || packNames[source] || source || 'Unknown source';
-  if (source === prefs.targetLanguage) return show(label + ' is the target language.');
-  if (skipLanguage(prefs, source)) return show(label + ' is in Languages I read.');
-  if (entry) return show('Local dictionary → ' + entry);
+  if (source === null) return show(t('Skipped because the language is uncertain.'));
+  const label = packNames[source] || source || t('Unknown source');
+  if (source === prefs.targetLanguage) return show(t('$1 is the target language.', label));
+  if (skipLanguage(prefs, source)) return show(t('$1 is in Languages I read.', label));
+  if (entry) return show(t('Local dictionary → $1', entry));
   const engines = order.filter((key) => !blockedHere(key) && !notAgreed(key) &&
     !unavailable(key) && (key !== 'browser' || source) &&
     (key !== 'offline' || (prefs.targetLanguage === 'en' && offlinePacks.includes(offlinePackFor(source)))) &&
     (key !== 'local' || byId('localPreset').value !== 'translategemma' || LANGUAGES[source]));
-  show(label + (engines.length ? ' · Passes filters. Engine availability and limits still apply.' :
-    ' · Passes filters, but no selected engine can handle this source here.'));
+  show(engines.length ? t('$1 · Passes filters. Engine availability and limits still apply.', label) :
+    t('$1 · Passes filters, but no selected engine can handle this source here.', label));
 }
 
 let modelCheck;
@@ -289,7 +290,7 @@ function resetModels() {
   byId('list-models').disabled = false;
   byId('model-choice').hidden = true;
   byId('local-models').replaceChildren();
-  byId('model-result').textContent = 'Checks the local model list without sending a message.';
+  byId('model-result').textContent = t('Checks the local model list without sending a message.');
 }
 
 function useLocalServer(port) {
@@ -297,7 +298,7 @@ function useLocalServer(port) {
   byId('localUrl').value = `http://127.0.0.1:${port}/v1/chat/completions`;
   byId('localModel').value = '';
   byId('localPreset').value = 'chat';
-  byId('model-result').textContent = 'Check the server to choose a model or enter its identifier above.';
+  byId('model-result').textContent = t('Check the server to choose a model or enter its identifier above.');
   changed();
 }
 
@@ -320,26 +321,26 @@ async function listModels() {
   const result = byId('model-result');
   resetModels();
   if (!isAllowedLocalUrl(url)) {
-    result.textContent = 'Enter an http:// address on this computer or your own network first.';
+    result.textContent = t('Enter an http:// address on this computer or your own network first.');
     return;
   }
   if (blockedHere('local')) {
-    result.textContent = 'Local only allows a server on this computer only.';
+    result.textContent = t('Local only allows a server on this computer only.');
     return;
   }
   const access = requestServer(url);
   const controller = modelCheck = new AbortController();
   let timer;
-  result.textContent = isNetworkServer(url) ? `If your browser asks, allow access to ${serverHost(url)}.` : 'Checking local server…';
+  result.textContent = isNetworkServer(url) ? t('If your browser asks, allow access to $1.', serverHost(url)) : t('Checking local server…');
   byId('list-models').disabled = true;
   try {
     const allowed = await access;
     if (controller !== modelCheck) return;
     if (!allowed) {
-      result.textContent = `Allow access to ${serverHost(url)} to use this server.`;
+      result.textContent = t('Allow access to $1 to use this server.', serverHost(url));
       return;
     }
-    result.textContent = 'Checking server…';
+    result.textContent = t('Checking server…');
     timer = setTimeout(() => controller.abort(), 5000);
     const response = await fetch(new URL('/v1/models', url), {
       signal: controller.signal, redirect: 'error', cache: 'no-store', credentials: 'omit'
@@ -349,17 +350,18 @@ async function listModels() {
     if (controller !== modelCheck) return;
     const models = data.data.map((row) => row?.id).filter((id) => typeof id === 'string' && id.trim());
     if (!models.length) {
-      result.textContent = 'Connected. No models were listed.';
+      result.textContent = t('Connected. No models were listed.');
       return;
     }
     const select = byId('local-models');
-    select.add(new Option('Choose a model', ''));
+    select.add(new Option(t('Choose a model'), ''));
     for (const model of new Set(models)) select.add(new Option(model, model));
     byId('model-choice').hidden = false;
-    result.textContent = 'Connected. Choose a chat model, save and use the greeting test to verify translation.';
+    result.textContent = t('Connected. Choose a chat model, save and use the greeting test to verify translation.');
   } catch {
-    if (controller === modelCheck) result.textContent = 'Could not read /v1/models. Check that the server is running' +
-      (isNetworkServer(url) ? ' and accepts connections from your network.' : ' or enter a model identifier manually.');
+    if (controller === modelCheck) result.textContent = isNetworkServer(url) ?
+      t('Could not read /v1/models. Check that the server is running and accepts connections from your network.') :
+      t('Could not read /v1/models. Check that the server is running or enter a model identifier manually.');
   } finally {
     clearTimeout(timer);
     if (controller === modelCheck) byId('list-models').disabled = false;
@@ -400,9 +402,9 @@ async function checkPack() {
   const btn = byId('prepare');
   btn.disabled = true;
   const state = byId('browser-state');
-  state.textContent = browserCapable ? 'On this device' : 'Unavailable here';
+  state.textContent = browserCapable ? t('On this device') : t('Unavailable here');
   if (!browserCapable) {
-    text.textContent = 'This browser does not provide on-device translation. Use a local model or choose another engine.';
+    text.textContent = t('This browser does not provide on-device translation. Use a local model or choose another engine.');
     return;
   }
   try {
@@ -410,14 +412,14 @@ async function checkPack() {
     if (id !== packCheck) return;
     const ready = current === 'available' && pairs.every((pair) => localStorage.getItem(pairKey(pair)) === 'ready');
     const blocked = offline && current !== 'available';
-    btn.textContent = current === 'available' && !ready ? 'Use installed pack' : 'Prepare pack';
+    btn.textContent = current === 'available' && !ready ? t('Use installed pack') : t('Prepare pack');
     btn.disabled = ready || current === 'unavailable' || blocked;
-    text.textContent = ready ? 'Ready on this device.' : current === 'unavailable' ? 'This language pair is unavailable.' :
-      blocked ? 'Downloads are blocked by Local only.' : current === 'available' ? 'Confirm this installed pack to use it.' : 'A language pack may need to be downloaded.';
-    const prepared = browserPairs.map((key) => key.split(':').map((code) => LANGUAGES[code]).join(' → '));
-    byId('pack-list').textContent = prepared.length ? 'Prepared in this browser · ' + prepared.join(', ') : '';
+    text.textContent = ready ? t('Ready on this device.') : current === 'unavailable' ? t('This language pair is unavailable.') :
+      blocked ? t('Downloads are blocked by Local only.') : current === 'available' ? t('Confirm this installed pack to use it.') : t('A language pack may need to be downloaded.');
+    const prepared = browserPairs.map((key) => key.split(':').map(languageName).join(' → '));
+    byId('pack-list').textContent = prepared.length ? t('Prepared in this browser · $1', prepared.join(', ')) : '';
   } catch {
-    text.textContent = 'Could not check this language pair.';
+    text.textContent = t('Could not check this language pair.');
   }
 }
 
@@ -430,7 +432,7 @@ async function preparePack() {
   packDownload = { controller, key: pairs.map(pairKey).join() };
   btn.disabled = true;
   byId('cancel-pack').hidden = false;
-  status.textContent = 'Preparing language pack…';
+  status.textContent = t('Preparing language pack…');
   try {
     if (savedOffline || byId('offlineOnly').checked) {
       if (await packState(pairs) !== 'available') throw new Error('Pack unavailable');
@@ -441,7 +443,7 @@ async function preparePack() {
           signal: controller.signal,
           monitor(monitor) {
             monitor.addEventListener('downloadprogress', ({ loaded }) => {
-              if (id === packCheck) status.textContent = `Preparing language pack · ${Math.round(loaded * 100)}%`;
+              if (id === packCheck) status.textContent = t('Preparing language pack · $1%', Math.round(loaded * 100));
             });
           }
         });
@@ -458,8 +460,8 @@ async function preparePack() {
   } catch {
     if (id !== packCheck) return;
     btn.disabled = false;
-    status.textContent = controller.signal.aborted ? 'Preparation cancelled.' :
-      'Could not prepare the pack. Check browser support, disk space and connectivity, then retry.';
+    status.textContent = controller.signal.aborted ? t('Preparation cancelled.') :
+      t('Could not prepare the pack. Check browser support, disk space and connectivity, then retry.');
   } finally {
     if (packDownload?.controller === controller) {
       byId('cancel-pack').hidden = true;
@@ -482,7 +484,7 @@ function makePackList() {
     const row = element('div', undefined, 'row');
     const label = element('span');
     label.append(element('strong', name));
-    if (BETA_PACKS.has(code)) label.append(element('span', 'Beta', 'pack-beta'));
+    if (BETA_PACKS.has(code)) label.append(element('span', t('Beta'), 'pack-beta'));
     const terms = [name, aliases[code] || ''];
     for (const source of packSources.filter((source) => offlinePackFor(source) === code)) {
       const native = nativeName(source);
@@ -520,31 +522,31 @@ function filterPacks() {
   }
   const empty = byId('offline-empty');
   empty.hidden = found > 0;
-  empty.textContent = !found && installed ? 'No matching installed packs. Uncheck Installed only to see available languages.' :
-    !found ? 'No matching languages. Try another name or clear the search.' : '';
+  empty.textContent = !found && installed ? t('No matching installed packs. Uncheck Installed only to see available languages.') :
+    !found ? t('No matching languages. Try another name or clear the search.') : '';
 }
 
 function renderOffline() {
   const target = byId('targetLanguage').value;
-  byId('offline-state').textContent = unavailable('offline') ? 'Unavailable here' :
-    `${offlinePacks.length} of ${packCodes.length} packs installed`;
+  byId('offline-state').textContent = unavailable('offline') ? t('Unavailable here') :
+    t('$1 of $2 packs installed', offlinePacks.length, packCodes.length);
   for (const [code, { info, action }] of packRows) {
     const name = packNames[code];
     const ready = offlinePacks.includes(code);
     const active = offlineDownload?.code === code;
     const stored = OFFLINE_PACKS[code].reduce((sum, file) => sum + file.size, 0);
     info.className = ready ? 'good' : '';
-    info.textContent = active ? offlineDownload.progress : ready ? `Installed · ${Math.round(stored / 1e6)} MB on disk` :
-      `${Math.round(packSize(code) / 1e6)} MB download`;
-    action.textContent = active ? 'Cancel' : ready ? 'Remove' : 'Download';
-    const title = name + (BETA_PACKS.has(code) ? ' Beta' : '');
-    action.setAttribute('aria-label', active ? `Cancel ${title} download` : `${action.textContent} ${title} pack`);
+    info.textContent = active ? offlineDownload.progress : ready ? t('Installed · $1 MB on disk', Math.round(stored / 1e6)) :
+      t('$1 MB download', Math.round(packSize(code) / 1e6));
+    action.textContent = active ? t('Cancel') : ready ? t('Remove') : t('Download');
+    const title = name + (BETA_PACKS.has(code) ? ' ' + t('Beta') : '');
+    action.setAttribute('aria-label', active ? t('Cancel $1 download', title) : ready ? t('Remove $1 pack', title) : t('Download $1 pack', title));
     action.disabled = !active && (Boolean(offlineDownload) || (!ready && (offlineBlocked() || unavailable('offline'))));
   }
   const note = byId('offline-note');
   note.textContent = [
-    target !== 'en' && `These packs only translate into English. Your target is ${LANGUAGES[target]}.`,
-    offlineBlocked() && 'Local only blocks new downloads. Installed packs still work.'
+    target !== 'en' && t('These packs only translate into English. Your target is $1.', languageName(target)),
+    offlineBlocked() && t('Local only blocks new downloads. Installed packs still work.')
   ].filter(Boolean).join(' ');
   note.hidden = !note.textContent;
   if (!offlineDownload) byId('offline-status').textContent = '';
@@ -585,14 +587,14 @@ async function downloadOffline(code) {
   if (offlineDownload || offlineBlocked()) return;
   // Ask first, while the browser still counts this as part of the click.
   const allowed = chrome.permissions.request(PACK_PERMISSION).catch(() => false);
-  const name = packNames[code] + (code === 'hbs' ? ' shared pack' : '');
+  const name = code === 'hbs' ? t('$1 shared pack', packNames[code]) : packNames[code];
   const controller = new AbortController();
   const status = byId('offline-status');
   let message;
   let shown;
-  offlineDownload = { code, controller, progress: 'Waiting for permission…' };
+  offlineDownload = { code, controller, progress: t('Waiting for permission…') };
   renderOffline();
-  status.textContent = 'If your browser asks, allow access to storage.googleapis.com.';
+  status.textContent = t('If your browser asks, allow access to storage.googleapis.com.');
   byId('offline-' + code).focus();
   try {
     // The browser's question can stay open, so Cancel must work without an answer.
@@ -606,23 +608,23 @@ async function downloadOffline(code) {
       });
     }
     if (!granted || controller.signal.aborted) throw new Error('Not allowed');
-    offlineDownload.progress = 'Downloading · 0%';
+    offlineDownload.progress = t('Downloading · $1%', 0);
     packRows.get(code).info.textContent = offlineDownload.progress;
-    status.textContent = `Downloading ${name}. Keep this tab open.`;
+    status.textContent = t('Downloading $1. Keep this tab open.', name);
     await downloadPack(code, controller.signal, (part) => {
       const percent = Math.floor(part * 100);
       if (percent === shown) return;
       shown = percent;
-      offlineDownload.progress = `Downloading · ${percent}%`;
+      offlineDownload.progress = t('Downloading · $1%', percent);
       packRows.get(code).info.textContent = offlineDownload.progress;
     });
     await savePack(code, true);
-    message = order.includes('offline') ? `${name} is ready.` : `${name} is ready. Add Offline packs to your engine order and save to use it.`;
+    message = order.includes('offline') ? t('$1 is ready.', name) : t('$1 is ready. Add Offline packs to your engine order and save to use it.', name);
   } catch (error) {
-    message = controller.signal.aborted ? 'Download cancelled. Finished files are kept.' :
-      error.message === 'Not allowed' ? 'Allow access to storage.googleapis.com to download the pack.' :
-      error.message === 'Unexpected file' ? 'The downloaded file did not match its checksum, so it was not used. Try again later.' :
-        'Could not download the pack. Check your connection and disk space, then try again.';
+    message = controller.signal.aborted ? t('Download cancelled. Finished files are kept.') :
+      error.message === 'Not allowed' ? t('Allow access to storage.googleapis.com to download the pack.') :
+      error.message === 'Unexpected file' ? t('The downloaded file did not match its checksum, so it was not used. Try again later.') :
+        t('Could not download the pack. Check your connection and disk space, then try again.');
   }
   // Nothing else needs this access.
   await chrome.permissions.remove(PACK_PERMISSION).catch(() => {});
@@ -634,17 +636,17 @@ async function removeOffline(code) {
   try {
     await savePack(code, false);
     await deletePack(code);
-    finishOffline(code, packNames[code] + ' was removed from this device.');
+    finishOffline(code, t('$1 was removed from this device.', packNames[code]));
   } catch {
-    byId('offline-status').textContent = 'Could not remove the pack. Try again.';
+    byId('offline-status').textContent = t('Could not remove the pack. Try again.');
   }
 }
 
 async function azurePermission() {
   const permitted = await chrome.permissions.contains(AZURE_PERMISSION);
-  byId('allow-azure').textContent = permitted ? 'Remove access' : 'Allow Azure';
+  byId('allow-azure').textContent = permitted ? t('Remove access') : t('Allow Azure');
   byId('allow-azure').dataset.granted = String(permitted);
-  byId('azure-access').textContent = permitted ? 'Access allowed' : 'Access required before use';
+  byId('azure-access').textContent = permitted ? t('Access allowed') : t('Access required before use');
 }
 
 async function toggleAzure() {
@@ -653,18 +655,18 @@ async function toggleAzure() {
     else await chrome.permissions.request(AZURE_PERMISSION);
     await azurePermission();
   } catch {
-    byId('azure-access').textContent = 'Permission change failed. Check the extension’s site access.';
+    byId('azure-access').textContent = t('Permission change failed. Check the extension’s site access.');
   }
 }
 
 const METERS = [
-  ['Free Google · Last hour', 'gtxTimestamps', 'gtxHourlyLimit'],
-  ['Free Google · Today', 'gtxDaily', 'gtxDailyLimit'],
-  ['Google Cloud · Today', 'officialDailyChars', 'officialDailyLimit'],
-  ['Google Cloud · This month', 'officialMonthlyChars', 'officialMonthlyLimit'],
-  ['Azure · Today', 'azureDailyChars', 'azureDailyLimit'],
-  ['Azure · This month', 'azureMonthlyChars', 'azureMonthlyLimit'],
-  ['DeepL · Total', 'deeplTotalChars', 'deeplTotalLimit']
+  [t('Free Google · Last hour'), 'gtxTimestamps', 'gtxHourlyLimit'],
+  [t('Free Google · Today'), 'gtxDaily', 'gtxDailyLimit'],
+  [t('Google Cloud · Today'), 'officialDailyChars', 'officialDailyLimit'],
+  [t('Google Cloud · This month'), 'officialMonthlyChars', 'officialMonthlyLimit'],
+  [t('Azure · Today'), 'azureDailyChars', 'azureDailyLimit'],
+  [t('Azure · This month'), 'azureMonthlyChars', 'azureMonthlyLimit'],
+  [t('DeepL · Total'), 'deeplTotalChars', 'deeplTotalLimit']
 ];
 
 async function updateUsage() {
@@ -676,9 +678,9 @@ async function updateUsage() {
     const limit = settings[cap];
     const meter = element('div', undefined, 'meter');
     const value = element('div', undefined, 'value');
-    const units = key.startsWith('gtx') ? 'requests' : 'characters';
-    value.append(element('strong', name), element('span', limit ?
-      `${used.toLocaleString()} / ${limit.toLocaleString()} ${units} · ${Math.max(0, limit - used).toLocaleString()} left` : 'Turned off', 'muted'));
+    const amounts = [used, limit, Math.max(0, limit - used)].map((amount) => amount.toLocaleString());
+    value.append(element('strong', name), element('span', !limit ? t('Off') : key.startsWith('gtx') ?
+      t('$1 / $2 requests · $3 left', ...amounts) : t('$1 / $2 characters · $3 left', ...amounts), 'muted'));
     const bar = element('progress');
     bar.max = limit || 1;
     bar.value = used;
@@ -692,14 +694,14 @@ async function updateUsage() {
 function makeDiagnostics() {
   const list = byId('diagnostics');
   list.replaceChildren();
-  if (!order.length) list.append(element('p', 'Choose an engine and save before testing.', 'row'));
+  if (!order.length) list.append(element('p', t('Choose an engine and save before testing.'), 'row'));
   for (const engine of order) {
     const name = ENGINE_NAMES[engine];
     const row = element('div', undefined, 'row');
     row.id = 'test-' + engine;
     const description = element('span');
-    description.append(element('strong', name), element('small', 'Checking…', 'check'), element('small', '', 'history'), element('small', '', 'result'));
-    const test = button('Test', 'Test ' + name, () => testEngine(engine));
+    description.append(element('strong', name), element('small', t('Checking…'), 'check'), element('small', '', 'history'), element('small', '', 'result'));
+    const test = button(t('Test'), t('Test $1', name), () => testEngine(engine));
     test.disabled = true;
     row.append(description, test);
     list.append(row);
@@ -710,7 +712,7 @@ function updateTestButtons() {
   byId('save-first').hidden = !dirty;
   for (const btn of all('#diagnostics button')) {
     btn.disabled = dirty || btn.dataset.ready !== 'true' || btn.dataset.busy === 'true';
-    btn.title = dirty ? 'Save changes before testing' : '';
+    btn.title = dirty ? t('Save changes before testing') : '';
   }
 }
 
@@ -720,20 +722,23 @@ async function refreshDiagnostics() {
     if (!status || status.error) throw new Error();
     for (const row of all('#diagnostics .row[id]')) {
       const engine = row.id.slice(5);
-      const { last, paused, problem } = status[engine];
-      const error = engine === 'browser' && !browserCapable ? 'Not available in this browser' : problem;
+      const { last, paused, resting, problem } = status[engine];
+      const error = engine === 'browser' && !browserCapable ? t('not available in this browser') : problem;
       const summary = row.querySelector('.check');
-      summary.textContent = error || (engine === 'browser' ? 'Requires a prepared pair' : 'Configured');
+      summary.textContent = error || (engine === 'browser' ? t('Requires a prepared pair') : t('Configured'));
       summary.className = error ? 'check warning' : 'check good';
-      row.querySelector('.history').textContent = !last ? '' :
-        `${last.requests} ${last.requests === 1 ? 'attempt' : 'attempts'} · ${last.ms} ms last response · ${last.error || 'OK'}`;
+      row.querySelector('.history').textContent = !last ? '' : last.requests === 1 ?
+        t('1 attempt · $1 ms last response · $2', last.ms, last.error || 'OK') :
+        t('$1 attempts · $2 ms last response · $3', last.requests, last.ms, last.error || 'OK');
       const btn = row.querySelector('button');
-      btn.textContent = paused && engine !== 'gtx' ? 'Retry' : 'Test';
-      btn.dataset.ready = String(!error || (paused && engine !== 'gtx' && error.startsWith('paused')));
+      const retry = paused && engine !== 'gtx';
+      btn.textContent = retry ? t('Retry') : t('Test');
+      btn.dataset.retry = String(retry);
+      btn.dataset.ready = String(!error || (retry && Boolean(resting)));
     }
     updateTestButtons();
   } catch {
-    showStatus('Could not load diagnostics. Reopen settings to try again.', 'error');
+    showStatus(t('Could not load diagnostics. Reopen settings to try again.'), 'error');
   }
 }
 
@@ -744,16 +749,16 @@ async function testEngine(engine) {
   const source = byId('test-source').value;
   btn.dataset.busy = 'true';
   btn.disabled = true;
-  result.textContent = 'Testing…';
+  result.textContent = t('Testing…');
   try {
-    const response = await chrome.runtime.sendMessage({ type: 'engine_test', engine, source, retry: btn.textContent === 'Retry' });
-    result.textContent = response.success ? `${SAMPLES[source]} → ${response.translation || 'unchanged'} · ${response.ms} ms` :
-      response.error || 'Test cancelled or queue full. Try again.';
+    const response = await chrome.runtime.sendMessage({ type: 'engine_test', engine, source, retry: btn.dataset.retry === 'true' });
+    result.textContent = response.success ? `${SAMPLES[source]} → ${response.translation || t('unchanged')} · ${response.ms} ms` :
+      response.error || t('Test cancelled or queue full. Try again.');
     if (response.thinks) {
-      result.textContent += ' · This model thinks before it answers, which is slow for chat. Choose one that doesn’t, such as Hy-MT3-7B.';
+      result.textContent += ' · ' + t('This model thinks before it answers, which is slow for chat. Choose one that doesn’t, such as Hy-MT3-7B.');
     }
   } catch {
-    result.textContent = 'Test interrupted. Reopen settings to try again.';
+    result.textContent = t('Test interrupted. Reopen settings to try again.');
   } finally {
     btn.dataset.busy = 'false';
     await refreshDiagnostics();
@@ -769,7 +774,7 @@ async function saveOptions() {
     for (const [name, keys] of Object.entries(SHARED_FIELDS)) {
       const current = await chrome.storage.sync.get(Object.fromEntries(keys.map((key) => [key, CONTENT_DEFAULTS[key]])));
       if (keys.every((key) => (isSwitch(key) ? current[key] : current[key].trim()) === savedElsewhere[key])) continue;
-      if (sharedEdited(keys)) throw new Error(`${name} changed elsewhere. Reopen settings to review the current list.`);
+      if (sharedEdited(keys)) throw new Error(t('$1 changed elsewhere. Reopen settings to review the current list.', name));
       Object.assign(form.settings, current);
     }
     // Do not wait for an answer here. Local only has to apply straight away.
@@ -783,13 +788,13 @@ async function saveOptions() {
     byId('local-url-warning').hidden = true;
     for (const id of Object.keys(NUMBER_FIELDS)) byId(id).value = form.settings[id];
     byId('localUrl').value = url;
-    showStatus('Settings saved', 'good');
+    showStatus(t('Settings saved'), 'good');
     makeDiagnostics();
     preview();
     checkPack();
     renderOffline();
     await forgetServers(url).catch(() => {});
-    if (!await access) showStatus(`Saved. Local LLM still needs access to ${serverHost(url)}.`, 'error');
+    if (!await access) showStatus(t('Saved. Local LLM still needs access to $1.', serverHost(url)), 'error');
     if (activePage === 'usage') await refreshDiagnostics();
   } catch (error) {
     showStatus(error.message, 'error');
@@ -807,7 +812,7 @@ function showRequested(page) {
 }
 
 function closeSettings() {
-  if (dirty && !confirm('Discard unsaved changes?')) return;
+  if (dirty && !confirm(t('Discard unsaved changes?'))) return;
   dirty = false;
   window.close();
 }
@@ -817,9 +822,9 @@ const COMPANIES = { gtx: 'Google', official: 'Google', azure: 'Microsoft', deepl
 function renderConsent() {
   const companies = [...new Set(order.filter(isOnline).map((engine) => COMPANIES[engine]))];
   byId('consent').hidden = onlineAllowed === true || !companies.length || byId('offlineOnly').checked;
-  byId('consent-title').textContent = onlineAllowed === false ? 'Online translation is off on this computer' :
-    'Can GGTranslate send chat online to translate it?';
-  byId('consent-to').textContent = new Intl.ListFormat('en-GB').format(companies);
+  byId('consent-title').textContent = onlineAllowed === false ? t('Online translation is off on this computer') :
+    t('Can GGTranslate send chat online to translate it?');
+  byId('consent-to').textContent = new Intl.ListFormat(UI_LANGUAGE === 'en' ? 'en-GB' : UI_LANGUAGE).format(companies);
   byId('decline').hidden = onlineAllowed === false;
 }
 
@@ -827,7 +832,7 @@ async function answerConsent(allowed) {
   try {
     await chrome.storage.local.set({ onlineAllowed: allowed });
   } catch {
-    return showStatus('Could not save your answer. Try again.', 'error');
+    return showStatus(t('Could not save your answer. Try again.'), 'error');
   }
   onlineAllowed = allowed;
   renderOrder();
@@ -838,20 +843,25 @@ async function answerConsent(allowed) {
 // After an answer, point to the packs that keep chat on this computer.
 function showNextStep() {
   const onDevice = browserCapable && order.includes('browser');
-  byId('welcome-title').textContent = onlineAllowed ? 'Online translation is on' : 'Chat stays off online services';
-  byId('welcome-text').textContent = onDevice ?
-    'Your browser can also translate on this computer. Pick a language you often see in chat and choose Prepare pack. ' +
-      (onlineAllowed ? 'Until then, and for other languages, messages are sent online.' : 'Other languages are not translated.') :
-    'To translate into English on this computer, download the languages you need under Offline packs. Add Offline packs to your engine order, move it to the top and save.' +
-      (onlineAllowed ? '' : ' For other languages, set up a Local LLM.');
-  byId('welcome-text').textContent += ' Refresh your Twitch tabs when you are done.';
+  byId('welcome-title').textContent = onlineAllowed ? t('Online translation is on') : t('Chat stays off online services');
+  byId('welcome-text').textContent = [
+    ...(onDevice ? [
+      t('Your browser can also translate on this computer. Pick a language you often see in chat and choose Prepare pack.'),
+      onlineAllowed ? t('Until then, and for other languages, messages are sent online.') : t('Other languages are not translated.')
+    ] : [
+      t('To translate into English on this computer, download the languages you need under Offline packs. Add Offline packs to your engine order, move it to the top and save.'),
+      !onlineAllowed && t('For other languages, set up a Local LLM.')
+    ]),
+    t('Refresh your Twitch tabs when you are done.')
+  ].filter(Boolean).join(' ');
   byId('welcome').hidden = false;
-  byId('welcome-go').textContent = onDevice ? 'Choose a language' : 'Show offline packs';
+  byId('welcome-go').textContent = onDevice ? t('Choose a language') : t('Show offline packs');
   byId('welcome-go').focus();
 }
 
 async function restoreOptions() {
   try {
+    translatePage();
     byId('version').textContent = 'v' + chrome.runtime.getManifest().version;
     byId('extension-id').textContent = chrome.runtime.id;
     fillLanguages();
@@ -875,7 +885,7 @@ async function restoreOptions() {
     if (onlineAllowed === undefined && !byId('consent').hidden) go('engines');
     else showRequested(settingsPage);
   } catch {
-    showStatus('Could not load settings. Close this tab and try again.', 'error');
+    showStatus(t('Could not load settings. Close this tab and try again.'), 'error');
   }
 }
 
@@ -926,7 +936,7 @@ byId('welcome-go').addEventListener('click', () => {
   detail.querySelector('summary').focus({ preventScroll: true });
 });
 byId('check-sample').addEventListener('click', () => checkSample().catch(() => {
-  byId('sample-feedback').textContent = 'Could not check filters. Try again.';
+  byId('sample-feedback').textContent = t('Could not check filters. Try again.');
 }));
 byId('lm-studio').addEventListener('click', () => useLocalServer(1234));
 byId('ollama').addEventListener('click', () => useLocalServer(11434));
@@ -992,7 +1002,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
   }
   if (area === 'local' && (changes.usage || changes.providerUsage) && activePage === 'usage') {
-    updateUsage().catch(() => showStatus('Could not update usage.', 'error'));
+    updateUsage().catch(() => showStatus(t('Could not update usage.'), 'error'));
   }
 });
 restoreOptions();

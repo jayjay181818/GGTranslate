@@ -2,6 +2,8 @@
 // Twitch removes chat rows while someone may still be typing.
 const corrections = new WeakMap();
 let correctionPanel;
+// Chrome can't translate this once it applies.
+const UPDATED = t('GGTranslate was updated. Refresh this tab first.');
 
 function closeCorrection() {
   correctionPanel?.remove();
@@ -19,16 +21,16 @@ function openCorrection(span) {
   };
   const panel = correctionPanel = make('div', 'ggtranslate-correction');
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Correct this translation');
+  panel.setAttribute('aria-label', t('Correct this translation'));
   const input = make('textarea', '');
   input.value = translation;
   input.rows = 2;
   input.maxLength = 500;
-  input.setAttribute('aria-label', 'Correct translation');
-  const note = make('small', '', 'Used whenever this exact message appears. Saved in your chat dictionary.');
+  input.setAttribute('aria-label', t('Correct translation'));
+  const note = make('small', '', t('Used whenever this exact message appears. Saved in your chat dictionary.'));
   note.setAttribute('role', 'status');
-  const save = make('button', 'gg-save', 'Save');
-  const cancel = make('button', '', 'Cancel');
+  const save = make('button', 'gg-save', t('Save'));
+  const cancel = make('button', '', t('Cancel'));
   save.type = cancel.type = 'button';
   const buttons = make('div', 'gg-buttons');
   buttons.append(cancel, save);
@@ -41,17 +43,17 @@ function openCorrection(span) {
   };
   const submit = () => {
     if (save.disabled) return;
-    if (!chrome.runtime?.id) return fail('GGTranslate was updated. Refresh this tab first.');
+    if (!chrome.runtime?.id) return fail(UPDATED);
     save.disabled = true;
     // Read the saved copy again, since settings may have changed since this page loaded.
     chrome.storage.sync.get(CONTENT_DEFAULTS, (saved) => {
-      if (chrome.runtime.lastError || !saved) return fail('Could not read your dictionary. Try again.');
+      if (chrome.runtime.lastError || !saved) return fail(t('Could not read your dictionary. Try again.'));
       const { error, changes } = correctDictionary(saved, text, input.value);
       if (error) return fail(error);
       chrome.storage.sync.set(changes, () => {
         const problem = chrome.runtime.lastError?.message;
         if (!problem) return panel === correctionPanel && closeCorrection();
-        fail(/quota_?bytes/i.test(problem) ? 'Your chat dictionary is full. Remove some entries in settings.' : 'Could not save. Try again.');
+        fail(/quota_?bytes/i.test(problem) ? t('Your chat dictionary is full. Remove some entries in settings.') : t('Could not save. Try again.'));
       });
     });
   };

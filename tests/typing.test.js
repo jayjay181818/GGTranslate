@@ -194,7 +194,7 @@ test('every language has its own flag, a short code and its own name', () => {
 
 test('the toolbar offers every display and typing setting, and nothing in the extension sends a message', () => {
   const page = read('quick.html');
-  const settings = vm.runInNewContext(read('languages.js') + ';[...DISPLAY_FIELDS, ...COMPOSE_FIELDS]');
+  const settings = vm.runInNewContext(read('text.js') + read('languages.js') + ';[...DISPLAY_FIELDS, ...COMPOSE_FIELDS]');
   for (const field of settings.filter((name) => !['color', 'showEngine'].includes(name))) {
     assert.match(page, new RegExp(`(?:id|name)="${field}"`), field);
     assert.match(read('popup.html'), new RegExp(`id="${field}"`), field);

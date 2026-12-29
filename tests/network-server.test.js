@@ -11,7 +11,7 @@ async function send(world, worker, text = 'こんにちは') {
 }
 
 const shared = vm.createContext({ URL });
-for (const file of ['languages.js', 'shared.js']) vm.runInContext(read(file), shared);
+for (const file of ['text.js', 'languages.js', 'shared.js']) vm.runInContext(read(file), shared);
 const run = (name, ...args) => vm.runInContext(name, shared)(...args);
 const PC = 'http://100.101.102.103:1234/v1/chat/completions';
 const ORIGIN = 'http://100.101.102.103/*';

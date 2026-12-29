@@ -19,7 +19,7 @@ async function launch(name, extension = root, options = {}) {
   const branded = name === 'chrome';
   const context = await chromium.launchPersistentContext('', {
     executablePath: binaries[name], headless: true,
-    args: ['--no-first-run',
+    args: ['--no-first-run', ...(options.args || []),
       ...(!options.downloads ? ['--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : []),
       ...(branded ? ['--enable-unsafe-extension-debugging'] : ['--disable-extensions-except=' + extension, '--load-extension=' + extension])],
     ignoreDefaultArgs: ['--disable-extensions', ...(options.downloads ? ['--disable-background-networking', '--disable-component-update'] : [])],

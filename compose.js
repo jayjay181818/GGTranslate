@@ -115,7 +115,7 @@ function makeBar(box) {
   previewText.addEventListener('click', () => offered && place());
   previewNote = make('span', 'gg-note');
   previewNote.setAttribute('role', 'status');
-  undoButton = make('button', 'gg-undo', 'Undo');
+  undoButton = make('button', 'gg-undo', t('Undo'));
   undoButton.addEventListener('click', undo);
   const foot = make('div', 'gg-foot');
   foot.append(previewNote, undoButton);
@@ -126,9 +126,9 @@ function makeBar(box) {
   languageButton.setAttribute('aria-haspopup', 'dialog');
   languageButton.setAttribute('aria-expanded', 'false');
   languageButton.addEventListener('click', () => openLanguages({
-    anchor: languageButton, label: 'Translate what I type into', value: settings.composeLanguage,
-    choices: [{ code: '', name: 'Channel’s language', note: LANGUAGES[channelLanguage()] || 'Not known yet' },
-      ...Object.entries(LANGUAGES).map(([code, name]) => ({ code, name }))],
+    anchor: languageButton, label: t('Translate what I type into'), value: settings.composeLanguage,
+    choices: [{ code: '', name: t('Channel’s language'), note: languageName(channelLanguage()) || t('Not known yet') },
+      ...languageChoices().map(([code, name]) => ({ code, name }))],
     pick: (code) => chrome.runtime?.id && chrome.storage.sync.set({ composeLanguage: code })
   }));
   line.append(languageButton);
@@ -152,12 +152,12 @@ function showTarget() {
   if (targetShown === target && languageButton.firstChild) return;
   const changed = targetShown !== target;
   targetShown = target;
-  const name = LANGUAGES[target];
+  const name = languageName(target);
   const code = document.createElement('span');
-  code.textContent = target ? languageCode(target) : 'Choose a language';
-  languageButton.replaceChildren('Type in ', flagIcon(target), code);
-  languageButton.title = name ? `What you type is shown in ${name}. Click to change.` : 'Choose the language for what you type';
-  languageButton.setAttribute('aria-label', name ? `Translate what I type into ${name}. Change language` : 'Choose a language for what I type');
+  code.textContent = target ? languageCode(target) : t('Choose a language');
+  languageButton.replaceChildren(t('Type in') + ' ', flagIcon(target), code);
+  languageButton.title = name ? t('What you type is shown in $1. Click to change.', name) : t('Choose the language for what you type');
+  languageButton.setAttribute('aria-label', name ? t('Translate what I type into $1. Change language', name) : t('Choose a language for what I type'));
   if (changed && draft) draftChanged(undefined, true);
 }
 
@@ -175,7 +175,7 @@ function show(state, { text = '', note = '', engine } = {}) {
   previewText.textContent = text;
   previewText.hidden = !text;
   previewText.disabled = state !== 'ready';
-  previewText.title = state === 'ready' ? 'Put this in the chat box' : '';
+  previewText.title = state === 'ready' ? t('Put this in the chat box') : '';
   if (text && targetShown) previewText.lang = targetShown;
   previewNote.replaceChildren(note);
   if (state === 'ready') {
@@ -212,19 +212,19 @@ function translateDraft() {
   const text = draft.slice(names.length);
   const source = draftLanguage(text, settings.targetLanguage);
   if (source === null || source === target || text.length > CHAT_LIMIT) return show('hidden');
-  if (!target) return show('problem', { note: 'Choose a language to translate what you type.' });
+  if (!target) return show('problem', { note: t('Choose a language to translate what you type.') });
   const id = draftRequest = ++sequence;
-  if (preview.hidden) show('waiting', { note: 'Translating…' });
+  if (preview.hidden) show('waiting', { note: t('Translating…') });
   chrome.runtime.sendMessage({ type: 'translate_draft', id, text, source: source === 'hbs' ? 'hr' : source, target, channel, game: getGame() }, (response) => {
     const failed = chrome.runtime.lastError;
     if (id !== draftRequest || !bar) return;
     draftRequest = undefined;
-    if (failed || !response) return show('problem', { note: 'Extension error. Refresh this tab.' });
+    if (failed || !response) return show('problem', { note: t('Extension error. Refresh this tab.') });
     if (response.skipped || (response.success && !response.translation)) return show('hidden');
-    if (!response.success) return show('problem', { note: 'Not translated · ' + response.error });
+    if (!response.success) return show('problem', { note: t('Not translated · $1', response.error) });
     const result = names + response.translation;
-    const over = result.length > CHAT_LIMIT ? ` · too long for chat (${result.length} of ${CHAT_LIMIT})` : '';
-    show('ready', { text: result, note: 'to use it' + over, engine: response.engine });
+    const over = result.length > CHAT_LIMIT ? ' · ' + t('too long for chat ($1 of $2)', result.length, CHAT_LIMIT) : '';
+    show('ready', { text: result, note: t('to use it') + over, engine: response.engine });
   });
 }
 
@@ -232,11 +232,11 @@ async function place() {
   const text = offered;
   original = draft;
   placed = draft = text;
-  show('placed', { note: 'In the chat box. Press Enter to send it.' });
+  show('placed', { note: t('In the chat box. Press Enter to send it.') });
   // Twitch may change its editor one day. Say so instead of pretending it worked.
   if (await writeBox(chatBox, text) || !bar || placed !== text || readBox(chatBox).trim() !== original) return;
   placed = draft = original;
-  show('problem', { text, note: 'Couldn’t change the chat box. Copy this text instead.' });
+  show('problem', { text, note: t('Couldn’t change the chat box. Copy this text instead.') });
 }
 
 function undo() {

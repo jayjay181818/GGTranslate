@@ -18,7 +18,7 @@ const readSettings = () => chrome.storage.sync.get({ ...CONTENT_DEFAULTS, source
 
 function display(settings) {
   for (const id of SWITCHES) get(id).checked = settings[id];
-  get('enabled-text').textContent = settings.enabled ? 'On' : 'Off';
+  get('enabled-text').textContent = settings.enabled ? t('On') : t('Off');
   get('targetLanguage').value = settings.targetLanguage;
   get('composeLanguage').value = settings.composeLanguage;
   get('compose-row').hidden = !settings.composeEnabled;
@@ -39,14 +39,13 @@ async function showRoute() {
   line.textContent = '';
   if (!status) return;
   if (status.state === 'off') {
-    line.textContent = 'Translation is off on every channel.';
+    line.textContent = t('Translation is off on every channel.');
     return;
   }
   if (status.state === 'ready') {
-    line.textContent = 'Ready · ' + status.message +
-      (status.limit ? ` · ${status.left} of ${status.limit} requests left this hour` : '');
+    line.textContent = status.limit ? t('Ready · $1 · $2 of $3 requests left this hour', status.message, status.left, status.limit) : t('Ready · $1', status.message);
     if (status.prepare) line.append(Object.assign(document.createElement('small'), {
-      textContent: 'Prepare a language in settings to translate on this device.'
+      textContent: t('Prepare a language in settings to translate on this device.')
     }));
     return;
   }
@@ -55,7 +54,7 @@ async function showRoute() {
     hour: '2-digit', minute: '2-digit'
   });
   line.className = 'warning';
-  line.textContent = (time ? `Paused until ${time} · ` : 'Not translating · ') + status.message;
+  line.textContent = time ? t('Paused until $1 · $2', time, status.message) : t('Not translating · $1', status.message);
 }
 
 async function showEngines(type = 'toolbar_status') {
@@ -71,7 +70,7 @@ async function showEngines(type = 'toolbar_status') {
     }
     return item;
   }));
-  if (!status.engines.length) get('engines').append(Object.assign(document.createElement('li'), { className: 'off', textContent: 'None chosen' }));
+  if (!status.engines.length) get('engines').append(Object.assign(document.createElement('li'), { className: 'off', textContent: t('None chosen') }));
   for (const [id, total] of Object.entries(status.today)) {
     if (get(id)) get(id).textContent = total.toLocaleString();
   }
@@ -88,7 +87,7 @@ async function save({ target }) {
     if (['channel', 'source'].includes(id)) {
       if (await identify() !== channel) {
         get('controls').hidden = true;
-        return feedback('The channel changed. Reopen GGTranslate.', true);
+        return feedback(t('The channel changed. Reopen GGTranslate.'), true);
       }
       const state = await readSettings();
       if (id === 'channel') await chrome.storage.sync.set({ channels: channelRule(state, channel, value) });
@@ -103,7 +102,7 @@ async function save({ target }) {
     await Promise.all([showRoute(), showEngines()]);
   } catch {
     get('controls').hidden = true;
-    feedback('Could not save this change. Reopen GGTranslate to retry.', true);
+    feedback(t('Could not save this change. Reopen GGTranslate to retry.'), true);
   } finally {
     get('everywhere').disabled = get('enabled').disabled = false;
     document.getElementById(target.id + '-button')?.focus();
@@ -117,7 +116,7 @@ async function openSettings(page) {
     await chrome.runtime.openOptionsPage();
     window.close();
   } catch {
-    feedback('Could not open settings. Try again.', true);
+    feedback(t('Could not open settings. Try again.'), true);
   }
 }
 
@@ -126,12 +125,12 @@ get('order').addEventListener('click', () => openSettings('engines'));
 get('clear').addEventListener('click', () => showEngines('toolbar_clear'));
 
 async function load() {
-  for (const [code, name] of Object.entries(LANGUAGES)) {
+  for (const [code, name] of languageChoices()) {
     for (const id of ['targetLanguage', 'source', 'composeLanguage']) get(id).add(new Option(name, code));
   }
-  addPicker(get('targetLanguage'), 'Translate into');
-  addPicker(get('source'), 'If the language is unclear, assume');
-  addPicker(get('composeLanguage'), 'Translate what I type into');
+  addPicker(get('targetLanguage'), t('Translate into'));
+  addPicker(get('source'), t('If the language is unclear, assume'));
+  addPicker(get('composeLanguage'), t('Translate what I type into'));
   const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
   tabId = current?.id;
   channel = tabId == null ? '' : await identify();
@@ -140,13 +139,14 @@ async function load() {
   get('enabled').addEventListener('change', save);
   get('everywhere').disabled = get('enabled').disabled = false;
   if (!channel) {
-    return feedback('Open a Twitch channel or replay for channel controls. Already on one? Refresh the tab to reconnect GGTranslate.');
+    return feedback(t('Open a Twitch channel or replay for channel controls. Already on one? Refresh the tab to reconnect GGTranslate.'));
   }
-  get('login').textContent = 'Translate #' + channel;
+  get('login').textContent = t('Translate #$1', channel);
   get('controls').hidden = get('controls').disabled = false;
   feedback('');
 }
 
+translatePage();
 showRoute();
 showEngines();
-load().catch(() => feedback('Could not read your settings. Try again.', true));
+load().catch(() => feedback(t('Could not read your settings. Try again.'), true));

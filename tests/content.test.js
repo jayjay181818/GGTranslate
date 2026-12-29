@@ -33,7 +33,7 @@ test('the manifest version matches the changelog, and its files exist', () => {
   for (const file of files) assert.ok(fs.existsSync(path.join(root, file)), file);
   // Content scripts can't load shared.js, so they repeat the engine names.
   for (const [, engine] of read('providers.js').matchAll(/^  (\w+): \{ send:/gm)) {
-    assert.match(read('content.js'), new RegExp(`\\b${engine}: '`), engine);
+    assert.match(read('content.js'), new RegExp(`\\b${engine}: (?:t\\()?'`), engine);
   }
 });
 

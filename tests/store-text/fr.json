@@ -1,0 +1,25 @@
+{
+  "header": "Chat du stream",
+  "lines": [
+    ["mochi_cat", "初見です！配信楽しいですね", "Première fois ici ! Le stream est trop sympa"],
+    ["clara_bzh", "gg c’était vraiment serré"],
+    ["haneul_02", "와 방금 플레이 진짜 미쳤다", "Waouh, cette dernière action était dingue"],
+    ["lucia_vlc", "¿A qué hora empieza el torneo mañana?", "À quelle heure commence le tournoi demain ?"],
+    ["north_wolf", "Удачи в финальном бою, ты справишься", "Bonne chance pour le combat final, tu vas y arriver"],
+    ["theo_lyon", "garde la potion pour la phase deux"],
+    ["tanuki_p", "今のボス、動き速すぎない？", "Il bouge pas un peu trop vite, ce boss ?"],
+    ["MoonlitFox", "been here since the start, love this run!", "Là depuis le début, j’adore cette run !"]
+  ],
+  "typing": { "into": "ja", "text": "salut tout le monde, super stream aujourd’hui !", "answer": "みなさんこんにちは、今日の配信最高です！" },
+  "pictures": {
+    "1-chat": ["Lisez le chat dans votre langue", "Les traductions s’affichent à côté de chaque message, dans le chat en direct et les rediffusions de Twitch."],
+    "2-display": ["Affiché à votre façon", "Placez les traductions à côté ou en dessous de chaque message, masquez l’original ou ajoutez un drapeau pour indiquer sa langue."],
+    "3-typing": ["Répondez dans leur langue", "Voyez ce que vous écrivez dans une autre langue et appuyez sur Tab pour utiliser la traduction. C’est vous qui l’envoyez. GGTranslate n’écrit jamais à votre place."],
+    "4-open-source": ["Open source.<br>Rien à cacher.", "Chaque ligne de code est publique, sous licence MIT. Lisez le code, vérifiez-le ou modifiez-le."]
+  },
+  "promises": [
+    ["Ni compte, ni serveur, ni publicité", "Aucun suivi dans l’extension. Le développeur ne reçoit jamais votre chat."],
+    ["N’écrit jamais dans le chat", "Personne d’autre que vous ne peut envoyer un message."],
+    ["Demande avant tout envoi en ligne", "Voici la première chose que vous voyez :"]
+  ]
+}

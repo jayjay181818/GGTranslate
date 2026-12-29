@@ -3,7 +3,7 @@
 // Settings and the offscreen document share the extension origin and localStorage.
 let openingModels;
 async function openModelDocument() {
-  if (!chrome.offscreen || !chrome.runtime.getContexts) throw new EngineError('not available in this browser');
+  if (!chrome.offscreen || !chrome.runtime.getContexts) throw new EngineError(t('not available in this browser'));
   const url = 'models.html';
   const contexts = await chrome.runtime.getContexts({
     contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [chrome.runtime.getURL(url)]
@@ -26,7 +26,7 @@ async function askModels(message, signal) {
     stop = () => {
       stopped = true;
       chrome.runtime.sendMessage({ type: 'model_cancel', id }).catch(() => {});
-      reject(new EngineError('on-device translation stopped', { pause: !signal.aborted }));
+      reject(new EngineError(t('on-device translation stopped'), { pause: !signal.aborted }));
     };
   });
   const timer = setTimeout(stop, 15000);
@@ -36,7 +36,7 @@ async function askModels(message, signal) {
       if (stopped || signal.aborted) throw new EngineError('cancelled');
       return chrome.runtime.sendMessage({ ...message, id });
     })]);
-    if (result?.error) throw new EngineError(result.error);
+    if (result?.error) throw new EngineError(t(result.error, ...(result.values || [])));
     return result;
   } finally {
     clearTimeout(timer);
@@ -46,12 +46,13 @@ async function askModels(message, signal) {
 
 async function translateOnDevice([job], signal) {
   const { source, text } = job;
-  if (!source) throw new EngineError('source language unknown');
+  if (!source) throw new EngineError(t('source language unknown'));
   const result = await askModels({ type: 'model_translate', source, target: targetOf(job), text }, signal);
   return [{ text: result?.translation }];
 }
 
 async function translateOffline(jobs, signal) {
   const lines = jobs.map(({ source, text }) => ({ source: offlinePackFor(source), text }));
-  return (await askModels({ type: 'offline_translate', lines }, signal))?.answers;
+  const result = await askModels({ type: 'offline_translate', lines }, signal);
+  return result?.answers?.map((answer) => answer?.error ? { ...answer, error: t(answer.error) } : answer);
 }

@@ -5,7 +5,7 @@ node_modules/
 
 # Testing
 coverage/
-output/playwright/
+output/
 
 # Production
 build/

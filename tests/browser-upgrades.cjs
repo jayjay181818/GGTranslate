@@ -17,10 +17,9 @@ async function upgrade(browser, previous, unpacked) {
     for (const file of fs.readdirSync(source).filter((name) => /\.(js|html|json|css)$/.test(name))) {
       write(file, fs.readFileSync(path.join(source, file)));
     }
-    for (const folder of ['icons', 'offline']) {
-      for (const file of fs.readdirSync(path.join(source, folder))) {
-        write(folder + '/' + file, fs.readFileSync(path.join(source, folder, file)));
-      }
+    // Versions before 0.14.0 have no _locales.
+    for (const folder of ['icons', 'offline', '_locales']) {
+      if (fs.existsSync(path.join(source, folder))) fs.cpSync(path.join(source, folder), path.join(directory, folder), { recursive: true });
     }
   }
   let context;
@@ -155,6 +154,6 @@ async function upgrade(browser, previous, unpacked) {
       const { version } = JSON.parse(fs.readFileSync(path.join(unpacked, 'manifest.json'), 'utf8'));
       await upgrade(browser, 'v' + version, unpacked);
     }
-    for (const tag of process.env.TAGS?.split(',') || ['v0.12.0', 'v0.11.0', 'v0.9.1', 'v0.9.0', 'v0.8.0', 'v0.7.1', 'v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
+    for (const tag of process.env.TAGS?.split(',') || ['v0.13.0', 'v0.12.0', 'v0.11.0', 'v0.9.1', 'v0.9.0', 'v0.8.0', 'v0.7.1', 'v0.7.0', 'v0.6.0', 'v0.5.0', 'v0.4.0', 'v0.3.1', 'v0.3.0', 'v0.2.1', 'v0.2.0', 'v0.1.0']) await upgrade(browser, tag);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

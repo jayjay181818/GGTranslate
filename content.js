@@ -132,7 +132,7 @@ function dress(span) {
   // The stylesheet picks a readable default for the light and dark themes.
   span.style.color = settings.color === CONTENT_DEFAULTS.color ? '' : settings.color;
   if (engine) {
-    span.title = [!settings.showOriginal && text, [LANGUAGES[source], engine, time].filter(Boolean).join(' · '), 'Click to correct']
+    span.title = [!settings.showOriginal && text, [languageName(source), engine, time].filter(Boolean).join(' · '), t('Click to correct')]
       .filter(Boolean).join('\n');
   }
 }
@@ -145,7 +145,7 @@ function languageBadge(source) {
 }
 
 function showProblem(response) {
-  const error = response?.error || 'Translation failed';
+  const error = response?.error || t('Translation failed');
   const key = response?.issue || error;
   const now = Date.now();
   if (outages.get(key) > now) return;
@@ -154,7 +154,7 @@ function showProblem(response) {
   noticeRoute = response?.routeToken;
   if (!document.body) return;
   const time = retry && new Date(retry).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  showNotice('GGTranslate · ' + error + (time ? ' · Retry at ' + time : ' · Check settings'));
+  showNotice(['GGTranslate', error, time ? t('Retry at $1', time) : t('Check settings')].join(' · '));
   noticeTimer = setTimeout(() => notice?.remove(), 8000);
 }
 
@@ -184,10 +184,10 @@ function append(node, text, response) {
   shown.set(span, details);
   noteLanguage(response.source);
   if (response.engine) {
-    const name = details.engine = { official: 'Google Cloud', gtx: 'Free Google', local: 'Local LLM', browser: 'On-device', offline: 'Offline packs',
-      azure: 'Azure', deepl: 'DeepL', dictionary: 'Dictionary' }[response.engine];
-    details.time = response.cached ? 'cached' : response.ms + ' ms';
-    if (response.waitMs > 0) details.time += ` · waited ${response.waitMs} ms`;
+    const name = details.engine = { official: 'Google Cloud', gtx: t('Free Google'), local: t('Local LLM'), browser: t('On-device'), offline: t('Offline packs'),
+      azure: 'Azure', deepl: 'DeepL', dictionary: t('Dictionary') }[response.engine];
+    details.time = response.cached ? t('cached') : response.ms + ' ms';
+    if (response.waitMs > 0) details.time += ' · ' + t('waited $1 ms', response.waitMs);
     span.dataset.ggEngine = name;
     corrections.set(span, { text: seen.get(node), translation: text });
   }
@@ -259,7 +259,7 @@ function processMessageNode({ node, text, plan }) {
         if (response.skipped === 'cancelled') seen.delete(node);
       } else {
         failed.set(node, response?.routeToken);
-        showProblem(error ? { error: 'Extension error' } : response);
+        showProblem(error ? { error: t('Extension error') } : response);
       }
     });
   };
@@ -371,6 +371,9 @@ function watchChat() {
 // The page keeps this old script after an update, but it can no longer reach the
 // extension. Only a refresh loads the new one, so say so until it is dismissed.
 let stopped = false;
+// Chrome can't translate these once they apply.
+const STOPPED = t('GGTranslate was updated or turned off · Refresh this tab to translate chat');
+const DISMISS = t('Dismiss');
 function stop() {
   clearNotices();
   observer?.disconnect();
@@ -379,9 +382,9 @@ function stop() {
   removeCompose();
   if (stopped || !settings.enabled || !chatContainer || !document.body) return;
   stopped = true;
-  showNotice('GGTranslate was updated or turned off · Refresh this tab to translate chat');
+  showNotice(STOPPED);
   notice.classList.add('gg-stays');
-  notice.title = 'Dismiss';
+  notice.title = DISMISS;
   notice.addEventListener('click', ({ currentTarget }) => currentTarget.remove());
 }
 

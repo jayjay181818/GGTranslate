@@ -121,14 +121,14 @@ function dictionaryEntries(settings) {
 // Add one correction to the saved dictionary, replacing any entry for that message.
 function correctDictionary(settings, text, translation) {
   const key = text.trim(), value = translation.replace(/\s+/g, ' ').trim();
-  if (!value) return { error: 'Write a translation first.' };
-  if (key.includes('=')) return { error: 'A message containing = can’t be saved in the dictionary.' };
+  if (!value) return { error: t('Write a translation first.') };
+  if (key.includes('=')) return { error: t('A message containing = can’t be saved in the dictionary.') };
   let list = settings.slangDictionary;
   if (settings.slangTarget !== settings.targetLanguage) {
     // The examples are English. Start again in the reader's language, but never
     // mix languages in a dictionary that somebody has written or switched on.
     if (settings.slangEnabled || list !== CONTENT_DEFAULTS.slangDictionary) {
-      return { error: `Your chat dictionary is for ${LANGUAGES[settings.slangTarget]}. Change its language in settings first.` };
+      return { error: t('Your chat dictionary is for $1. Change its language in settings first.', languageName(settings.slangTarget)) };
     }
     list = '';
   }

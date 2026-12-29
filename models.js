@@ -1,3 +1,5 @@
+// Chrome's translations can't be reached from this document, so its errors are in English and
+// browser-engine.js translates them.
 // No chat text is stored here. Only an explicit choice in settings may start a
 // download. Sessions, the offline engine and this document retire when idle.
 const sessions = new Map();
@@ -23,11 +25,11 @@ async function translate({ source, target, text }, signal) {
   if (!globalThis.Translator) return { error: 'not available in this browser' };
   const pair = { sourceLanguage: source, targetLanguage: target };
   const key = `pair:${source}:${target}`;
-  if (localStorage.getItem(key) !== 'ready') return { error: `prepare ${source} → ${target} in settings` };
+  if (localStorage.getItem(key) !== 'ready') return { error: 'prepare $1 → $2 in settings', values: [source, target] };
   try {
     let model = sessions.get(key);
     if (!model) {
-      if (await Translator.availability(pair) !== 'available') return { error: `prepare ${source} → ${target} in settings` };
+      if (await Translator.availability(pair) !== 'available') return { error: 'prepare $1 → $2 in settings', values: [source, target] };
       if (signal.aborted) return;
       model = await Translator.create({ ...pair, signal });
       if (sessions.size >= 3) release(sessions.keys().next().value);

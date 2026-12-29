@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="google-badge.css">
   <link rel="stylesheet" href="picker.css">
   <link rel="stylesheet" href="styles.css">
+  <script defer src="text.js"></script>
   <script defer src="languages.js"></script>
   <script defer src="flags.js"></script>
   <script defer src="picker.js"></script>
@@ -90,8 +91,8 @@
       <section id="engines" hidden>
         <div class="welcome" id="consent" role="group" aria-labelledby="consent-title" hidden>
           <strong id="consent-title"></strong>
-          <p>If you agree, the text of Twitch chat messages is sent to <b id="consent-to"></b> to be translated. If you add another online engine, messages can go to its provider too. If you turn on Translate what I type, so does the text you type in the chat box. Usernames are not added, but a message can contain names or personal details. The provider also sees your IP address. <b>Nothing is sent online unless you agree.</b></p>
-          <p>Without it, GGTranslate only uses translators on this computer or your own Local LLM server. Read the <a href="https://jayjay181818.github.io/GGTranslate/privacy.html" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
+          <p data-text>If you agree, the text of Twitch chat messages is sent to <b id="consent-to"></b> to be translated. If you add another online engine, messages can go to its provider too. If you turn on Translate what I type, so does the text you type in the chat box. Usernames are not added, but a message can contain names or personal details. The provider also sees your IP address. <b>Nothing is sent online unless you agree.</b></p>
+          <p data-text>Without it, GGTranslate only uses translators on this computer or your own Local LLM server. Read the <a href="https://jayjay181818.github.io/GGTranslate/privacy.html" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
           <div class="buttons"><button id="agree">I agree, translate online</button><button id="decline">No, don’t send chat online</button></div>
         </div>
         <div class="welcome" id="welcome" role="status" hidden><strong id="welcome-title"></strong><p id="welcome-text"></p><button id="welcome-go"></button></div>
@@ -113,7 +114,7 @@
           </details>
           <details class="row" id="config-offline">
             <summary><strong>Offline packs</strong><span class="muted" id="offline-state"></span></summary>
-            <p>Translate <span id="offline-count"></span> languages into English on this computer. Beta packs may be less accurate.</p>
+            <p data-text>Translate <span id="offline-count"></span> languages into English on this computer. Beta packs may be less accurate.</p>
             <div class="pack-filters">
               <input id="offline-search" type="search" aria-label="Search offline languages" placeholder="Search languages" autocomplete="off" spellcheck="false" aria-controls="offline-packs">
               <label><input type="checkbox" id="offline-installed" aria-controls="offline-packs">Installed only</label>
@@ -140,7 +141,7 @@
             <label>Cloud Translation API key<input type="password" autocomplete="off" id="apiKey"></label>
             <small>Stored only in this browser profile. Other apps and devices may use the same allowance.</small>
             <p><a class="gg-google" href="https://translate.google.com" target="_blank" rel="noopener noreferrer" title="Translated by Google" aria-label="Translated by Google"></a></p>
-            <small>This service may contain translations powered by Google. Google disclaims all warranties related to the translations, express or implied, including any warranties of accuracy, reliability, and any implied warranties of merchantability, fitness for a particular purpose and noninfringement.</small>
+            <small lang="en">This service may contain translations powered by Google. Google disclaims all warranties related to the translations, express or implied, including any warranties of accuracy, reliability, and any implied warranties of merchantability, fitness for a particular purpose and noninfringement.</small>
             <div class="grid">
               <label>Daily characters<input type="number" min="0" id="officialDailyLimit"></label>
               <label>Monthly characters · Pacific time<input type="number" min="0" id="officialMonthlyLimit"></label>
@@ -175,7 +176,7 @@
             <p>The helper sends messages to DeepL. Run the bundled helper with a suitable paid API account. Keep the key in the helper. Check your plan’s data terms before using it for chat.</p>
             <label class="switch row"><strong>Allow the DeepL helper on this device</strong><input type="checkbox" role="switch" id="relayEnabled"></label>
             <label>Total characters on this device<input type="number" min="0" id="deeplTotalLimit"></label>
-            <small>The cap never resets automatically. Follow the <a href="https://jayjay181818.github.io/GGTranslate/guide/deepl.html" target="_blank" rel="noopener noreferrer">guide</a> to connect the helper using this extension ID.</small><code id="extension-id"></code>
+            <small data-text>The cap never resets automatically. Follow the <a href="https://jayjay181818.github.io/GGTranslate/guide/deepl.html" target="_blank" rel="noopener noreferrer">guide</a> to connect the helper using this extension ID.</small><code id="extension-id"></code>
           </details>
           <details class="row" id="config-gtx">
             <summary><strong>Free Google</strong><span class="muted">No key</span></summary>
