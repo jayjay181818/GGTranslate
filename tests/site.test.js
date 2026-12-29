@@ -138,7 +138,7 @@ test('feedback can be sent with or without a GitHub account, and starts with wha
   const repository = path.join(__dirname, '..');
   const links = (name) => attributes(pages.find((page) => page.name === name).html, 'href').map((href) => href.replaceAll('&amp;', '&'));
   const at = (name, start) => links(name).filter((href) => href.startsWith(start)).map((href) => new URL(href).searchParams);
-  const count = { 'goodbye.html': [6, 7], 'feedback.html': [2, 2] };
+  const count = { 'goodbye.html': [8, 9], 'feedback.html': [2, 2] };
   for (const [name, [issues, forms]] of Object.entries(count)) {
     const github = at(name, 'https://github.com/jayjay181818/GGTranslate/issues/new');
     const form = at(name, 'https://docs.google.com/forms/d/e/');
@@ -148,6 +148,7 @@ test('feedback can be sent with or without a GitHub account, and starts with wha
       const template = fs.readFileSync(path.join(repository, '.github/ISSUE_TEMPLATE', query.get('template')), 'utf8');
       for (const field of query.keys()) if (field !== 'template') assert.match(template, new RegExp(`^    id: ${field}$`, 'm'));
     }
+    assert.match(pages.find((page) => page.name === name).html, /http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; /, name);
     const removed = name === 'goodbye.html';
     assert.equal(new Set(form.map((query) => query.get('entry.1821433036'))).size, forms);
     for (const query of form) assert.equal(query.get('entry.1882094028'), removed ? 'Yes' : null);

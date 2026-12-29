@@ -105,32 +105,55 @@ h1 { margin: 0 0 20px; font-size: clamp(38px, 5.2vw, 60px); font-weight: 800; li
 }
 @media (prefers-reduced-motion: reduce) { .chat em { animation: none; } }
 
-/* The feedback page and the one that opens after GGTranslate is removed. */
-.feedback { padding-top: 44px; max-width: 760px; }
-.feedback h1 { font-size: clamp(34px, 4.6vw, 48px); }
-.reasons { border-top: 1px solid var(--border); }
-.reasons details { border-bottom: 1px solid var(--border); }
-.reasons summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 4px; font-size: 18px; font-weight: 600; cursor: pointer; list-style: none; }
-.reasons summary::-webkit-details-marker { display: none; }
-.reasons summary::after { content: ''; flex: none; width: 9px; height: 9px; margin-right: 6px; border: solid var(--link); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-.reasons details[open] summary::after { transform: translateY(2px) rotate(225deg); }
-.reasons summary:hover { color: var(--link); }
-.reasons details p { margin: 0 4px 18px; max-width: 40em; }
-.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.kinds > div { display: flex; flex-direction: column; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); scroll-margin-top: 20px; }
-.kinds > div:target { border-color: var(--pink); }
-.kinds h2 { margin: 0 0 8px; font-size: 23px; line-height: 1.25; letter-spacing: -.02em; }
-.kinds p { margin: 0 0 20px; }
-.kinds .send { flex-direction: column; margin: auto 0 0; }
-.kinds .button { justify-content: center; background: var(--bg); }
-.kinds .button.primary { background: var(--button); }
-.send { display: flex; flex-wrap: wrap; gap: 10px; }
-.ways { margin: 26px 0 0; }
-.again { margin: 16px 0 0; }
+/* The feedback page and the one that opens after GGTranslate is removed. What someone picks is
+   said in the logo's speech bubble. */
+.feedback { display: grid; grid-template: 'message answers' auto 'again answers' 1fr / minmax(0, 5fr) minmax(0, 7fr); gap: 52px 72px; padding-top: 52px; }
+.message { grid-area: message; }
+.answers { grid-area: answers; }
+.again { grid-area: again; }
+.feedback h1 { font-size: clamp(38px, 4.6vw, 54px); }
+.feedback .lede { margin: 0; }
+.feedback h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.4; letter-spacing: -.01em; }
+.again p { margin: 0 0 18px; color: var(--muted); max-width: 26em; }
 
-@media (max-width: 700px) {
-  .kinds { grid-template-columns: minmax(0, 1fr); }
-  .feedback { padding-top: 20px; }
-  .reasons .send { flex-direction: column; }
-  .reasons .button { justify-content: center; }
+.reasons summary { position: relative; padding: 5px 0 5px 36px; font-size: clamp(20px, 2vw, 24px); font-weight: 650; line-height: 1.35; letter-spacing: -.02em; cursor: pointer; list-style: none; }
+.reasons summary::-webkit-details-marker { display: none; }
+.reasons summary::before { content: ''; position: absolute; left: 0; top: calc(5px + .675em); width: 10px; height: 10px; border: solid var(--link); border-width: 0 2.5px 2.5px 0; transform: rotate(-45deg); }
+.reasons [open] > summary::before { transform: translate(2px, -2px) rotate(45deg); }
+.reasons p, .kind p { margin: 0 0 12px; color: var(--muted); max-width: 38em; text-wrap: pretty; }
+.reasons details > :not(summary) { margin-left: 36px; }
+.reasons summary + p { margin-top: 14px; }
+.reasons .send { margin-block: 18px 26px; }
+
+.said { position: relative; display: inline-block; margin-left: -12px; padding: 5px 12px; border-radius: 10px; }
+.said::after { content: ''; position: absolute; left: 16px; top: calc(100% - 1px); width: 13px; height: 10px; background: var(--pink); clip-path: polygon(0 0, 100% 0, 0 100%); opacity: 0; }
+.reasons summary:hover .said { background: color-mix(in srgb, var(--pink) 22%, transparent); }
+.reasons [open] > summary .said, .kind:target .said { background: var(--pink); color: var(--ink); }
+.reasons [open] > summary .said::after, .kind:target .said::after { opacity: 1; }
+
+.kind { padding-bottom: 40px; scroll-margin-top: 20px; }
+.kind h2 { margin-bottom: 14px; font-size: clamp(22px, 2.2vw, 26px); letter-spacing: -.02em; }
+.kind .send { margin: 18px 0 0; }
+.send { display: flex; flex-wrap: wrap; gap: 10px; }
+.reasons + .fine { margin-top: 28px; }
+.answers .fine { max-width: 44em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .reasons { interpolate-size: allow-keywords; }
+  .reasons summary::before { transition: transform .15s; }
+  .reasons details::details-content { block-size: 0; overflow: clip; transition: block-size .2s ease-out, content-visibility .2s allow-discrete; }
+  .reasons details[open]::details-content { block-size: auto; }
+}
+/* A contrast theme takes the bubble's colour away. */
+@media (forced-colors: active) {
+  .reasons [open] > summary .said, .kind:target .said { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .said::after { background: Highlight; forced-color-adjust: none; }
+}
+@media (max-width: 860px) {
+  .feedback { grid-template: 'message' 'answers' 'again' / minmax(0, 1fr); gap: 36px; padding-top: 24px; }
+}
+@media (max-width: 560px) {
+  .feedback .send { flex-direction: column; }
+  .feedback .send .button { justify-content: center; }
+  .reasons details > :not(summary) { margin-left: 0; }
 }

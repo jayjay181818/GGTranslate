@@ -19,7 +19,7 @@ const storeLink = (campaign) => `${STORE}?utm_source=website&utm_medium=referral
 // address only if the words match one of its own exactly.
 const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdmyAQ9crrBdl2LvsYg2UGRN1z85gDpDV_nnLfroH_xnNxYfw/viewform';
 const TOPICS = ['Something didn’t work', 'Poor translations', 'Something was missing, or I have an idea', 'Hard to set up',
-  'Slow, or it kept pausing', 'Privacy', 'I don’t need it any more'];
+  'Slow, or it kept pausing', 'Privacy', 'I don’t need it any more', 'I use something else now', 'Something else'];
 const COPIED = ['icons/icon48.png', 'icons/icon128.png', 'site/guide/images/correct.webp', 'site/guide/images/question.webp', 'docs/images/social.png'];
 
 /** A .webp picture's size in pixels, from its header. */
@@ -214,13 +214,15 @@ ${footer('')}`);
 }
 
 // The page after removal is left out of search results: it only makes sense at that moment.
+// Neither page can load anything from another site or run a script, so nothing can count visitors.
 function buildFeedback(out, name, removed) {
   const file = `site/${name}.html`;
   const { title, summary, body } = searchText(readFileSync(join(ROOT, file), 'utf8'), file);
   const page = body.split('<!-- page -->\n')[1].trimEnd()
     .replace(/<!-- send: ([^|]+?) \| ?(\w*) ?-->/g, (_, about, issue) => sendLinks(about, issue, removed, file))
-    .replace('<!-- ways -->', '<p class="fine ways">GitHub needs an account. Issues are public, and you can get an answer. The form is a Google Form that asks for no name, email address or sign-in, so the developer can’t reply.</p>');
-  writeFileSync(join(out, `${name}.html`), `${head({ title, summary, base: '', path: `${name}.html`, extra: removed ? '\n  <meta name="robots" content="noindex">' : '' })}
+    .replace('<!-- ways -->', '<p class="fine">GitHub needs an account. Issues are public, and you can get an answer. The form is a Google Form that asks for no name, email address or sign-in, so the developer can’t reply.</p>');
+  writeFileSync(join(out, `${name}.html`), `${head({ title, summary, base: '', path: `${name}.html`, extra: `
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">${removed ? '\n  <meta name="robots" content="noindex">' : ''}` })}
 <body>
 ${header('', '')}
 ${page}
