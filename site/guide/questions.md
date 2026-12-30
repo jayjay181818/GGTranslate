@@ -23,7 +23,7 @@ No, only on Twitch. It covers Twitch’s own chat and [7TV](https://7tv.app)’s
 
 ## Does it work in pop-out chat and replays?
 
-Yes. It translates live chat, pop-out chat and the chat beside a replay. Chat that’s shown inside another website isn’t translated.
+Yes. It translates live chat, pop-out chat and the chat beside a replay. It also works in [Stream Manager and Mod View](streamers.md). Chat that’s shown inside another website isn’t translated.
 
 ## Can the streamer or other viewers see the translations?
 

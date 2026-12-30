@@ -17,6 +17,12 @@ const seven = (text) => `<div class="seventv-message"><span class="seventv-user-
   <span class="seventv-chat-user-username">配信者 (broadcaster)</span>
   <span class="seventv-chat-message-body"><span class="text-token">${text}</span><span class="emote-token">LOL</span></span>
 </span></div>`;
+// Copied from Mod View and Stream Manager in December 2026, without Twitch's
+// generated class names. Messages AutoMod is holding are in a panel of their own.
+const staff = (text) => `<div class="chat-line__message" data-room="fixture" data-user="viewer">
+  <div class="chat-line__message-highlight"></div><div class="chat-line__message-container">
+  <span class="chat-line__message--badges"></span><span class="chat-line__username" role="button"><span class="chat-author__display-name">viewer</span></span>
+  <span>: </span><span><span class="text-fragment" data-a-target="chat-message-text">${text}</span></span></div></div>`;
 const style = `<style>body{font:16px/2.2 system-ui;background:#18181b;color:#eee;padding:24px}
   .chat-line__message strong,.seventv-chat-user-username{color:#a889ff;margin-right:8px}
   a,.emote-token{display:none}</style>`;
@@ -587,6 +593,28 @@ async function check(name) {
     assert.equal(await chat.locator('li:last-child .pink-translation').count(), 1);
     assert.ok(!await chat.getByText('(Result 遅い)', { exact: true }).count());
     await screenshot(chat, 'replay');
+
+    // The pages a channel is run from, loaded as pages of their own.
+    await worker.evaluate(() => chrome.storage.sync.set({ composeEnabled: true }));
+    const run = (first) => `<!DOCTYPE html><meta charset="utf-8">${style}<section id="held"><span class="text-fragment">保留中</span></section>
+      <div data-test-selector="chat-scrollable-area__message-container" class="chat-scrollable-area__message-container">${staff(first)}</div>`;
+    const pagesToRun = [['https://www.twitch.tv/moderator/fixture', '司会'], ['https://dashboard.twitch.tv/u/fixture/stream-manager', '管理'],
+      ['https://dashboard.twitch.tv/popout/u/fixture/stream-manager/chat', '別窓']];
+    for (const [address, first] of pagesToRun) {
+      await context.route(address, (route) => route.fulfill({ contentType: 'text/html', body: run(first) }));
+      await chat.goto(address);
+      await chat.getByText(`(Result ${first})`, { exact: true }).waitFor();
+      await chat.evaluate((row) => document.querySelector('.chat-scrollable-area__message-container').insertAdjacentHTML('beforeend', row), staff(first + '二'));
+      await chat.getByText(`(Result ${first}二)`, { exact: true }).waitFor();
+      await chat.evaluate(addChatBox);
+      await chat.locator('.chat-input > .ggtranslate-compose').waitFor();
+      assert.equal(await chat.locator('#held .pink-translation').count(), 0);
+      // The extension can't see tab addresses, so ask whichever tab answers.
+      assert.deepEqual(await worker.evaluate(async () => (await Promise.all((await chrome.tabs.query({}))
+        .map((tab) => chrome.tabs.sendMessage(tab.id, { type: 'get_channel' }).catch(() => null)))).filter((reply) => reply?.channel)), [{ channel: 'fixture' }]);
+    }
+    assert.ok(!sent.includes('保留中'));
+    await worker.evaluate(() => chrome.storage.sync.set({ composeEnabled: false }));
 
     if (process.env.GGT_LONG_TEST === '1') {
       await chat.evaluate((row) => document.querySelector('ul').insertAdjacentHTML('beforeend', row), replay('長い'));

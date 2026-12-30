@@ -35,7 +35,7 @@ There are several Twitch translators in the Chrome Web Store. Before you install
 
 ## Use a bot in your own channel
 
-A bot reads chat and posts each translation as a new message. Everyone sees it, including people on phones and TVs. Viewers can’t add one to somebody else’s channel.
+A bot reads chat and posts each translation as a new message. Everyone sees it, including people on phones and TVs. Viewers can’t add one to somebody else’s channel. If only you or your moderators need translations, [use the extension in Stream Manager or Mod View](streamers.md).
 
 [twitchTransFreeNext](https://github.com/sayonari/twitchTransFreeNext) is a free, open-source bot that runs on the streamer’s computer. A busy chat gets much longer with a bot, so this one can skip languages and people you choose. Other bots run online, and some charge each month.
 
