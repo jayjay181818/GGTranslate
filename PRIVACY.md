@@ -1,6 +1,6 @@
 # GGTranslate privacy policy
 
-Last updated: 29 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0, and the page that opens after removal is new in 0.13.0.
+Last updated: 30 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0, and the page that opens after removal is new in 0.13.0.
 
 GGTranslate translates Twitch chat in your browser. There is no GGTranslate server and no account. The developer does not receive, collect or sell your chat, what you type, your settings or information about how you use GGTranslate. The extension contains no analytics, adverts or tracking.
 
