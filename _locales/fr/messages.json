@@ -465,5 +465,16 @@
   "use_1_first": { "message": "Utiliser $1 en premier" },
   "do_you_read_other_languages_too": { "message": "Lisez-vous aussi d’autres langues ?" },
   "choose_languages": { "message": "Choisir des langues" },
-  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "Les messages dans les langues que vous lisez n’ont pas besoin de traduction. Choisissez-les, et ils resteront tels quels." }
+  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "Les messages dans les langues que vous lisez n’ont pas besoin de traduction. Choisissez-les, et ils resteront tels quels." },
+  "settings_file": { "message": "Fichier de paramètres" },
+  "save_your_settings_to_a_file": { "message": "Enregistrer vos paramètres dans un fichier" },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "Pour garder une copie ou changer de navigateur. Vos clés API, « Local uniquement » et votre réponse sur la traduction en ligne n’y sont pas." },
+  "save_file": { "message": "Enregistrer le fichier" },
+  "load_settings_from_a_file": { "message": "Charger des paramètres depuis un fichier" },
+  "nothing_changes_until_you_choose_save_changes": { "message": "Rien ne change tant que vous n’avez pas choisi « Enregistrer »." },
+  "choose_file": { "message": "Choisir un fichier" },
+  "channel_languages": { "message": "Langues des chaînes" },
+  "that_isn_t_a_ggtranslate_settings_file": { "message": "Ce n’est pas un fichier de paramètres GGTranslate." },
+  "loaded_look_through_your_settings_then_choose_save_changes": { "message": "Fichier chargé. Parcourez vos paramètres, puis choisissez « Enregistrer »." },
+  "this_file_matches_the_settings_you_have": { "message": "Ce fichier correspond déjà à vos paramètres." }
 }

@@ -982,6 +982,33 @@ function showNextStep() {
   tickSkipped();
 }
 
+async function saveFile() {
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  const link = element('a');
+  link.href = URL.createObjectURL(new Blob([await settingsFile(chrome.runtime.getManifest().version)], { type: 'application/json' }));
+  link.download = `GGTranslate-settings-${day}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+async function loadFile(file) {
+  const result = byId('file-result');
+  try {
+    // Every list at its limit still makes a much smaller file.
+    showFile(readSettingsFile(file.size < 1e6 ? await file.text() : ''));
+  } catch {
+    result.textContent = t('That isn’t a GGTranslate settings file.');
+    return;
+  }
+  tickSkipped();
+  renderOrder();
+  changed();
+  checkPack();
+  renderOffline();
+  result.textContent = dirty ? t('Loaded. Look through your settings, then choose Save changes.') : t('This file matches the settings you have.');
+}
+
 function chooseReadable() {
   go('translation');
   const list = byId('skip-details');
@@ -1052,7 +1079,7 @@ byId('options').addEventListener('input', ({ target }) => {
     return;
   }
   if (target.id === 'localUrl') resetModels();
-  if (['add-choice', 'pack-source', 'pack-typing', 'test-source', 'local-models'].includes(target.id)) return;
+  if (['add-choice', 'pack-source', 'pack-typing', 'test-source', 'local-models', 'settings-file'].includes(target.id)) return;
   if (target.closest('.checks')) readSkipped();
   if (target.id === 'channel-toggle') setCurrentChannel();
   if (['offlineOnly', 'localUrl'].includes(target.id)) renderOrder();
@@ -1072,6 +1099,14 @@ byId('consent-open').addEventListener('click', () => {
 });
 byId('welcome-go').addEventListener('click', () => openEngine(nextEngine()));
 byId('read-more').addEventListener('click', chooseReadable);
+byId('save-file').addEventListener('click', saveFile);
+byId('load-file').addEventListener('click', () => byId('settings-file').click());
+byId('settings-file').addEventListener('change', async ({ target }) => {
+  const [file] = target.files;
+  if (file) await loadFile(file);
+  // Choosing the same file again should load it again.
+  target.value = '';
+});
 for (const engine of PACK_ENGINES) byId(engine + '-first').addEventListener('click', () => useFirst(engine));
 byId('check-sample').addEventListener('click', () => checkSample().catch(() => {
   byId('sample-feedback').textContent = t('Could not check filters. Try again.');
@@ -1113,7 +1148,7 @@ window.addEventListener('beforeunload', (event) => {
   }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  const fields = area === 'sync' ? Object.keys(DEFAULTS) : area === 'local' ? LOCAL_FIELDS : [];
+  const fields = area === 'sync' ? [...Object.keys(DEFAULTS), 'sourceHints'] : area === 'local' ? LOCAL_FIELDS : [];
   if (fields.some((key) => changes[key])) refreshPage();
   if (area === 'session' && changes.currentChannel) channelHint();
   if (area === 'session' && changes.settingsPage?.newValue) showRequested(changes.settingsPage.newValue);

@@ -465,5 +465,16 @@
   "use_1_first": { "message": "Usar $1 primeiro" },
   "do_you_read_other_languages_too": { "message": "Você também lê outros idiomas?" },
   "choose_languages": { "message": "Escolher idiomas" },
-  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "Mensagens em idiomas que você lê não precisam de tradução. Escolha esses idiomas e elas ficam como estão." }
+  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "Mensagens em idiomas que você lê não precisam de tradução. Escolha esses idiomas e elas ficam como estão." },
+  "settings_file": { "message": "Arquivo de configurações" },
+  "save_your_settings_to_a_file": { "message": "Salvar suas configurações em um arquivo" },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "Para guardar uma cópia ou mudar de navegador. Não inclui suas chaves de API, “Só local” nem sua resposta sobre a tradução online." },
+  "save_file": { "message": "Salvar arquivo" },
+  "load_settings_from_a_file": { "message": "Carregar configurações de um arquivo" },
+  "nothing_changes_until_you_choose_save_changes": { "message": "Nada muda até você escolher “Salvar alterações”." },
+  "choose_file": { "message": "Escolher arquivo" },
+  "channel_languages": { "message": "Idiomas dos canais" },
+  "that_isn_t_a_ggtranslate_settings_file": { "message": "Esse não é um arquivo de configurações do GGTranslate." },
+  "loaded_look_through_your_settings_then_choose_save_changes": { "message": "Carregado. Confira suas configurações e depois escolha “Salvar alterações”." },
+  "this_file_matches_the_settings_you_have": { "message": "Este arquivo é igual às configurações que você já tem." }
 }

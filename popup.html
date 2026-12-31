@@ -89,6 +89,14 @@
           <label class="row"><span><strong>Translate it into</strong><small>The channel’s language comes from its tags, or from recent messages.</small></span><select id="composeLanguage"><option value="">Channel’s language</option></select></label>
           <p id="compose-note" class="warning">While this is on, unsent text goes to your engines each time you pause. That includes online services you’ve agreed to.</p>
         </div>
+
+        <h2>Settings file</h2>
+        <div class="panel">
+          <div class="row"><span><strong>Save your settings to a file</strong><small>Keep a copy, or move to another browser. It leaves out your API keys, Local only and your answer about online translation.</small></span><button id="save-file">Save file</button></div>
+          <div class="row"><span><strong>Load settings from a file</strong><small id="file-result" role="status">Nothing changes until you choose Save changes.</small></span><button id="load-file">Choose file</button></div>
+          <input type="file" id="settings-file" accept=".json,application/json" hidden>
+          <input id="sourceHints" type="hidden">
+        </div>
       </section>
 
       <section id="engines" hidden>

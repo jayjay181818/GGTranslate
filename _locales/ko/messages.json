@@ -465,5 +465,16 @@
   "use_1_first": { "message": "$1 먼저 사용" },
   "do_you_read_other_languages_too": { "message": "읽을 수 있는 다른 언어도 있나요?" },
   "choose_languages": { "message": "언어 선택" },
-  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "읽을 수 있는 언어의 메시지는 번역할 필요가 없어요. 선택해 두면 그대로 보여요." }
+  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "읽을 수 있는 언어의 메시지는 번역할 필요가 없어요. 선택해 두면 그대로 보여요." },
+  "settings_file": { "message": "설정 파일" },
+  "save_your_settings_to_a_file": { "message": "설정을 파일로 저장" },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "사본을 보관하거나 다른 브라우저로 옮길 때 쓰세요. API 키, ‘로컬 전용’, 온라인 번역에 대한 답은 들어 있지 않아요." },
+  "save_file": { "message": "파일 저장" },
+  "load_settings_from_a_file": { "message": "파일에서 설정 불러오기" },
+  "nothing_changes_until_you_choose_save_changes": { "message": "‘변경사항 저장’을 누르기 전에는 아무것도 바뀌지 않아요." },
+  "choose_file": { "message": "파일 선택" },
+  "channel_languages": { "message": "채널 언어" },
+  "that_isn_t_a_ggtranslate_settings_file": { "message": "GGTranslate 설정 파일이 아니에요." },
+  "loaded_look_through_your_settings_then_choose_save_changes": { "message": "불러왔어요. 설정을 살펴본 다음 ‘변경사항 저장’을 누르세요." },
+  "this_file_matches_the_settings_you_have": { "message": "이 파일은 지금 설정과 같아요." }
 }

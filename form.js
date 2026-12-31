@@ -13,19 +13,24 @@ const NUMBER_FIELDS = {
 const DEVICE_DEFAULTS = { offlineOnly: false, busyEngine: '', googleApiKey: '', azureApiKey: '', relayEnabled: false };
 // The dictionary is one field here, however many items it takes in storage.
 const FORM_DEFAULTS = { ...Object.fromEntries(Object.entries(DEFAULTS).filter(([key]) =>
-  !ENGINE_SLOTS.includes(key) && !DICTIONARY_PARTS.slice(1).includes(key))), ...DEVICE_DEFAULTS };
+  !ENGINE_SLOTS.includes(key) && !DICTIONARY_PARTS.slice(1).includes(key))), sourceHints: '{}', ...DEVICE_DEFAULTS };
 // Fields that only make sense together, or lists where replacing one loses entries.
 const TOGETHER = {
   [t('Engine order')]: ['order', 'busyEngine'],
   [t('Languages I read')]: ['skippedLanguages'],
   [t('Channel rules')]: ['channels', 'channelMode'],
   [t('Ignored chatters')]: ['ignoredUsers'],
-  [t('Chat dictionary entries')]: ['slangEnabled', 'slangTarget', 'slangDictionary']
+  [t('Chat dictionary entries')]: ['slangEnabled', 'slangTarget', 'slangDictionary'],
+  [t('Channel languages')]: ['sourceHints']
 };
 // Browser sync refuses an item that is too long, together with everything saved beside it.
 const LONG_FIELDS = {
-  channels: t('Channel logins'), ignoredUsers: t('Ignored chatters'), slangDictionary: t('Custom translations'), localPrompt: t('System prompt')
+  channels: t('Channel logins'), ignoredUsers: t('Ignored chatters'), slangDictionary: t('Custom translations'), localPrompt: t('System prompt'),
+  sourceHints: t('Channel languages')
 };
+// The languages set for channels, always written the same way. People choose them in the toolbar menu.
+const hintsText = (hints) => JSON.stringify(Object.fromEntries(Object.entries(hints || {})
+  .filter(([channel, source]) => /^[a-z0-9_]{1,25}$/.test(channel) && Object.hasOwn(LANGUAGES, source)).sort()));
 
 const isSwitch = (key) => typeof FORM_DEFAULTS[key] === 'boolean';
 const fieldFor = (key) => byId(key === 'googleApiKey' ? 'apiKey' : key);
@@ -44,7 +49,7 @@ let shown = {};
 let savedOrder = '';
 
 async function readSaved() {
-  const [local, sync] = await Promise.all([chrome.storage.local.get(LOCAL_FIELDS), chrome.storage.sync.get(Object.keys(DEFAULTS))]);
+  const [local, sync] = await Promise.all([chrome.storage.local.get(LOCAL_FIELDS), chrome.storage.sync.get([...Object.keys(DEFAULTS), 'sourceHints'])]);
   const settings = resolveSettings(sync, local, local.offlineOnly !== undefined && local.offlineOnly !== false);
   const values = { order: engineOrder(settings).join() };
   for (const key of Object.keys(FORM_DEFAULTS)) {
@@ -52,6 +57,7 @@ async function readSaved() {
       (isSwitch(key) ? local[key] === true : local[key] || '') : settings[key];
   }
   values.slangDictionary = dictionaryText(settings);
+  values.sourceHints = hintsText(sync.sourceHints);
   return { values, answer: local.onlineAllowed };
 }
 
@@ -139,7 +145,8 @@ function readForm() {
   const edited = editedFields();
   const dictionary = edited.includes('slangDictionary') && splitDictionary(form.slangDictionary);
   for (const [key, name] of Object.entries(LONG_FIELDS)) {
-    if (edited.includes(key) && (key === 'slangDictionary' ? !dictionary : syncBytes(key, form[key]) > SYNC_ITEM_BYTES)) {
+    const value = key === 'sourceHints' ? JSON.parse(form[key]) : form[key];
+    if (edited.includes(key) && (key === 'slangDictionary' ? !dictionary : syncBytes(key, value) > SYNC_ITEM_BYTES)) {
       throw new Error(t('$1 is too long to save. Shorten it and try again.', name));
     }
   }
@@ -152,6 +159,7 @@ function readForm() {
       local.legacyLocalFallback = false;
     } else (Object.hasOwn(DEVICE_DEFAULTS, key) ? local : settings)[key] = form[key];
   }
+  if (edited.includes('sourceHints')) settings.sourceHints = JSON.parse(form.sourceHints);
   return { settings: { ...settings, ...dictionary }, local, edited };
 }
 
@@ -188,6 +196,54 @@ async function storeForm({ settings, local, edited }) {
   const values = { ...settings, ...local, order: order.join() };
   if (edited.includes('order')) savedOrder = values.order;
   if (edited.includes('slangDictionary')) values.slangDictionary = dictionaryText(settings);
+  if (edited.includes('sourceHints')) values.sourceHints = hintsText(settings.sourceHints);
   showSaved(edited, values);
   rememberShown(edited);
+}
+
+// A copy of the saved settings for another browser. API keys and everything else that belongs to
+// this device stay here.
+const FILE_KEYS = Object.keys(FORM_DEFAULTS).filter((key) => !Object.hasOwn(DEVICE_DEFAULTS, key));
+async function settingsFile(version) {
+  const { values } = await readSaved();
+  const settings = { engines: values.order.split(',').filter(Boolean), ...Object.fromEntries(FILE_KEYS.map((key) => [key, values[key]])),
+    sourceHints: JSON.parse(values.sourceHints) };
+  return JSON.stringify({ app: 'GGTranslate', version, settings }, null, 2);
+}
+
+const FILE_CHECKS = {
+  color: (value) => /^#[0-9a-f]{6}$/i.test(value),
+  channelMode: (value) => ['exclude', 'include'].includes(value),
+  layout: (value) => ['beside', 'below'].includes(value),
+  localPreset: (value) => ['chat', 'translategemma'].includes(value),
+  targetLanguage: isTarget, slangTarget: isTarget, composeLanguage: (value) => !value || isTarget(value),
+  localUrl: (value) => !value || isAllowedLocalUrl(value),
+  gtxRpm: (value) => value >= 1 && value <= 120
+};
+
+// What a file has to say about each setting. Whatever this version doesn't know or can't use is left out.
+function readSettingsFile(text) {
+  let file;
+  try { file = JSON.parse(text); } catch {}
+  const given = file?.settings;
+  if (file?.app !== 'GGTranslate' || !given || typeof given !== 'object') throw new Error(t('That isn’t a GGTranslate settings file.'));
+  const values = {};
+  for (const key of FILE_KEYS) {
+    const value = given[key];
+    if (!Object.hasOwn(given, key) || typeof value !== typeof FORM_DEFAULTS[key] || FILE_CHECKS[key]?.(value) === false) continue;
+    if (typeof value === 'number' && !(Number.isSafeInteger(value) && value >= 0)) continue;
+    values[key] = value;
+  }
+  if (values.skippedLanguages) values.skippedLanguages = [...parseNames(values.skippedLanguages)].filter((code) => Object.hasOwn(LANGUAGES, code)).join();
+  if (Array.isArray(given.engines)) values.order = [...new Set(given.engines)].filter((engine) => Object.hasOwn(ENGINE_NAMES, engine)).join();
+  if (given.sourceHints && typeof given.sourceHints === 'object' && !Array.isArray(given.sourceHints)) values.sourceHints = hintsText(given.sourceHints);
+  return values;
+}
+
+// Nothing is saved yet, so someone can look through it first.
+function showFile(values) {
+  for (const [key, value] of Object.entries(values)) {
+    if (key === 'order') order = value ? value.split(',') : [];
+    else showField(key, value);
+  }
 }

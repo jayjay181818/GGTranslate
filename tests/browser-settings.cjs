@@ -105,6 +105,37 @@ async function check(name) {
     page.once('dialog', (dialog) => dialog.accept());
     await open();
 
+    // Settings can move to another browser in a file. Nothing in it counts until it is saved there.
+    await page.locator('nav [data-page="chat"]').click();
+    await page.fill('#slangDictionary', 'gg = good game');
+    await page.click('#save');
+    await status('Settings saved');
+    await worker.evaluate(() => chrome.storage.sync.set({ sourceHints: { fixture: 'ja' } }));
+    await page.locator('nav [data-page="translation"]').click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#save-file')]);
+    assert.match(download.suggestedFilename(), /^GGTranslate-settings-\d{4}-\d\d-\d\d\.json$/);
+    const file = require('node:fs').readFileSync(await download.path(), 'utf8');
+    assert.equal(JSON.parse(file).settings.slangDictionary, 'gg = good game');
+    const choose = (text) => page.setInputFiles('#settings-file', { name: 'settings.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    const result = (text) => page.locator('#file-result', { hasText: text }).waitFor();
+    await choose(file);
+    await result('This file matches the settings you have.');
+    assert.ok(await page.isDisabled('#save'));
+    await choose('{"app":"Something else"}');
+    await result('That isn’t a GGTranslate settings file.');
+    await worker.evaluate(() => chrome.storage.sync.clear());
+    await page.waitForFunction(() => document.querySelector('#slangDictionary').value !== 'gg = good game');
+    await choose(file);
+    await result('Loaded.');
+    assert.deepEqual(await saved('sync', 'skippedLanguages', 'slangDictionary'), {});
+    await page.locator('#save-file').scrollIntoViewIfNeeded();
+    await shot('file');
+    await page.click('#save');
+    await status('Settings saved');
+    assert.deepEqual(await saved('sync', 'skippedLanguages', 'slangDictionary', 'sourceHints'),
+      { skippedLanguages: 'no', slangDictionary: 'gg = good game', sourceHints: { fixture: 'ja' } });
+    assert.equal((await order())[0], 'offline');
+
     assert.deepEqual(errors, []);
     console.log(name, 'settings page passed');
   } finally {

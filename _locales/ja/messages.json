@@ -465,5 +465,16 @@
   "use_1_first": { "message": "$1を最初に使う" },
   "do_you_read_other_languages_too": { "message": "ほかに読める言語はありますか？" },
   "choose_languages": { "message": "言語を選ぶ" },
-  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "読める言語のメッセージに翻訳は必要ありません。選んでおくと、そのまま表示されます。" }
+  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "読める言語のメッセージに翻訳は必要ありません。選んでおくと、そのまま表示されます。" },
+  "settings_file": { "message": "設定ファイル" },
+  "save_your_settings_to_a_file": { "message": "設定をファイルに保存" },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "コピーを残したり、別のブラウザに移したりできます。APIキー、「ローカルのみ」、オンライン翻訳についての回答は含まれません。" },
+  "save_file": { "message": "ファイルを保存" },
+  "load_settings_from_a_file": { "message": "ファイルから設定を読み込む" },
+  "nothing_changes_until_you_choose_save_changes": { "message": "「変更を保存」を押すまで何も変わりません。" },
+  "choose_file": { "message": "ファイルを選択" },
+  "channel_languages": { "message": "チャンネルの言語" },
+  "that_isn_t_a_ggtranslate_settings_file": { "message": "GGTranslateの設定ファイルではありません。" },
+  "loaded_look_through_your_settings_then_choose_save_changes": { "message": "読み込みました。設定を確かめてから「変更を保存」を押してください。" },
+  "this_file_matches_the_settings_you_have": { "message": "このファイルは今の設定と同じです。" }
 }

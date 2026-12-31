@@ -40,6 +40,8 @@ async function openSettings({ sync = {}, local = {}, ready = true, failWrite } =
   return {
     fields, sync, local, writes, order: vm.runInContext('order', context), refresh: async () => Array.from(await context.refreshForm()),
     savedOrder: () => vm.runInContext('savedOrder', context),
+    file: (version) => context.settingsFile(version),
+    load: (text) => { context.showFile(context.readSettingsFile(text)); return Array.from(context.editedFields()); },
     save: async () => {
       const form = context.readForm();
       await context.checkElsewhere(form.edited);
@@ -226,6 +228,52 @@ test('a long dictionary is spread over several items, and is one list on the pag
   again.fields.slangDictionary.value = 'gg = good game';
   await again.save();
   assert.deepEqual(['', 2, 3, 4, 5, 6].map((n) => again.sync['slangDictionary' + n]), ['gg = good game', '', '', '', '', '']);
+});
+
+test('a settings file carries everything but keys and what belongs to one device', async () => {
+  const sync = { targetLanguage: 'de', skippedLanguages: 'fr,no', priority1: 'local', priority2: 'gtx', color: '#00ff00', gtxRpm: 30, detectLatin: false,
+    channels: 'one, two', slangEnabled: true, slangTarget: 'de', slangDictionary: 'gg = gut', slangDictionary2: 'wp = stark', localUrl: 'http://192.168.1.20:1234/v1/chat/completions',
+    localModel: 'my-model', sourceHints: { zoe: 'ja', adam: 'pl', 'Not a login': 'fr', eve: 'xx' } };
+  const from = await openSettings({ sync, local: { googleApiKey: 'SECRET-google-key-0123456789', azureApiKey: 'SECRET-azure-key-0123456789', offlineOnly: true, onlineAllowed: true, relayEnabled: true, busyEngine: 'gtx' } });
+  const text = await from.file('0.15.0');
+  for (const word of ['SECRET', 'offlineOnly', 'onlineAllowed', 'relayEnabled', 'busyEngine', 'ApiKey']) assert.equal(text.includes(word), false, word);
+  const file = JSON.parse(text);
+  assert.equal(file.app, 'GGTranslate');
+  assert.deepEqual(file.settings.engines, ['local', 'gtx']);
+  assert.equal(file.settings.slangDictionary, 'gg = gut\nwp = stark');
+  assert.deepEqual(file.settings.sourceHints, { adam: 'pl', zoe: 'ja' });
+
+  const to = await openSettings({ sync: { priority3: 'azure' }, local: { googleApiKey: 'x'.repeat(39), offlineOnly: true } });
+  assert.ok(to.load(text).includes('order'));
+  assert.equal(to.writes.length, 0);
+  await to.save();
+  for (const key of ['targetLanguage', 'skippedLanguages', 'color', 'gtxRpm', 'detectLatin', 'channels', 'slangEnabled', 'slangTarget', 'localUrl', 'localModel']) assert.deepEqual(to.sync[key], sync[key], key);
+  assert.equal(to.sync.slangDictionary, 'gg = gut\nwp = stark');
+  assert.deepEqual(plain(to.sync.sourceHints), { adam: 'pl', zoe: 'ja' });
+  assert.deepEqual([1, 2, 3, 4].map((n) => to.sync['priority' + n]), ['local', 'gtx', 'none', 'none']);
+  assert.equal(to.local.googleApiKey, 'x'.repeat(39));
+  assert.equal(to.local.offlineOnly, true);
+  assert.equal('onlineAllowed' in to.local, false);
+  // The same file again has nothing left to change.
+  assert.deepEqual(to.load(text), []);
+});
+
+test('a settings file from elsewhere can only set what this version understands', async () => {
+  const page = await openSettings();
+  for (const text of ['', 'hello', '[]', 'null', '{"settings":{}}', '{"app":"GGTranslate"}', '{"app":"Other","settings":{"color":"#000000"}}']) {
+    assert.throws(() => page.load(text), /isn’t a GGTranslate settings file/, text);
+  }
+  const load = (settings) => page.load(JSON.stringify({ app: 'GGTranslate', version: '9.0', settings }));
+  assert.deepEqual(load({
+    color: 'url(x)', gtxRpm: 0, gtxHourlyLimit: -1, gtxDailyLimit: 1.5, enabled: 'yes', targetLanguage: 'tlh', layout: 'above', localUrl: 'http://example.com/v1',
+    channelMode: 'none', googleApiKey: 'x'.repeat(39), offlineOnly: true, onlineAllowed: true, relayEnabled: true, priority1: 'deepl', slangDictionary2: 'a = b', future: 1, constructor: 'x'
+  }), []);
+  assert.deepEqual(load({ skippedLanguages: 'de, klingon', engines: ['gtx', 'warp', 'gtx', {}, 'azure'], sourceHints: ['ja'] }).sort(), ['order', 'skippedLanguages']);
+  assert.equal(page.fields.skippedLanguages.value, 'de');
+  assert.equal(page.fields.apiKey.value, '');
+  await page.save();
+  assert.equal(page.sync.priority2, 'azure');
+  assert.equal('sourceHints' in page.sync, false);
 });
 
 test('a list that is too long is named before anything is saved', async () => {
