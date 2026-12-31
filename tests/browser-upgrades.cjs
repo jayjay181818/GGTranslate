@@ -27,7 +27,7 @@ async function upgrade(browser, previous, unpacked) {
     if (unpacked) copyExtension(unpacked);
     else {
       const previousFiles = execFileSync('git', ['ls-tree', '-r', '--name-only', previous], { cwd: root, encoding: 'utf8' }).split('\n');
-      for (const file of previousFiles.filter((name) => /^(?:icons\/[\w.-]+\.png|[\w.-]+\.(?:js|css|json|html))$/.test(name))) {
+      for (const file of previousFiles.filter((name) => /^(?:icons\/[\w.-]+\.png|_locales\/\w+\/messages\.json|[\w.-]+\.(?:js|css|json|html))$/.test(name))) {
         write(file, execFileSync('git', ['show', previous + ':' + file], { cwd: root }));
       }
     }
