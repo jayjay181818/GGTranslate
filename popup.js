@@ -62,6 +62,14 @@ function changed() {
   updateTestButtons();
 }
 
+// One button that changes a setting also saves it, unless other changes here still wait for Save.
+async function applyNow(change) {
+  const alone = !editedFields().length;
+  change();
+  changed();
+  if (alone) await saveOptions();
+}
+
 function go(page) {
   activePage = page;
   for (const tab of all('nav button')) {
@@ -164,6 +172,27 @@ function engineNote(engine) {
 }
 const preparedFor = (target) => browserPairs.some((pair) => pair.endsWith(':' + target));
 
+// Getting a language ready doesn't change which engine goes first. Offer that beside it.
+const PACK_ENGINES = ['browser', 'offline'];
+function renderFirst() {
+  const target = byId('targetLanguage').value;
+  const ready = { browser: preparedFor(target), offline: target === 'en' && offlinePacks.length > 0 };
+  for (const engine of PACK_ENGINES) {
+    const place = order.indexOf(engine);
+    // Another engine with packs in front of it only takes the languages it has.
+    const early = place >= 0 && order.slice(0, place).every((other) => PACK_ENGINES.includes(other));
+    byId(engine + '-first').hidden = !ready[engine] || unavailable(engine) || early;
+  }
+}
+
+function useFirst(engine) {
+  return applyNow(() => {
+    order = [engine, ...order.filter((other) => other !== engine)];
+    renderOrder();
+    openEngine(engine, 'nearest');
+  });
+}
+
 function preview() {
   const target = byId('targetLanguage').value;
   const read = baseLanguage(target);
@@ -210,6 +239,7 @@ function preview() {
     for (const opt of source.options) opt.disabled = opt.value === read;
     if (source.value === read) source.value = target === 'ja' ? 'en' : 'ja';
   }
+  renderFirst();
   document.querySelector('.pair-target').textContent = '→ ' + targetName(target);
   byId('pack-typing-text').textContent = t('Also prepare $1 → $2, for what I type', targetName(target), languageName(byId('pack-source').value));
   showPicked();
@@ -849,9 +879,13 @@ async function refreshPage() {
   updateTestButtons();
 }
 
+function readSkipped() {
+  byId('skippedLanguages').value = all('.checks input:checked').map((check) => check.value).join(',');
+}
+
 function tickSkipped() {
   const skipped = parseNames(byId('skippedLanguages').value);
-  for (const input of all('.checks input')) input.checked = skipped.has(input.value);
+  for (const input of all('.checks input, #read-list input')) input.checked = skipped.has(input.value);
 }
 
 // The toolbar can ask for one page, once, and for one engine on it.
@@ -927,7 +961,7 @@ function showNextStep() {
     ] : next === 'local' ? [
       t('Offline packs only translate into English. To translate into $1 on this computer, set up a Local LLM.', targetName(byId('targetLanguage').value))
     ] : [
-      t('To translate into English on this computer, download the languages you need under Offline packs. Add Offline packs to your engine order, move it to the top and save.'),
+      t('To translate into English on this computer, download the languages you need under Offline packs. Then choose “$1”.', t('Use $1 first', ENGINE_NAMES.offline)),
       !onlineAllowed && t('For other languages, set up a Local LLM.')
     ]),
     t('Refresh your Twitch tabs when you are done.'),
@@ -936,6 +970,24 @@ function showNextStep() {
   byId('welcome').hidden = false;
   byId('welcome-go').textContent = { browser: t('Choose a language'), offline: t('Show offline packs'), local: t('Set up Local LLM') }[next];
   byId('welcome-go').focus();
+  // The browser's own languages are a good guess. Nothing is ticked until someone does it.
+  const target = baseLanguage(byId('targetLanguage').value);
+  const own = [...new Set((navigator.languages || []).map(baseLanguage))].filter((code) => code !== target && Object.hasOwn(LANGUAGES, code));
+  byId('read-list').replaceChildren(...own.map((code) => {
+    const label = element('label');
+    const check = Object.assign(element('input'), { type: 'checkbox', value: code });
+    label.append(check, flagIcon(code), languageName(code));
+    return label;
+  }));
+  tickSkipped();
+}
+
+function chooseReadable() {
+  go('translation');
+  const list = byId('skip-details');
+  list.open = true;
+  list.scrollIntoView({ block: 'start' });
+  list.querySelector('summary').focus({ preventScroll: true });
 }
 
 async function restoreOptions() {
@@ -943,6 +995,7 @@ async function restoreOptions() {
     translatePage();
     byId('version').textContent = 'v' + chrome.runtime.getManifest().version;
     byId('extension-id').textContent = chrome.runtime.id;
+    for (const engine of PACK_ENGINES) byId(engine + '-first').textContent = t('Use $1 first', ENGINE_NAMES[engine]);
     fillLanguages();
     makePackList();
     await loadForm();
@@ -991,9 +1044,16 @@ byId('options').addEventListener('input', ({ target }) => {
     byId('sample-feedback').textContent = '';
     return;
   }
+  if (target.closest('#read-list')) {
+    applyNow(() => {
+      all('.checks input').find((check) => check.value === target.value).checked = target.checked;
+      readSkipped();
+    });
+    return;
+  }
   if (target.id === 'localUrl') resetModels();
   if (['add-choice', 'pack-source', 'pack-typing', 'test-source', 'local-models'].includes(target.id)) return;
-  if (target.closest('.checks')) byId('skippedLanguages').value = all('.checks input:checked').map((check) => check.value).join(',');
+  if (target.closest('.checks')) readSkipped();
   if (target.id === 'channel-toggle') setCurrentChannel();
   if (['offlineOnly', 'localUrl'].includes(target.id)) renderOrder();
   changed();
@@ -1011,6 +1071,8 @@ byId('consent-open').addEventListener('click', () => {
   byId('agree').focus();
 });
 byId('welcome-go').addEventListener('click', () => openEngine(nextEngine()));
+byId('read-more').addEventListener('click', chooseReadable);
+for (const engine of PACK_ENGINES) byId(engine + '-first').addEventListener('click', () => useFirst(engine));
 byId('check-sample').addEventListener('click', () => checkSample().catch(() => {
   byId('sample-feedback').textContent = t('Could not check filters. Try again.');
 }));

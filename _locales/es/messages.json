@@ -373,7 +373,7 @@
   "your_browser_can_also_translate_on_this_computer_pick_a_language_you_o": { "message": "Tu navegador también puede traducir en este equipo. Elige un idioma que veas a menudo en el chat y pulsa “Preparar paquete”." },
   "until_then_and_for_other_languages_messages_are_sent_online": { "message": "Hasta entonces, y para los demás idiomas, los mensajes se envían por internet." },
   "other_languages_are_not_translated": { "message": "Los demás idiomas no se traducen." },
-  "to_translate_into_english_on_this_computer_download_the_languages_you_": { "message": "Para traducir al inglés en este equipo, descarga los idiomas que necesites en Paquetes sin conexión. Añade Paquetes sin conexión al orden de los motores, ponlo en primer lugar y guarda." },
+  "to_translate_into_english_on_this_computer_download_the_languages_you_": { "message": "Para traducir al inglés en este equipo, descarga los idiomas que necesites en Paquetes sin conexión. Luego elige “$1”." },
   "for_other_languages_set_up_a_local_llm": { "message": "Para los demás idiomas, configura un LLM local." },
   "refresh_your_twitch_tabs_when_you_are_done": { "message": "Cuando termines, recarga tus pestañas de Twitch." },
   "show_offline_packs": { "message": "Ver paquetes sin conexión" },
@@ -461,5 +461,9 @@
   "translate_a_missed_message": { "message": "Traducir un mensaje omitido" },
   "point_at_a_message_that_wasn_t_translated_and_click_the_button_at_its_": { "message": "Pasa el ratón por un mensaje que no se haya traducido y haz clic en el botón que aparece al final. También funciona con los idiomas que lees. El mensaje se envía a tus motores como cualquier otro." },
   "chat_is_faster_than_your_engines_so_some_messages_are_skipped": { "message": "El chat va más rápido que tus motores, así que se omiten algunos mensajes." },
-  "only_for_the_languages_you_have_downloaded_or_prepared": { "message": "Solo para los idiomas que has descargado o preparado." }
+  "only_for_the_languages_you_have_downloaded_or_prepared": { "message": "Solo para los idiomas que has descargado o preparado." },
+  "use_1_first": { "message": "Usar $1 primero" },
+  "do_you_read_other_languages_too": { "message": "¿Lees también otros idiomas?" },
+  "choose_languages": { "message": "Elegir idiomas" },
+  "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "Los mensajes en idiomas que lees no necesitan traducción. Elígelos y se quedarán como están." }
 }

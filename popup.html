@@ -101,7 +101,16 @@
           <div class="buttons"><button id="agree">I agree, translate online</button><button id="decline">No, don’t send chat online</button></div>
           </div>
         </div>
-        <div class="welcome" id="welcome" role="status" hidden><strong id="welcome-title"></strong><p id="welcome-text"></p><button id="welcome-go"></button></div>
+        <div class="welcome" id="welcome" hidden>
+          <div role="status"><strong id="welcome-title"></strong><p id="welcome-text"></p></div>
+          <button id="welcome-go"></button>
+          <div id="welcome-read" role="group" aria-labelledby="read-title">
+            <strong id="read-title">Do you read other languages too?</strong>
+            <p>Messages in languages you read don’t need a translation. Choose them, and they stay as they are.</p>
+            <div id="read-list"></div>
+            <button id="read-more">Choose languages</button>
+          </div>
+        </div>
         <p class="intro">Use the first available engine. If it fails or reaches a limit, the same message may be sent to the next one. Remove any services you don’t want to use.</p>
         <div class="panel">
           <div class="rank" id="ranks"></div>
@@ -116,6 +125,7 @@
             <div class="inline"><label>Translate from<select id="pack-source"></select></label><span class="pair-target"></span><button id="prepare" disabled>Prepare pack</button><button id="cancel-pack" hidden>Cancel</button></div>
             <label class="both-ways"><input type="checkbox" id="pack-typing"><span id="pack-typing-text"></span></label>
             <p id="pack-status" role="status"></p>
+            <button id="browser-first" class="first" hidden></button>
             <small id="pack-list"></small>
           </details>
           <details class="row" id="config-offline">
@@ -129,6 +139,7 @@
             <div id="offline-packs" role="group" aria-label="Language packs into English"></div>
             <p id="offline-empty" role="status" hidden></p>
             <p id="offline-status" role="status"></p>
+            <button id="offline-first" class="first" hidden></button>
             <small>Downloads use Mozilla’s models on storage.googleapis.com. Access ends after the download. No chat is sent to get a pack. Messages without a matching pack go to your next engine.</small>
           </details>
           <details class="row" id="config-azure">
