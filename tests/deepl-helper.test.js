@@ -24,8 +24,8 @@ test('the forwarding helper accepts only the configured browser origin, request 
       assert.equal(url, 'https://api.deepl.com/v2/translate');
       assert.equal(options.headers.Authorization, 'DeepL-Auth-Key ' + apiKey);
       assert.equal(options.redirect, 'error');
-      assert.deepEqual(JSON.parse(options.body), { text: ['hello'], target_lang: 'FR' });
-      return { ok: true, json: async () => ({ translations: [{ text: 'bonjour', ignored: true }] }) };
+      assert.deepEqual(JSON.parse(options.body), { text: ['hello'], target_lang: 'FR', ...(attempts > 1 && { source_lang: 'EN' }) });
+      return { ok: true, json: async () => ({ translations: [{ text: 'bonjour', detected_source_language: 'EN', ignored: true }] }) };
     }
   });
   t.after(() => server.close());
@@ -40,6 +40,9 @@ test('the forwarding helper accepts only the configured browser origin, request 
   assert.equal(attempts, 0);
   const response = await post();
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { translations: [{ text: 'bonjour' }] });
+  assert.deepEqual(await response.json(), { translations: [{ text: 'bonjour', detected_source_language: 'EN' }] });
   assert.equal(attempts, 1);
+  assert.equal((await post({ body: JSON.stringify({ text: ['hello'], target_lang: 'FR', source_lang: 'en; x' }) })).status, 400);
+  assert.equal((await post({ body: JSON.stringify({ text: ['hello'], target_lang: 'FR', source_lang: 'EN' }) })).status, 200);
+  assert.equal(attempts, 2);
 });

@@ -12,6 +12,13 @@ const MAX_CACHE = 500;
 // this short wait the first would take a Free Google slot alone, and the rest would
 // wait for the next.
 const GATHER_MS = 50;
+// Someone still typing replaces their draft. Free Google counts every request, so wait
+// a little longer for it than the chat box already does.
+const DRAFT_SETTLE_MS = 600;
+// How long to wait before a second try after a brief fault, such as a dropped connection.
+const RETRY_MS = 4000;
+// After this long, only lines with nowhere else to go keep waiting for an engine.
+const SLOW_MS = 15000;
 const CANCELLED = { success: false, skipped: 'cancelled' };
 const OVERFLOW = { success: false, skipped: 'overflow' };
 const requestQueue = [];
@@ -70,7 +77,18 @@ function enqueue(input, waiter) {
 }
 
 const urgent = (job) => Boolean(job.test || job.draft);
-const jobProblem = (engine, job, chars = job.text.length) => findProblem(engine, chars, job.source, job.target);
+const jobProblem = (engine, job, chars = job.text.length) => findProblem(engine, chars, job.source, job.target, job.draft);
+// An engine that answers one line at a time can hang, and must not hold up the others.
+const stuck = (engine) => [...runs].some((run) => run.stuck && run.engine === engine);
+const unsure = (engine) => stuck(engine) || (!PROVIDERS[engine].batch && stats[engine]?.failures > 0);
+const hasSpare = (job) => job.remaining.slice(1).some((engine) => !jobProblem(engine, job));
+
+// Would this line end up with an engine that takes one at a time?
+function goesAlone(job, order) {
+  const ready = order.filter((engine) => !jobProblem(engine, job, 1));
+  const next = ready.find((engine) => !unsure(engine)) || ready[0];
+  return next && !PROVIDERS[next].batch;
+}
 
 function trimQueue() {
   // A partially processed batch owns its place until its own fallbacks
@@ -78,10 +96,7 @@ function trimQueue() {
   const waiting = requestQueue.filter((job) => !job.retry);
   const order = settings ? engineOrder(settings) : [];
   // One prepared language must not shorten the queue for all the others.
-  const single = waiting.filter((job) => {
-    const next = order.find((engine) => !jobProblem(engine, job, 1));
-    return next && !PROVIDERS[next].batch;
-  });
+  const single = waiting.filter((job) => goesAlone(job, order));
   const drop = (jobs) => {
     const index = jobs.findIndex((job) => !urgent(job));
     const oldest = jobs[index < 0 ? jobs.length - 1 : index];
@@ -128,8 +143,11 @@ function remember(key, result) {
   if (translationCache.size > MAX_CACHE) translationCache.delete(translationCache.keys().next().value);
 }
 
+// Chat waits a little longer when typing has slowed Free Google down for it.
+const maxWait = () => Math.max(MAX_WAIT_MS, settings && engineOrder(settings).includes('gtx') ? gtxGap() * 1.15 : 0);
+
 function isLive(job) {
-  if (Date.now() - job.queuedAt > MAX_WAIT_MS) finish(job, { success: false, skipped: 'stale' });
+  if (Date.now() - job.queuedAt > maxWait()) finish(job, { success: false, skipped: 'stale' });
   return job.waiters.length > 0;
 }
 
@@ -152,7 +170,7 @@ function reportProblem(job) {
   const engine = shown?.engine;
   const pauseEnd = pausedUntil[engine] > Date.now() ? pausedUntil[engine] : undefined;
   // A countdown changes on every minute tick, but represents the same outage.
-  const retryAt = shown?.retryAt || pauseEnd;
+  const retryAt = shown?.retryAt || pauseEnd || (shown?.brief ? Date.now() + BRIEF_RESTS[1] : undefined);
   const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.reason) : 'setup';
   if (!job.test) count('failed', job.waiters.length);
   finish(job, { success: false, error: message, issue, retryAt, routeToken });
@@ -173,7 +191,7 @@ function busyBackup(job, order) {
 function nextEngine(job) {
   // Time spent in a provider can exceed the queue age limit. In that case
   // report the actual failure without starting a stale fallback request.
-  if (job.retry && (!job.remaining.length || Date.now() - job.queuedAt > MAX_WAIT_MS)) return reportProblem(job);
+  if (job.retry && Date.now() - job.queuedAt > maxWait()) return reportProblem(job);
   if (!isLive(job)) return;
   if (!job.remaining) {
     // The first messages can arrive while preferences are still loading.
@@ -190,12 +208,22 @@ function nextEngine(job) {
   }
   while (job.remaining.length) {
     const engine = job.remaining[0];
-    const problem = jobProblem(engine, job);
+    const problem = jobProblem(engine, job) || (!job.test && stuck(engine) && hasSpare(job) && { reason: t('took too long to answer') });
     if (!problem) return engine;
     job.problems.push({ engine, ...problem });
     job.remaining.shift();
   }
-  reportProblem(job);
+  return tryAgain(job) || reportProblem(job);
+}
+
+// With nothing else left, a line lost to a brief fault gets a second try with that engine.
+function tryAgain(job) {
+  const fault = job.problems.find((problem) => problem.brief);
+  if (!fault || job.again || job.test || jobProblem(fault.engine, job)) return;
+  job.again = Date.now() + RETRY_MS;
+  job.problems.splice(job.problems.indexOf(fault), 1);
+  job.remaining = [fault.engine];
+  return fault.engine;
 }
 
 // An untouched line has not committed to an engine. Reconsider the usual order
@@ -219,6 +247,8 @@ function collect(engine, first) {
     if (jobs.length >= size) break;
     // One request has one language, and a draft never waits for the rest of chat.
     if (other.test || targetOf(other) !== targetOf(first)) continue;
+    // A paid engine can be asked again at once for lines from a channel with another language.
+    if (isOnline(engine) && engine !== 'gtx' && other.assume !== first.assume) continue;
     const next = nextEngine(other);
     if (next) {
       const total = chars + other.text.length;
@@ -235,29 +265,40 @@ function collect(engine, first) {
 }
 
 function slotDelay(job) {
-  if (urgent(job)) return gtxDelay(false);
-  const gather = Math.min(GATHER_MS, job.queuedAt + GATHER_MS - Date.now());
-  return Math.max(gtxDelay(), gather);
+  if (job.test) return gtxDelay(false);
+  const settle = job.draft ? DRAFT_SETTLE_MS : GATHER_MS;
+  return Math.max(gtxDelay(!job.draft), Math.min(settle, job.queuedAt + settle - Date.now()));
+}
+
+function delayFor(engine, job) {
+  // perform() wakes the queue as soon as a stuck engine answers or gives up.
+  if (!job.test && stuck(engine)) return MAX_WAIT_MS;
+  return Math.max(engine === 'gtx' ? slotDelay(job) : 0, job.again ? Math.min(RETRY_MS, job.again - Date.now()) : 0);
 }
 
 // Pick the first line that can be sent now. Lines waiting for a Free Google slot
 // stay in the queue, so they can share it and never hold up other engines.
 function nextRun() {
+  let wait = MAX_WAIT_MS;
   for (const job of [...requestQueue]) {
     const engine = nextEngine(job);
-    if (engine === 'gtx' && slotDelay(job) > 0) {
+    const delay = engine ? delayFor(engine, job) : 0;
+    if (delay > 0) {
+      wait = Math.min(wait, delay);
       reconsider(job);
       continue;
     }
     takeOut(job);
     if (!engine) continue;
-    const beside = DEVICE_ENGINES.has(engine) && Boolean(job.test || job.backup === engine);
-    return { engine, beside, jobs: collect(engine, job), controller: new AbortController() };
+    // After a failure, one line finds out whether the engine is back. The rest don't wait for it.
+    const trial = !job.test && unsure(engine) && hasSpare(job);
+    const beside = DEVICE_ENGINES.has(engine) && Boolean(job.test || job.backup === engine || trial);
+    return { engine, beside, stuck: trial, jobs: collect(engine, job), controller: new AbortController() };
   }
+  return { wait };
 }
 
-function waitForSlot() {
-  const delay = Math.min(...requestQueue.map(slotDelay));
+function waitForSlot(delay) {
   return new Promise((resolve) => {
     const timer = setTimeout(done, Math.max(1, delay));
     function done() {
@@ -319,9 +360,10 @@ async function dispatch({ engine, jobs, controller: { signal } }) {
   } catch (error) {
     if (signal.aborted) return;
     const reason = error instanceof EngineError ? error.message : t('could not connect');
-    record(engine, jobs.length, Math.max(0, Date.now() - start), reason);
-    if (error.pause) await pause(engine);
-    for (const job of jobs) job.problems.push({ engine, reason });
+    record(engine, jobs.length, Math.max(0, Date.now() - start), reason, true);
+    const rest = restAfter(engine, error, stats[engine].failures);
+    if (rest) await pause(engine, rest);
+    for (const job of jobs) job.problems.push({ engine, reason, brief: error.brief });
   }
 }
 
@@ -336,10 +378,7 @@ async function perform(run) {
       job.sent = false;
     }
     // After a large batch fails, a one-line engine only takes the newest lines.
-    const single = retry.filter((job) => {
-      const next = job.remaining.find((engine) => !jobProblem(engine, job, 1));
-      return next && !PROVIDERS[next].batch;
-    });
+    const single = retry.filter((job) => goesAlone(job, job.remaining));
     for (const job of single.slice(0, -MAX_SINGLE_QUEUE)) reportProblem(job);
     requestQueue.unshift(...retry.filter((job) => job.waiters.length));
     trimQueue();
@@ -353,6 +392,19 @@ async function perform(run) {
       processQueue();
     }
   }
+}
+
+// Wait for an answer, but let the other lines go on once it takes very long.
+async function answered(run, work) {
+  let timer;
+  const slow = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      run.beside = run.stuck = true;
+      resolve();
+    }, SLOW_MS);
+  });
+  await Promise.race([work, slow]);
+  clearTimeout(timer);
 }
 
 async function processQueue() {
@@ -371,10 +423,10 @@ async function processQueue() {
     }
     while (requestQueue.length) {
       const run = nextRun();
-      if (run) {
+      if (run.jobs) {
         const work = perform(run);
-        if (!run.beside) await work;
-      } else if (requestQueue.length) await waitForSlot();
+        if (!run.beside) await (PROVIDERS[run.engine].batch ? work : answered(run, work));
+      } else if (requestQueue.length) await waitForSlot(run.wait);
     }
   } finally {
     processing = false;

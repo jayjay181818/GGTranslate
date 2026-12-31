@@ -56,7 +56,7 @@ test('one hour of steady chat shares paced requests and stays under the cap', as
   }
 });
 
-test('a low hourly cap is used up quickly, shows one notice and resumes when the oldest slot expires', async () => {
+test('a low hourly cap is spread over long shared waits, shows one notice and resumes when the oldest slot expires', async () => {
   const world = createWorld({ sync: { gtxHourlyLimit: 40, gtxRpm: 15 } });
   const worker = startBackground(world, () => ({}));
   const page = chat(world, worker);
@@ -64,7 +64,9 @@ test('a low hourly cap is used up quickly, shows one notice and resumes when the
     page.add(['こんにちは ' + i]);
     await world.run(4000);
   }
-  assert.equal(page.rendered.length, 40);
+  // Twenty requests at once, then one every 100 seconds for all the lines that came in between.
+  assert.ok(page.rendered.length > 480, String(page.rendered.length));
+  const before = page.rendered.length;
   assert.equal(page.notices.length, 1);
   assert.match(page.notices[0], /hourly limit reached.*Retry at/);
   assert.equal(worker.requests.length, 40);
@@ -72,7 +74,7 @@ test('a low hourly cap is used up quickly, shows one notice and resumes when the
   await world.run(100);
   page.add(['こんにちは again']);
   await world.run(1000);
-  assert.equal(page.rendered.length, 41);
+  assert.equal(page.rendered.length, before + 1);
 });
 
 test('one block produces one notice across all countdown minutes, then a new block can notify', async () => {

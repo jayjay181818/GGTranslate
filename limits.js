@@ -1,6 +1,6 @@
 // Only the main dispatcher may modify usage. The side lane is limited to
 // on-device engines, which have no budget. Status checks take a snapshot.
-function limitProblem(engine, chars) {
+function limitProblem(engine, chars, draft = false) {
   const counts = currentUsage(usage);
   const off = { reason: t('turned off'), notSetUp: true };
   const dailyCap = () => ({ reason: t('daily limit reached'), retryAt: new Date().setHours(24, 0, 0, 0) });
@@ -9,6 +9,11 @@ function limitProblem(engine, chars) {
     if (counts.gtxDaily >= settings.gtxDailyLimit) return dailyCap();
     if (counts.gtxTimestamps.length >= settings.gtxHourlyLimit) {
       return { reason: t('hourly limit reached'), retryAt: counts.gtxTimestamps.at(-settings.gtxHourlyLimit) + ONE_HOUR_MS };
+    }
+    // Typing may use what chat leaves over, but never most of a busy hour.
+    const share = Math.ceil(settings.gtxHourlyLimit * DRAFT_SHARE);
+    if (draft && counts.gtxDrafts.length >= share && counts.gtxTimestamps.length >= settings.gtxHourlyLimit * (1 - DRAFT_SHARE)) {
+      return { reason: t('hourly limit for typing reached'), retryAt: counts.gtxDrafts.at(-share) + ONE_HOUR_MS };
     }
   }
   if (engine === 'official' || engine === 'azure') {
@@ -28,7 +33,7 @@ function limitProblem(engine, chars) {
 // The one worth showing: a real failure, then an open question, then missing setup.
 const mainProblem = (problems) => problems.find((problem) => !problem.notSetUp) || problems.find((problem) => problem.agree) || problems[0];
 
-function findProblem(engine, chars, source, target = settings.targetLanguage) {
+function findProblem(engine, chars, source, target = settings.targetLanguage, draft = false) {
   const missing = (reason) => ({ reason, notSetUp: true });
   if (!Object.hasOwn(PROVIDERS, engine)) return missing(t('unknown engine'));
   if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return missing(t('blocked by Local only'));
@@ -69,7 +74,7 @@ function findProblem(engine, chars, source, target = settings.targetLanguage) {
       return missing(t('source language unknown'));
     }
   }
-  const problem = limitProblem(engine, chars);
+  const problem = limitProblem(engine, chars, draft);
   if (problem) return problem;
   if (pausedUntil[engine] > Date.now()) {
     const maxPause = PROVIDERS[engine].maxPause;
@@ -81,22 +86,34 @@ function findProblem(engine, chars, source, target = settings.targetLanguage) {
 }
 
 // Allow a burst of 20 requests, then refill slowly enough for the hourly cap to
-// last the whole hour. Waiting lines share the next request. Manual tests skip
-// the refill, but not the minimum spacing or the cap itself.
+// last the whole hour. Waiting lines share the next request. Manual tests and typing
+// skip the refill, but not the minimum spacing or the cap itself. What typing uses
+// comes off the refill, so chat slows down a little instead of running out.
 const GTX_BURST = 20;
+const DRAFT_SHARE = 0.3;
+// Chat is still worth translating after this long, so slots are never further apart.
+const LONGEST_GAP_MS = 100000;
+function gtxGap() {
+  const { gtxDrafts } = currentUsage(usage);
+  // Expect the typing of the last quarter of an hour to go on, so chat slows down in time.
+  const lately = gtxDrafts.filter((t) => t > Date.now() - ONE_HOUR_MS / 4).length * 4;
+  const drafts = Math.max(gtxDrafts.length, Math.min(lately, settings.gtxHourlyLimit * DRAFT_SHARE));
+  return Math.min(LONGEST_GAP_MS, ONE_HOUR_MS / Math.max(1, settings.gtxHourlyLimit - GTX_BURST - drafts));
+}
 function gtxDelay(paced = true) {
   const now = Date.now();
   // Keep counting attempts from a clock that has since moved back.
-  const sent = (usage.gtxTimestamps || []).filter((t) => t > now - ONE_HOUR_MS).map((t) => Math.min(t, now));
+  const { gtxTimestamps: sent, gtxDrafts } = currentUsage(usage);
   if (!sent.length) return 0;
   const spacing = sent.at(-1) + 60000 / Math.max(1, Math.min(settings.gtxRpm, 120)) - now;
-  const refill = (settings.gtxHourlyLimit - GTX_BURST) / ONE_HOUR_MS;
-  // With a low cap, lines would go stale before the next slot. Just use it up.
-  if (!paced || refill * MAX_WAIT_MS < 1) return Math.max(0, spacing);
+  if (!paced) return Math.max(0, spacing);
+  const refill = 1 / gtxGap();
+  const drafts = new Set(gtxDrafts);
   let ready = GTX_BURST;
   let last = sent[0];
   for (const at of sent) {
-    ready = Math.min(GTX_BURST, ready + (at - last) * refill) - 1;
+    if (drafts.has(at)) continue;
+    ready = Math.max(0, Math.min(GTX_BURST, ready + (at - last) * refill) - 1);
     last = at;
   }
   ready = Math.min(GTX_BURST, ready + (now - last) * refill);
@@ -116,12 +133,23 @@ async function restoreUsage(before) {
   await saveUsage().catch(() => console.warn('Could not restore unused budget'));
 }
 
-function pause(engine) {
-  pausedUntil[engine] = Date.now() + PROVIDERS[engine].maxPause;
+// A brief fault gets a second try before the engine rests. An engine that keeps failing,
+// or a server that never answers, rests for longer each time.
+const BRIEF_RESTS = [0, 30000, 60000, 2 * 60000, 5 * 60000];
+const SLOW_RESTS = [60000, 2 * 60000, 5 * 60000, 15 * 60000];
+function restAfter(engine, error, failures) {
+  const steps = error.brief ? BRIEF_RESTS : error.slow && SLOW_RESTS;
+  if (steps) return steps[Math.min(failures, steps.length) - 1];
+  return error.pause ? PROVIDERS[engine].rest || PROVIDERS[engine].maxPause : 0;
+}
+
+function pause(engine, ms = PROVIDERS[engine].maxPause) {
+  pausedUntil[engine] = Date.now() + ms;
   return chrome.storage.local.set({ pausedUntil }).catch(() => console.warn('Could not save pause'));
 }
 
 function resume(engine) {
+  if (stats[engine]) stats[engine].failures = 0;
   if (!pausedUntil[engine]) return;
   delete pausedUntil[engine];
   return chrome.storage.local.set({ pausedUntil }).catch(() => console.warn('Could not save pause'));
@@ -132,6 +160,7 @@ function charge(engine, jobs, before, now) {
   const chars = jobs.reduce((total, job) => total + job.text.length, 0);
   if (engine === 'gtx') {
     counts.gtxTimestamps.push(now.getTime());
+    if (jobs[0].draft) counts.gtxDrafts.push(now.getTime());
     counts.gtxDaily++;
   } else if (engine === 'official' || engine === 'azure') {
     counts[`${engine}DailyChars`] += chars;

@@ -34,9 +34,10 @@ function createHelper({ extensionId, apiKey, request = fetch }) {
     } catch {
       return reply(400);
     }
-    const { text, target_lang } = payload || {};
+    const { text, target_lang, source_lang } = payload || {};
     if (!Array.isArray(text) || !text.length || text.length > 10 || !text.every((s) => typeof s === 'string' && s.length) ||
-        text.join('').length > 5000 || typeof target_lang !== 'string' || !/^[A-Z]{2}(-[A-Z]{2,4})?$/.test(target_lang)) {
+        text.join('').length > 5000 || typeof target_lang !== 'string' || !/^[A-Z]{2}(-[A-Z]{2,4})?$/.test(target_lang) ||
+        (source_lang !== undefined && !/^[A-Z]{2}$/.test(source_lang))) {
       return reply(400);
     }
 
@@ -47,12 +48,12 @@ function createHelper({ extensionId, apiKey, request = fetch }) {
       const response = await request('https://api.deepl.com/v2/translate', {
         method: 'POST', signal: controller.signal, redirect: 'error',
         headers: { 'Content-Type': 'application/json', Authorization: 'DeepL-Auth-Key ' + apiKey },
-        body: JSON.stringify({ text, target_lang })
+        body: JSON.stringify({ text, target_lang, source_lang })
       });
       if (!response.ok) return reply(response.status);
       const { translations } = await response.json();
       if (!Array.isArray(translations) || translations.length !== text.length) return reply(502);
-      return reply(200, { translations: translations.map((row) => ({ text: row.text })) });
+      return reply(200, { translations: translations.map(({ text: translated, detected_source_language }) => ({ text: translated, detected_source_language })) });
     } catch {
       if (!res.destroyed) reply(502);
     } finally {

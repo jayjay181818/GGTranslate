@@ -136,9 +136,12 @@ function currentUsage(stored, date = new Date()) {
   const azureDay = Date.parse(usage.azureDay) > Date.parse(today) ? usage.azureDay : today;
   const azureMonth = Math.max(usage.azureMonth || 0, utcMonth(date));
   const now = date.getTime();
+  // Keep counting future attempts without adding hours to the rate-limit wait.
+  const recent = (times = []) => times.filter((t) => t > now - ONE_HOUR_MS).map((t) => Math.min(t, now));
   return {
-    // Keep counting future attempts without adding hours to the rate-limit wait.
-    gtxTimestamps: (usage.gtxTimestamps || []).filter((t) => t > now - ONE_HOUR_MS).map((t) => Math.min(t, now)),
+    gtxTimestamps: recent(usage.gtxTimestamps),
+    // The ones among them that translated what someone was typing.
+    gtxDrafts: recent(usage.gtxDrafts),
     gtxDay,
     gtxDaily: usage.gtxDay === gtxDay ? usage.gtxDaily || 0 : 0,
     officialDay,

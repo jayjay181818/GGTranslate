@@ -286,10 +286,11 @@ function engineStatus() {
   }]));
 }
 
-function record(engine, count, ms, error) {
+function record(engine, count, ms, error, failed = false) {
   stats[engine] = {
     requests: (stats[engine]?.requests || 0) + 1, count, ms, error,
-    at: Date.now()
+    // In a row. An answer or a new setting starts again from zero.
+    failures: failed ? (stats[engine]?.failures || 0) + 1 : 0, at: Date.now()
   };
   chrome.storage.session?.set({ engineStats: stats }).catch(() => {});
 }
@@ -340,7 +341,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ skipped: 'invalid' });
       return;
     }
-    enqueue({ text, source, game: readGame(request.game) }, { tabId: sender.tab.id, documentId: sender.documentId,
+    enqueue({ text, source, assume: request.assume === true ? source : '', game: readGame(request.game) }, { tabId: sender.tab.id, documentId: sender.documentId,
       rowId: request.id, channel: request.channel || '', sendResponse });
     return true;
   }

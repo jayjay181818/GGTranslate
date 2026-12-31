@@ -159,7 +159,7 @@ test('the API key goes in a header, and server errors stay out of chat', async (
   const [response] = await sendAll(world, background, ['안녕하세요']);
   assert.equal(background.requests[0].options.headers['X-Goog-Api-Key'], KEY);
   assert.ok(!background.requests[0].url.includes(KEY));
-  assert.equal(response.error, 'Google Cloud: request refused, check the API key');
+  assert.equal(response.error, 'Google Cloud: request refused, check the API key and billing');
   assert.equal(world.local.usage.officialDailyChars, 0);
 });
 
