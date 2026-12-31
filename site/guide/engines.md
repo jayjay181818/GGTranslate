@@ -31,7 +31,17 @@ Nothing goes to Google, Microsoft or DeepL until you agree. If you say no, those
 
 ## Use a second engine in busy chats
 
-Free Google has to wait between requests. **Busy chat backup** lets another engine in your list take messages during that wait. It’s off by default and only works when Free Google is first. If the backup is a paid service, this uses more of your allowance.
+Free Google has to wait between requests, and an engine on your computer can only do so much at once. **Busy chat backup** lets another engine in your list help:
+
+- After **Free Google**, it takes messages during the wait between requests.
+- After **offline packs**, the **on-device translator** or a **Local LLM**, it takes messages that would wait more than about four seconds. In quieter chat, everything stays with your first engine.
+
+It’s off until you choose one under **Engines**, and the backup has to come later in your list than the engine it helps.
+
+> [!IMPORTANT]
+> If the backup is an online service, those messages are sent online. A paid service also uses more of your allowance. To keep all chat on your computer, leave this off.
+
+The toolbar menu tells you when chat is faster than your engines.
 
 ## Test an engine
 

@@ -74,6 +74,7 @@ const chatPage = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;back
     // The header stays in view while scrolling, and would cover part of a picture.
     await page.addStyleTag({ content: 'header{position:static!important}' });
     await shot(page, 'languages', '#translation .panel:nth-of-type(2)');
+    await shot(page, 'settings-file', '#translation .panel:has(#save-file)', { pad: 12 });
     await tab('engines');
     await shot(page, 'engines', '#ranks', { pad: 12 });
     await engine('browser');
@@ -137,6 +138,19 @@ const chatPage = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;back
     await chat.fill('.ggtranslate-correction textarea', 'Wow, that last play was unreal');
     await shot(chat, 'correct', 'main');
     await chat.getByRole('button', { name: 'Cancel' }).click();
+    // French is one of the languages this reader knows, so the line stays as it is until they ask.
+    await chat.evaluate(() => {
+      const line = document.querySelector('.chat-line__message:last-child'), extra = line.cloneNode(true);
+      extra.dataset.aUser = 'petit_lapin';
+      extra.querySelector('.chat-author__display-name').textContent = 'petit_lapin';
+      extra.querySelector('.text-fragment').textContent = 'Bonne chance pour la finale ce soir !';
+      line.replaceWith(extra);
+    });
+    await chat.waitForTimeout(1500);
+    await chat.locator('.chat-line__message:last-child .text-fragment').hover();
+    await chat.waitForSelector('.ggtranslate-ask');
+    await shot(chat, 'ask', 'main');
+    await chat.mouse.move(0, 0);
 
     await worker.evaluate(() => chrome.storage.sync.set({ layout: 'below', languageBadge: true, composeEnabled: true, composeLanguage: 'ja' }));
     await chat.waitForFunction(() => document.querySelectorAll('.gg-below .gg-language').length > 3);

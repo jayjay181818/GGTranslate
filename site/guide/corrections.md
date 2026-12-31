@@ -24,7 +24,7 @@ Corrections are saved under **Channels & chat**, in **Chat dictionary**. You can
 こんばんは = good evening
 ```
 
-The whole message has to match, ignoring capital letters. The dictionary belongs to one language, so it pauses if you translate into another.
+The whole message has to match, ignoring capital letters. The dictionary belongs to one language, so it pauses if you translate into another. There’s room for well over a thousand short entries.
 
 ![The chat dictionary with its switch, language and list of custom translations](images/dictionary.webp)
 

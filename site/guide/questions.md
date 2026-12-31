@@ -35,13 +35,13 @@ That depends on the engine you choose. [On-device translation](on-device.md) and
 
 ## Which languages can it translate?
 
-You can translate into any of 45 languages, including Spanish, Portuguese, German, French, Japanese, Korean, Chinese and Russian. [Offline packs](offline-packs.md) only translate into English.
+You can translate into any of 45 languages, including Spanish, Portuguese, German, French, Japanese, Korean, Russian and both Simplified and Traditional Chinese. [Offline packs](offline-packs.md) only translate into English.
 
 GGTranslate’s own menus are in English, Spanish, Brazilian Portuguese, German, French, Japanese and Korean. They follow your browser’s language.
 
 ## Why wasn’t a message translated?
 
-It’s usually on purpose. Links, commands, emotes, single words and languages you read are skipped. [Find out about one message](problems.md#one-message-was-missed), or see [what to do when nothing is translated](problems.md#nothing-is-translated).
+It’s usually on purpose. Links, commands, emotes, single words and languages you read are skipped. You can [translate it with one click](chat.md#translate-a-message-that-was-missed), [find out why it was missed](problems.md#one-message-was-missed), or see [what to do when nothing is translated](problems.md#nothing-is-translated).
 
 ## Why is a translation wrong?
 

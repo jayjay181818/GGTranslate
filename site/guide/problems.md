@@ -7,19 +7,25 @@ Start with the GGTranslate icon in your toolbar. If it shows an exclamation mark
 
 1. Refresh the Twitch tab. This is needed after installing or updating.
 2. Click the GGTranslate icon and check the channel is on.
-3. Open **All settings** and check **Translate Twitch chat** is on.
+3. Check the switch at the top of that menu is on. The [keyboard shortcut](chat.md#turn-everything-off-for-a-moment) turns it off too.
 4. If it says **Needs your agreement**, answer the question at the top of **Engines**.
 5. Open **Usage & tests** and test your engine.
 
 ## One message was missed
 
-Open **Usage & tests**, then **Would this message translate?**, and paste it in. It tells you whether a filter skipped it. The text isn’t saved or sent anywhere.
+To see its translation, point at the message and [click the button at its end](chat.md#translate-a-message-that-was-missed).
+
+To find out why it was missed, open **Usage & tests**, then **Would this message translate?**, and paste it in. It tells you whether a filter skipped it. The text isn’t saved or sent anywhere.
 
 ![The message checker explaining that a French message was skipped because French is in Languages I read](images/checker.webp)
 
 ## Free Google is paused
 
 It reached a limit or Google blocked it. The toolbar panel shows when it’ll try again. For busy chats, add another engine below it, or put [one on your computer](engines.md) first.
+
+## Chat is too fast
+
+If the toolbar menu says chat is faster than your engines, some messages are skipped. Choose a [busy chat backup](engines.md#use-a-second-engine-in-busy-chats), or put a faster engine first.
 
 ## The language is wrong or missing
 

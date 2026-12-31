@@ -11,7 +11,7 @@ Offline packs translate 44 languages into English on your computer. They work in
 1. Set **Translate into** to **English**. Download packs before you turn on **Local only**, which blocks new downloads.
 2. Open **Engines**, then **Offline packs**. Search in English or in the language itself. Try “svenska”, “norsk”, “dansk”, “română”, “euskara” or “српски”. You can leave out accents.
 3. Press **Download** beside a language and keep settings open. If your browser asks, allow access to storage.googleapis.com, where Mozilla publishes the models. GGTranslate gives up that access after the download.
-4. Add **Offline packs** to your engine order, move it to the top and press **Save changes**. To block online fallback, turn on **Local only** under **Translation** and save.
+4. Press **Use Offline packs first**, which appears once you have a pack. To block online fallback, turn on **Local only** under **Translation** and save.
 
 ![Offline packs with search, an Installed only filter, download sizes and a Beta label on Azerbaijani](images/offline-packs.webp)
 

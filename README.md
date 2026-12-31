@@ -11,7 +11,7 @@
 - **Built for chat.** Knows common slang, skips languages you read, and tells your own AI model which game is on.
 - **Shown your way.** Beside or below each message, with or without the original, and with a flag for its language.
 - **Write back.** See what you type in another language, press Tab to use it and send it yourself. Off until you turn it on.
-- **Click to correct.** Fix a translation once and it stays fixed.
+- **Click to correct.** Fix a translation once and it stays fixed. If a message was missed, point at it and click to translate it.
 - **In your language.** Menus and settings are in English, Spanish, Brazilian Portuguese, German, French, Japanese and Korean. Chat can be translated into 45 languages.
 - **Careful with limits.** Usage caps on this device help you stay inside a free allowance.
 
@@ -20,7 +20,7 @@ The GG is gaming slang, as in “good game”.
 ## Install
 
 1. Open [GGTranslate in the Chrome Web Store](https://chromewebstore.google.com/detail/ggtranslate/kiohbbhbcbhlidgggckkekihlpccakgg?utm_source=github&utm_medium=referral&utm_campaign=readme) and choose **Add to Chrome**.
-2. Settings open by themselves. Choose whether chat can be sent online, then refresh your Twitch tabs.
+2. Settings open by themselves. Choose whether chat can be sent online and which languages you already read, then refresh your Twitch tabs.
 
 The store copy updates by itself. Google checks each update first, so the store can be a version behind the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest).
 
@@ -46,7 +46,7 @@ To update a ZIP copy, replace the files in the same folder, press reload on the 
 
 A new installation checks your browser. If it can translate on your computer, that comes first and Free Google covers languages you have not prepared. Otherwise Free Google is first. Nothing goes online until you agree. Turn on **Local only** to block every online engine.
 
-To use **Offline packs**, search for a language under **Engines → Offline packs**, choose **Download**, then add **Offline packs** to the engine order, move it to the top and save. Download the languages you want before turning on **Local only**.
+To use **Offline packs**, search for a language under **Engines → Offline packs**, choose **Download**, then press **Use Offline packs first**. Download the languages you want before turning on **Local only**.
 
 Bosnian, Croatian and Serbian share one download. Search **Beta** to find the experimental Azerbaijani and Norwegian Nynorsk packs.
 

@@ -19,6 +19,10 @@ Use an AI model you run yourself, in LM Studio, Ollama or anything else with an 
 
 For a [TranslateGemma](https://ollama.com/library/translategemma) model in Ollama, set **Prompt format** to **TranslateGemma**.
 
+## Keep up with a busy chat
+
+A model translates one message at a time, so a fast chat can leave it behind. If you don’t mind some messages going to another service, choose a [busy chat backup](engines.md#use-a-second-engine-in-busy-chats). It only takes messages that would wait too long.
+
 ## Use another computer
 
 1. On the other computer, allow connections from your network. In LM Studio, turn on **Serve on Local Network**.

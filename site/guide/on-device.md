@@ -8,7 +8,8 @@ Chrome has a translator built in. It’s private, has no request limit and works
 1. Open **Engines**, then **On-device translator**.
 2. Choose a language you often see in chat.
 3. Press **Prepare pack** and wait for the ready message. Your browser may download the pack.
-4. Repeat for other languages.
+4. If it isn’t your first engine yet, press **Use On-device translator first**.
+5. Repeat for other languages.
 
 ![The On-device translator settings with a language menu and a Prepare pack button](images/on-device.webp)
 
