@@ -596,7 +596,9 @@ async function downloadOffline(code) {
   // Ask first, while the browser still counts this as part of the click.
   const allowed = chrome.permissions.request(PACK_PERMISSION).catch(() => false);
   // The lock ends with this tab, so access can be given back even if someone closes it.
-  await navigator.locks.request(PACK_LOCK, () => downloadWith(allowed, code));
+  await navigator.locks.request(PACK_LOCK, { signal: AbortSignal.timeout(2000) }, () => downloadWith(allowed, code)).catch(() => {
+    byId('offline-status').textContent = t('Another settings tab is downloading a pack. Try again when it has finished.');
+  });
 }
 
 async function downloadWith(allowed, code) {
@@ -620,7 +622,9 @@ async function downloadWith(allowed, code) {
         if (ok && !offlineDownload) chrome.permissions.remove(PACK_PERMISSION).catch(() => {});
       });
     }
-    if (!granted || controller.signal.aborted) throw new Error('Not allowed');
+    // Local only may have been turned on meanwhile, and another tab may have given access back.
+    if (offlineBlocked()) controller.abort();
+    if (!granted || controller.signal.aborted || !await chrome.permissions.contains(PACK_PERMISSION)) throw new Error('Not allowed');
     offlineDownload.progress = t('Downloading · $1%', 0);
     packRows.get(code).info.textContent = offlineDownload.progress;
     status.textContent = t('Downloading $1. Keep this tab open.', name);
@@ -822,6 +826,7 @@ async function refreshPage() {
   if (!updated.length) return;
   const has = (...keys) => keys.some((key) => updated.includes(key));
   if (has('skippedLanguages')) tickSkipped();
+  if (has('savedOrder')) renderConsent();
   if (has('order', 'busyEngine', 'onlineAllowed', 'offlineOnly', 'localUrl')) {
     renderOrder(has('busyEngine') ? saved.busyEngine : undefined);
     if (has('order', 'busyEngine')) rememberShown(['order', 'busyEngine']);
@@ -871,7 +876,7 @@ function closeSettings() {
 const COMPANIES = { gtx: 'Google', official: 'Google', azure: 'Microsoft', deepl: 'DeepL' };
 function renderConsent() {
   // An answer counts at once, for the engines already saved as well as the ones being added.
-  const companies = [...new Set([...saved.order.split(','), ...order].map((engine) => COMPANIES[engine]).filter(Boolean))];
+  const companies = [...new Set([...savedOrder.split(','), ...order].map((engine) => COMPANIES[engine]).filter(Boolean))];
   const compact = onlineAllowed === false && !showAgreement;
   byId('consent').hidden = onlineAllowed === true || !companies.length || byId('offlineOnly').checked;
   byId('consent').classList.toggle('compact', compact);
@@ -884,6 +889,13 @@ function renderConsent() {
 }
 
 async function answerConsent(allowed) {
+  if (allowed) {
+    // Another tab may have added a service since this page named them.
+    const named = byId('consent-to').textContent;
+    await refreshPage();
+    renderConsent();
+    if (byId('consent-to').textContent !== named) return showStatus(t('The list of services has changed. Read it again before you answer.'), 'error');
+  }
   try {
     await chrome.storage.local.set({ onlineAllowed: allowed });
   } catch {
@@ -891,6 +903,7 @@ async function answerConsent(allowed) {
   }
   onlineAllowed = allowed;
   showAgreement = false;
+  showStatus('');
   renderOrder();
   preview();
   showNextStep();

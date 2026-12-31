@@ -452,5 +452,7 @@
   "set_up_local_llm": { "message": "Lokales LLM einrichten" },
   "lower_free_quota_used_up_or_the_api_key_was_refused": { "message": "kostenloses Kontingent aufgebraucht oder API-Schlüssel abgelehnt" },
   "lower_request_refused_check_the_api_key_and_billing": { "message": "Anfrage abgelehnt, API-Schlüssel und Abrechnung prüfen" },
-  "lower_request_refused_it_may_not_support_this_language": { "message": "Anfrage abgelehnt, diese Sprache wird vielleicht nicht unterstützt" }
+  "lower_request_refused_it_may_not_support_this_language": { "message": "Anfrage abgelehnt, diese Sprache wird vielleicht nicht unterstützt" },
+  "another_settings_tab_is_downloading_a_pack_try_again_when_it_has_finis": { "message": "Ein anderer Einstellungen-Tab lädt gerade ein Paket herunter. Versuche es noch einmal, wenn er fertig ist." },
+  "the_list_of_services_has_changed_read_it_again_before_you_answer": { "message": "Die Liste der Dienste hat sich geändert. Lies sie noch einmal, bevor du antwortest." }
 }

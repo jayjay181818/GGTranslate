@@ -143,6 +143,15 @@ async function check(name) {
     await welcome.click('#add-engine');
     for (const engine of ['Free Google', 'Google Cloud']) await welcome.getByRole('button', { name: 'Remove ' + engine }).click();
     assert.match(await welcome.textContent('#consent-to'), /^Google and Microsoft$/);
+    // A service saved in another tab meanwhile is named too, and an answer given just before that doesn't count.
+    await welcome.evaluate(() => { globalThis.keepRefresh = refreshPage; refreshPage = async () => {}; });
+    await welcome.evaluate(() => chrome.storage.sync.set({ priority4: 'deepl' }));
+    await welcome.evaluate(() => { refreshPage = keepRefresh; });
+    await welcome.click('#agree');
+    await welcome.waitForFunction(() => /DeepL/.test(document.querySelector('#consent-to').textContent));
+    assert.match(await welcome.textContent('#notice'), /list of services has changed/);
+    assert.equal(await welcome.evaluate(() => chrome.storage.local.get('onlineAllowed').then((s) => s.onlineAllowed)), false);
+    await welcome.evaluate(() => chrome.storage.sync.remove('priority4'));
     welcome.once('dialog', (dialog) => dialog.accept());
     await welcome.reload();
     await welcome.waitForFunction(() => !document.getElementById('options').disabled);

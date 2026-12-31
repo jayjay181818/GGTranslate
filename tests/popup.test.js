@@ -39,6 +39,7 @@ async function openSettings({ sync = {}, local = {}, ready = true, failWrite } =
   await context.loadForm();
   return {
     fields, sync, local, writes, order: vm.runInContext('order', context), refresh: async () => Array.from(await context.refreshForm()),
+    savedOrder: () => vm.runInContext('savedOrder', context),
     save: async () => {
       const form = context.readForm();
       await context.checkElsewhere(form.edited);
@@ -197,6 +198,15 @@ test('an open page shows changes from elsewhere, and keeps what is being edited'
   tab.fields.channels.value = 'one';
   await tab.save();
   assert.deepEqual(plain(tab.writes), [['sync', { color: '#112233' }]]);
+});
+
+test('the engines in use are known while another order is being edited', async () => {
+  const { sync, order, refresh, savedOrder } = await openSettings({ sync: { priority1: 'gtx', priority2: 'none' } });
+  order.push('local');
+  Object.assign(sync, { priority1: 'deepl' });
+  assert.deepEqual(await refresh(), ['savedOrder']);
+  assert.equal(savedOrder(), 'deepl');
+  assert.deepEqual(Array.from(order), ['gtx', 'local']);
 });
 
 test('a list that is too long is named before anything is saved', async () => {

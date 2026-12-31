@@ -196,3 +196,47 @@ test('each service gets a language code it knows', async () => {
     assert.equal(sent, code, `${engine} ${target}`);
   }
 });
+
+test('a new line never cuts short the wait before a second try', async () => {
+  const world = createWorld({ sync: order('official'), local: { googleApiKey: 'x'.repeat(39) } });
+  let calls = 0;
+  const worker = startBackground(world, () => calls++ ? {} : { status: 500 });
+  const first = worker.translate('하나');
+  await world.run(300);
+  const second = worker.translate('둘');
+  await world.run(10000);
+  assert.deepEqual(outcome([await first, await second]), { translated: 2 });
+  assert.deepEqual(worker.requests.map((r) => r.text), ['하나', '둘', '하나']);
+  assert.ok(worker.requests[2].at - worker.requests[0].at >= 4000);
+});
+
+test('the wait that is reported is for the first engine that comes back', async () => {
+  const world = createWorld({ sync: { ...order('gtx', 'official'), gtxDailyLimit: 1 }, local: { googleApiKey: 'x'.repeat(39) } });
+  const worker = startBackground(world, ({ engine }) => engine === 'official' ? { status: 429 } : {});
+  assert.equal((await settle(world, worker.translate('하나'))).engine, 'gtx');
+  const failed = await settle(world, worker.translate('둘'));
+  assert.match(failed.error, /Free Google: daily limit reached/);
+  assert.ok(failed.retryAt - world.now <= 5 * MINUTE, String(failed.retryAt - world.now));
+});
+
+test('a line whose language is known does not get the answer for one that was guessed', async () => {
+  const world = createWorld({ sync: order('official'), local: { googleApiKey: 'x'.repeat(39) } });
+  const worker = startBackground(world, () => ({}));
+  await settle(world, worker.translate('was ist das', 1, { source: 'de' }));
+  await settle(world, worker.translate('was ist das', 1, { source: 'de', assume: true }));
+  assert.deepEqual(worker.requests.map(({ options }) => JSON.parse(options.body).source), [undefined, 'de']);
+});
+
+test('a changed model starts without the failures of the last one, also after the worker restarts', async () => {
+  const world = createWorld({ sync: order('local') });
+  const slow = () => ({ delay: 1e9 });
+  let worker = startBackground(world, slow);
+  await settle(world, worker.translate('하나'));
+  assert.equal(world.session.engineStats.local.failures, 1);
+  await worker.set({ localModel: 'another' });
+  await world.run(100);
+  worker = startBackground(world, slow);
+  const sent = world.now;
+  await settle(world, worker.translate('둘'));
+  assert.ok(world.now - sent >= 60000, String(world.now - sent));
+});

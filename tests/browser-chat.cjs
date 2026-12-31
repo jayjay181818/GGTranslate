@@ -228,6 +228,10 @@ async function typing(chat, { sent, sync, pause, name }) {
   await chat.keyboard.press('Tab');
   await chat.waitForFunction(() => editor.text === 'Result thatwasgreat PogChamp');
   assert.match(await note(), /Press Enter to send/);
+  // Once the text is changed, there is nothing to go back to.
+  await pause(300);
+  await chat.keyboard.type('!');
+  await chat.waitForFunction(() => document.querySelectorAll('.gg-undo')[1].hidden);
   await clear();
   const emotesOnly = sent.length;
   await chat.keyboard.type('Kappa PogChamp ');
@@ -284,7 +288,13 @@ async function typing(chat, { sent, sync, pause, name }) {
   assert.equal(sent.length, closed);
   await clear();
 
-  // Text that an input method is still composing isn't finished.
+  // Text that an input method is still composing isn't finished, and what came before it isn't either.
+  await chat.keyboard.type('almost do');
+  await pause(200);
+  await input.evaluate((node) => node.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })));
+  await pause(1100);
+  assert.equal(sent.length, closed, 'a draft was sent while composing');
+  await clear();
   await input.evaluate((node) => {
     node.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
     editor.text = 'kono haishin';

@@ -275,3 +275,17 @@ test('new and extended legacy prompt templates follow non-English targets', asyn
     if (localPrompt.includes('Keep')) assert.match(prompt, /Keep names/);
   }
 });
+
+test('an engine that keeps refusing does not get the same messages again and again', async () => {
+  const world = createWorld({ sync: { priority1: 'official', priority2: 'none' }, local: { googleApiKey: 'x'.repeat(39) } });
+  const worker = startBackground(world, () => ({ status: 403 }));
+  const page = chat(world, worker);
+  page.add(['こんばんは']);
+  await world.run(3 * 3600000);
+  assert.equal(worker.requests.length, 3);
+  assert.equal(page.notices.length, 1);
+  // Another message in the same row is a new one.
+  page.add(['またね、みんな']);
+  await world.run(3600000);
+  assert.equal(worker.requests.filter(({ text }) => [text].flat().includes('こんばんは')).length, 3);
+});

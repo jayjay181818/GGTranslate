@@ -39,6 +39,8 @@ function showField(key, value) {
 // toolbar or another computer can change settings while this page is open.
 let saved = {};
 let shown = {};
+// The engines in use right now, also while a different order is being edited here.
+let savedOrder = '';
 
 async function readSaved() {
   const [local, sync] = await Promise.all([chrome.storage.local.get(LOCAL_FIELDS), chrome.storage.sync.get(Object.keys(DEFAULTS))]);
@@ -81,6 +83,7 @@ async function loadForm() {
   if (!await chrome.runtime.sendMessage({ type: 'settings_ready' })) throw new Error('Storage unavailable');
   const { values, answer } = await readSaved();
   onlineAllowed = answer;
+  savedOrder = values.order;
   showSaved(Object.keys(values), values);
   rememberShown();
 }
@@ -93,6 +96,10 @@ async function refreshForm() {
   const updated = Object.keys(values).filter((key) => values[key] !== saved[key] && !held.has(key));
   showSaved(updated, values);
   rememberShown(updated);
+  if (values.order !== savedOrder) {
+    savedOrder = values.order;
+    updated.push('savedOrder');
+  }
   if (answer !== onlineAllowed) {
     onlineAllowed = answer;
     updated.push('onlineAllowed');
@@ -176,6 +183,7 @@ async function storeForm({ settings, local, edited }) {
     throw new Error((guardSaved ? t('Local only is on. Other changes were not saved.') : t('Not saved.')) + ' ' + reason);
   }
   const values = { ...settings, ...local, order: order.join() };
+  if (edited.includes('order')) savedOrder = values.order;
   showSaved(edited, values);
   rememberShown(edited);
 }

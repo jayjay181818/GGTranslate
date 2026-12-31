@@ -29,6 +29,10 @@ const pending = new Map();
 let failed = new WeakMap();
 // Lines that already had a second try after the extension's worker went away.
 const lost = new WeakSet();
+// How often each line was tried again after an outage. An engine that keeps refusing, such as
+// one with a wrong key, must not get the same chat over and over.
+const retried = new WeakMap();
+const MAX_RETRIES = 2;
 let retryTimer, retryTime;
 let noticeRoute;
 let rendered = new WeakMap();
@@ -239,7 +243,7 @@ function retryFailed(time) {
     retryTimer = undefined;
     if (!chrome.runtime?.id) return stop();
     chrome.runtime.sendMessage({ type: 'check_routes' }, () => void chrome.runtime.lastError);
-    recoverRows(null);
+    recoverRows(null, false, true);
   }, time - now + 500);
 }
 
@@ -360,10 +364,16 @@ function applyDictionary() {
   if (active()) scan(rows);
 }
 
-function recoverRows(token, skipped = false) {
+function recoverRows(token, skipped = false, automatic = false) {
   if (!chatContainer) return;
   const rows = [...new Set([...chatContainer.querySelectorAll(adapter.line)].map(canonical))].slice(-CATCH_UP);
   for (const node of rows) {
+    const text = seen.get(node);
+    const times = retried.get(node)?.text === text ? retried.get(node).times : 0;
+    if (automatic && failed.has(node)) {
+      if (times >= MAX_RETRIES) continue;
+      retried.set(node, { text, times: times + 1 });
+    }
     // Avoid retrying a fresh failure that arrived during the save debounce.
     if ((failed.has(node) && failed.get(node) !== token) || (skipped && !rendered.has(node) && !pending.has(node))) seen.delete(node);
   }
