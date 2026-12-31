@@ -251,8 +251,6 @@
   "1_unavailable": { "message": "$1 · sem suporte aqui" },
   "all_engines_selected": { "message": "Todos os tradutores já escolhidos" },
   "off": { "message": "Desativado" },
-  "put_free_google_first_and_add_another_engine_to_use_this_option": { "message": "Coloque o Google gratuito em primeiro lugar e adicione outro tradutor para usar esta opção." },
-  "on_this_device_send_messages_to_the_chosen_engine_between_free_google_": { "message": "Neste dispositivo, envia mensagens ao tradutor escolhido entre as solicitações do Google gratuito quando ele deve responder antes. Isso pode gastar cota paga. O modo Só local e os limites continuam valendo." },
   "1_off": { "message": "$1 (desativado)" },
   "1_needs_your_agreement": { "message": "$1 (falta a sua autorização)" },
   "1_needs_key": { "message": "$1 (falta a chave)" },
@@ -483,5 +481,7 @@
   "change": { "message": "Alterar" },
   "not_set": { "message": "Não definido" },
   "translation_is_on": { "message": "A tradução está ativada." },
-  "shortcut_1": { "message": "Atalho: $1" }
+  "shortcut_1": { "message": "Atalho: $1" },
+  "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "Para usar, adicione outro tradutor depois do “Google gratuito” ou de um que funcione neste dispositivo." },
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Com o chat movimentado, mensagens que esperariam demais por um tradutor anterior vão para este. Se for um serviço online, elas são enviadas pela internet e podem gastar cota paga. “Só local” e os limites continuam valendo. Esta escolha fica neste dispositivo." }
 }

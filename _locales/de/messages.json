@@ -251,8 +251,6 @@
   "1_unavailable": { "message": "$1 · nicht verfügbar" },
   "all_engines_selected": { "message": "Alle Übersetzer ausgewählt" },
   "off": { "message": "Aus" },
-  "put_free_google_first_and_add_another_engine_to_use_this_option": { "message": "Setz „Google gratis“ an die erste Stelle und füge einen weiteren Übersetzer hinzu, um diese Option zu nutzen." },
-  "on_this_device_send_messages_to_the_chosen_engine_between_free_google_": { "message": "Auf diesem Gerät gehen Nachrichten zwischen den Anfragen an „Google gratis“ an den gewählten Übersetzer, wenn er wahrscheinlich schneller antwortet. Das kann bezahltes Kontingent verbrauchen. „Nur lokal“ und Limits gelten weiterhin." },
   "1_off": { "message": "$1 (aus)" },
   "1_needs_your_agreement": { "message": "$1 (Zustimmung fehlt)" },
   "1_needs_key": { "message": "$1 (Schlüssel fehlt)" },
@@ -483,5 +481,7 @@
   "change": { "message": "Ändern" },
   "not_set": { "message": "Nicht festgelegt" },
   "translation_is_on": { "message": "Die Übersetzung ist an." },
-  "shortcut_1": { "message": "Tastenkürzel: $1" }
+  "shortcut_1": { "message": "Tastenkürzel: $1" },
+  "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "Füge dafür hinter „Google gratis“ oder einem Übersetzer auf diesem Gerät einen weiteren hinzu." },
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Wenn viel los ist, gehen Nachrichten, die zu lange auf einen früheren Übersetzer warten müssten, an diesen. Ist es ein Online-Dienst, werden sie online gesendet und können bezahltes Kontingent verbrauchen. „Nur lokal“ und Limits gelten weiter. Diese Auswahl bleibt auf diesem Gerät." }
 }

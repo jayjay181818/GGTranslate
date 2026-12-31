@@ -39,6 +39,11 @@ const CASUAL_PROMPT = 'You translate live Twitch chat from gaming streams into {
 const PLAIN_PROMPT = 'You are a professional translator. Translate the following text to {target}. Return only the translated text, no explanations.';
 const LEGACY_PROMPT = PLAIN_PROMPT.replace('{target}', 'English');
 
+// A busy chat backup only helps after an engine that messages can have to wait for: Free Google
+// has to space its requests, and one on this device takes as long as the computer needs.
+const canWait = (engine) => engine === 'gtx' || DEVICE_ENGINES.has(engine);
+const backupFits = (order, backup) => order.slice(0, Math.max(0, order.indexOf(backup))).some(canWait);
+
 function engineOrder(settings) {
   return [...new Set(ENGINE_SLOTS.map((slot) => settings[slot]))].filter((engine) => Object.hasOwn(ENGINE_NAMES, engine));
 }

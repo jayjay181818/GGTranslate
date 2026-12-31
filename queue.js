@@ -88,11 +88,12 @@ const stuck = (engine) => [...runs].some((run) => run.stuck && run.engine === en
 const unsure = (engine) => stuck(engine) || (!PROVIDERS[engine].batch && stats[engine]?.failures > 0);
 const hasSpare = (job) => job.remaining.slice(1).some((engine) => !jobProblem(engine, job));
 
-// Would this line end up with an engine that takes one at a time?
-function goesAlone(job, order) {
+// Would this line end up with an engine that takes one at a time? A backup that takes many at once
+// can keep up with more.
+function goesAlone(job, order, backup) {
   const ready = order.filter((engine) => !jobProblem(engine, job, 1));
   const next = ready.find((engine) => !unsure(engine)) || ready[0];
-  return next && !PROVIDERS[next].batch;
+  return next && !PROVIDERS[next].batch && !(PROVIDERS[backup]?.batch && ready.includes(backup));
 }
 
 function trimQueue() {
@@ -101,7 +102,7 @@ function trimQueue() {
   const waiting = requestQueue.filter((job) => !job.retry);
   const order = settings ? engineOrder(settings) : [];
   // One prepared language must not shorten the queue for all the others.
-  const single = waiting.filter((job) => goesAlone(job, order));
+  const single = waiting.filter((job) => goesAlone(job, order, device?.busyEngine));
   const drop = (jobs) => {
     const index = jobs.findIndex((job) => !urgent(job));
     const oldest = jobs[index < 0 ? jobs.length - 1 : index];
@@ -197,16 +198,46 @@ function reportProblem(job) {
   updateBadge();
 }
 
-// This opt-in only covers the spacing between Free Google requests. Quotas,
-// missing keys, Local only and failed requests still follow normal priority.
-// Skip a backup that is busy, or was slower last time than simply waiting.
+// Messages wait this long for an engine on this device before a busy chat backup takes them.
+const BUSY_WAIT_MS = 4000;
+const BUSY_CHECK_MS = 1000;
+const runOf = (engine) => [...runs].find((run) => run.engine === engine && !run.jobs[0].test);
+
+// How long until an engine gets to this line, going by its last answer and the lines before this one.
+function expectedWait(engine, job) {
+  if (engine === 'gtx') return gtxDelay();
+  const { ms = 0, count: lines = 1 } = stats[engine] || {};
+  const each = ms / Math.max(1, lines);
+  const run = runOf(engine);
+  // A request that takes longer than the last one can be expected to go on for a while.
+  const left = run ? Math.abs(each * run.jobs.length - (Date.now() - run.startedAt)) : 0;
+  const ahead = requestQueue.slice(0, requestQueue.indexOf(job)).filter((other) => (other.retry ? other.remaining?.[0] : other.first) === engine);
+  return left + each * ahead.length;
+}
+
+// This opt-in only covers waiting for an engine that works. Quotas, missing keys, Local only and
+// failed requests still follow normal priority. Skip a backup that is busy, or was slower last
+// time than simply waiting.
 function busyBackup(job, order) {
   const backup = device.busyEngine;
-  const delay = gtxDelay();
-  return !urgent(job) && order[0] === 'gtx' && order.indexOf(backup) > 0 && delay > 0 &&
-    !findProblem('gtx', job.text.length) && !jobProblem(backup, job) &&
-    ![...runs].some((run) => run.engine === backup) && (stats[backup]?.ms || 0) < delay ? backup : null;
+  if (urgent(job) || !backupFits(order, backup)) return null;
+  const first = job.first = order.find((engine) => !jobProblem(engine, job) && !stuck(engine));
+  if (!canWait(first) || order.indexOf(first) >= order.indexOf(backup) || jobProblem(backup, job) || runOf(backup)) return null;
+  const wait = expectedWait(first, job);
+  const sooner = (stats[backup]?.ms || 0) + (backup === 'gtx' ? gtxDelay() : 0) < wait;
+  const tooLong = first === 'gtx' ? wait > 0 : Date.now() - job.queuedAt + wait > BUSY_WAIT_MS;
+  return sooner && tooLong ? backup : null;
 }
+
+// An engine on this device that has a backup must not hold up the lines that go there instead.
+function sharing() {
+  const order = engineOrder(settings);
+  return backupFits(order, device.busyEngine) && order.slice(0, order.indexOf(device.busyEngine)).some((engine) => DEVICE_ENGINES.has(engine));
+}
+
+// Then each engine on this device gets one request at a time, and so do all online ones together,
+// because what they may use is counted in one place.
+const occupied = (engine, job) => isOnline(engine) ? [...runs].some((run) => isOnline(run.engine)) : !job.test && runOf(engine);
 
 function nextEngine(job) {
   // Time spent in a provider can exceed the queue age limit. In that case
@@ -306,6 +337,7 @@ function slotDelay(job) {
 function delayFor(engine, job) {
   // perform() wakes the queue as soon as a stuck engine answers or gives up.
   if (!job.test && stuck(engine)) return MAX_WAIT_MS;
+  if (sharing() && occupied(engine, job)) return BUSY_CHECK_MS;
   return Math.max(engine === 'gtx' ? slotDelay(job) : 0, job.again ? Math.min(RETRY_MS, job.again - Date.now()) : 0);
 }
 
@@ -325,7 +357,7 @@ function nextRun() {
     if (!engine) continue;
     // After a failure, one line finds out whether the engine is back. The rest don't wait for it.
     const trial = !job.test && unsure(engine) && hasSpare(job);
-    const beside = DEVICE_ENGINES.has(engine) && Boolean(job.test || job.backup === engine || trial);
+    const beside = sharing() || (DEVICE_ENGINES.has(engine) && Boolean(job.test || job.backup === engine || trial));
     return { engine, beside, stuck: trial, jobs: collect(engine, job), controller: new AbortController() };
   }
   return { wait };
@@ -406,6 +438,7 @@ async function dispatch({ engine, jobs, controller: { signal } }) {
 }
 
 async function perform(run) {
+  run.startedAt = Date.now();
   runs.add(run);
   try {
     await dispatch(run);
@@ -438,6 +471,7 @@ async function answered(run, work) {
   const slow = new Promise((resolve) => {
     timer = setTimeout(() => {
       run.beside = run.stuck = true;
+      wake?.();
       resolve();
     }, SLOW_MS);
   });
@@ -463,7 +497,9 @@ async function processQueue() {
       const run = nextRun();
       if (run.jobs) {
         const work = perform(run);
-        if (!run.beside) await (PROVIDERS[run.engine].batch ? work : answered(run, work));
+        const alone = !PROVIDERS[run.engine].batch;
+        if (!run.beside) await (alone ? answered(run, work) : work);
+        else if (alone && !run.jobs[0].test && sharing()) answered(run, work);
       } else if (requestQueue.length) await waitForSlot(run.wait);
     }
   } finally {

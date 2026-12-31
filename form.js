@@ -61,7 +61,7 @@ async function readSaved() {
   return { values, answer: local.onlineAllowed };
 }
 
-const usableBackup = () => order[0] === 'gtx' && order.indexOf(byId('busyEngine').value) > 0 ? byId('busyEngine').value : '';
+const usableBackup = () => backupFits(order, byId('busyEngine').value) ? byId('busyEngine').value : '';
 function formValues() {
   return { ...Object.fromEntries(Object.keys(FORM_DEFAULTS).map((key) => [key, fieldValue(key)])), busyEngine: usableBackup(), order: order.join() };
 }

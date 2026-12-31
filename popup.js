@@ -148,16 +148,14 @@ function renderOrder(backup = byId('busyEngine').value) {
   byId('add-engine').disabled = !select.value || select.selectedOptions[0]?.disabled;
   const busy = byId('busyEngine');
   busy.replaceChildren(new Option(t('Off'), ''));
-  if (order[0] === 'gtx') {
-    for (const engine of order.slice(1)) {
-      if (!unavailable(engine)) busy.add(new Option(ENGINE_NAMES[engine], engine));
-    }
+  for (const engine of order) {
+    if (backupFits(order, engine) && !unavailable(engine)) busy.add(new Option(ENGINE_NAMES[engine], engine));
   }
   busy.disabled = busy.options.length === 1;
   busy.value = [...busy.options].some((opt) => opt.value === backup) ? backup : '';
   byId('busy-help').textContent = busy.disabled ?
-    t('Put Free Google first and add another engine to use this option.') :
-    t('On this device, send messages to the chosen engine between Free Google requests when it is likely to answer sooner. This can use paid quota. Local only and limits still apply.');
+    t('To use this, add another engine after Free Google or after one that works on this device.') :
+    t('In busy chat, messages that would wait too long for an earlier engine go to this one. If it’s an online service, they are sent online and can use paid quota. Local only and limits still apply. This choice stays on this device.');
 }
 
 // What an engine still needs before it can translate, or nothing.

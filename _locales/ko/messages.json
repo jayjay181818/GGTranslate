@@ -251,8 +251,6 @@
   "1_unavailable": { "message": "$1 · 사용 불가" },
   "all_engines_selected": { "message": "모든 엔진이 추가됨" },
   "off": { "message": "꺼짐" },
-  "put_free_google_first_and_add_another_engine_to_use_this_option": { "message": "이 옵션을 쓰려면 무료 Google을 맨 위에 두고 다른 엔진을 추가하세요." },
-  "on_this_device_send_messages_to_the_chosen_engine_between_free_google_": { "message": "선택한 엔진이 더 빨리 답할 것 같으면 무료 Google 요청 사이에 메시지를 그 엔진으로 보내요. 이 기기에만 적용되고, 유료 사용량을 쓸 수 있어요. ‘로컬 전용’과 한도는 그대로 적용돼요." },
   "1_off": { "message": "$1 (꺼짐)" },
   "1_needs_your_agreement": { "message": "$1 (동의 필요)" },
   "1_needs_key": { "message": "$1 (키 필요)" },
@@ -483,5 +481,7 @@
   "change": { "message": "변경" },
   "not_set": { "message": "설정 안 됨" },
   "translation_is_on": { "message": "번역이 켜져 있어요." },
-  "shortcut_1": { "message": "단축키: $1" }
+  "shortcut_1": { "message": "단축키: $1" },
+  "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "사용하려면 ‘무료 Google’이나 이 기기에서 작동하는 엔진 뒤에 다른 엔진을 추가하세요." },
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "채팅이 몰릴 때 앞선 엔진을 너무 오래 기다려야 하는 메시지는 이 엔진으로 보내요. 온라인 서비스라면 메시지가 온라인으로 전송되고 유료 사용량을 쓸 수 있어요. ‘로컬 전용’과 한도는 그대로 적용돼요. 이 선택은 이 기기에만 저장돼요." }
 }

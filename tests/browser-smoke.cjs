@@ -486,7 +486,7 @@ async function check(name) {
     await quick.waitForFunction(async () => !(await chrome.storage.sync.get('sourceHints')).sourceHints?.fixture);
     await saved();
     await quick.click('#targetLanguage-button');
-    assert.equal(await quick.locator('.gg-languages [role=option]').count(), 45);
+    assert.equal(await quick.locator('.gg-languages [role=option]').count(), 46);
     await screenshot(quick, 'languages');
     // Every search result can be reached with the arrow keys, in both columns.
     await quick.getByRole('combobox', { name: 'Search languages' }).fill('g');

@@ -251,8 +251,6 @@
   "1_unavailable": { "message": "$1 · 利用不可" },
   "all_engines_selected": { "message": "すべてのエンジンを選択済み" },
   "off": { "message": "オフ" },
-  "put_free_google_first_and_add_another_engine_to_use_this_option": { "message": "この機能を使うには、Google無料版を一番上にして、別のエンジンを追加してください。" },
-  "on_this_device_send_messages_to_the_chosen_engine_between_free_google_": { "message": "このデバイスで、選んだエンジンのほうが早く応答できそうなときに、Google無料版のリクエストの合間のメッセージをそのエンジンに送ります。有料の利用枠を消費することがあります。「ローカルのみ」と上限は引き続き適用されます。" },
   "1_off": { "message": "$1（オフ）" },
   "1_needs_your_agreement": { "message": "$1（同意が必要）" },
   "1_needs_key": { "message": "$1（キーが必要）" },
@@ -483,5 +481,7 @@
   "change": { "message": "変更" },
   "not_set": { "message": "未設定" },
   "translation_is_on": { "message": "翻訳はオンです。" },
-  "shortcut_1": { "message": "ショートカット：$1" }
+  "shortcut_1": { "message": "ショートカット：$1" },
+  "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "使うには、「Google無料版」かこのデバイスで動くエンジンの後に、別のエンジンを追加してください。" },
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "チャットが混雑して、前のエンジンを長く待つことになるメッセージは、このエンジンに送られます。オンラインサービスの場合はオンラインで送信され、有料の利用枠を使うことがあります。「ローカルのみ」と上限は引き続き適用されます。この選択はこのデバイスだけに保存されます。" }
 }

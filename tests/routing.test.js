@@ -91,6 +91,96 @@ test('a slow local backup runs beside Free Google and is skipped once waiting wo
   assert.ok(answers.filter((r) => r.engine === 'gtx').every((r) => r.took <= 5200));
 });
 
+// A Local LLM first and an online backup, with what each took and when.
+async function busyChat({ order = ['local', 'gtx'], busyEngine = 'gtx', lines, every, took = { local: 2000 }, ...options }) {
+  const { world, worker } = start({
+    sync: { ...Object.fromEntries([0, 1, 2, 3].map((i) => ['priority' + (i + 1), order[i] || 'none'])), ...options.sync },
+    local: { busyEngine, googleApiKey: KEY, ...options.local },
+    respond: options.respond || (({ engine }) => ({ delay: took[engine] ?? 100 }))
+  });
+  const pending = [];
+  for (let i = 0; i < lines; i++) {
+    pending.push(worker.translate('안녕 ' + i));
+    if (every) await world.run(every);
+  }
+  const answers = await settle(world, Promise.all(pending));
+  return { world, worker, answers, engines: answers.map((answer) => answer.engine || answer.skipped || answer.error) };
+}
+
+test('a busy chat backup takes the lines that a local engine would keep waiting', async () => {
+  const { answers, engines, worker } = await busyChat({ lines: 60, every: 500 });
+  assert.ok(answers.every((answer) => answer.success), String(engines));
+  const local = answers.filter((answer) => answer.engine === 'local');
+  // Two seconds each for half a minute, so the computer never stops working.
+  assert.ok(local.length >= 14, String(local.length));
+  assert.ok(answers.every((answer) => answer.took <= 7500), String(answers.map((answer) => answer.took)));
+  // The rest shares a few requests.
+  assert.ok(worker.requests.filter(({ engine }) => engine === 'gtx').length <= 8);
+  // Without it, a local engine that can't keep up leaves lines out.
+  const alone = await busyChat({ lines: 60, every: 500, busyEngine: '' });
+  assert.ok(alone.engines.includes('overflow'));
+  assert.equal(alone.engines.includes('gtx'), false);
+});
+
+test('a busy chat backup gets nothing while an engine on this device keeps up', async () => {
+  for (const [lines, every, took] of [[30, 2500, 2000], [12, 700, 400], [2, 0, 2000]]) {
+    const { engines } = await busyChat({ lines, every, took: { local: took } });
+    assert.deepEqual([...new Set(engines)], ['local'], `${lines} lines, one every ${every} ms, ${took} ms each`);
+  }
+  // Being the backup changes nothing for an engine that comes first, or that isn't in use.
+  assert.deepEqual([...new Set((await busyChat({ lines: 8, every: 500, busyEngine: 'local' })).engines)], ['local']);
+  assert.equal((await busyChat({ lines: 20, every: 200, busyEngine: 'azure' })).engines.includes('azure'), false);
+});
+
+test('a busy chat backup stays behind Local only, the answer about going online and its own limits', async () => {
+  for (const [local, sync] of [[{ offlineOnly: true }], [{ onlineAllowed: false }], [{}, { gtxHourlyLimit: 0 }]]) {
+    const { engines, worker } = await busyChat({ lines: 30, every: 300, local, sync });
+    assert.equal(engines.includes('gtx'), false);
+    assert.ok(worker.requests.every(({ engine }) => engine === 'local'));
+  }
+  // A paid backup stops at its cap, and the count is right to the character.
+  const { world, answers, worker } = await busyChat({ order: ['local', 'official'], busyEngine: 'official', lines: 40, every: 200, sync: { officialDailyLimit: 60 } });
+  const spent = worker.requests.filter(({ engine }) => engine === 'official').flatMap(({ text }) => [text].flat()).join('').length;
+  assert.ok(spent > 0 && spent <= 60, String(spent));
+  assert.equal(world.local.usage.officialDailyChars, spent);
+  assert.ok(answers.some((answer) => answer.engine === 'local'));
+});
+
+test('beside a busy local engine, online requests still go one at a time', async () => {
+  let now = 0, most = 0;
+  const { world, worker } = start({
+    sync: { priority1: 'local', priority2: 'official', priority3: 'gtx', gtxRpm: 60 }, local: { busyEngine: 'official', googleApiKey: KEY },
+    respond: ({ engine }) => {
+      if (engine === 'local') return { delay: 3000 };
+      most = Math.max(most, ++now);
+      world.setTimeout(() => { now--; }, 1500);
+      return { delay: 1500 };
+    }
+  });
+  const pending = [];
+  for (let i = 0; i < 40; i++) {
+    pending.push(worker.translate('안녕 ' + i));
+    if (i % 10 === 5) pending.push(worker.send({ type: 'engine_test', engine: 'gtx', source: 'ko' }));
+    await world.run(300);
+  }
+  const answers = await settle(world, Promise.all(pending));
+  assert.equal(most, 1);
+  assert.ok(answers.every((answer) => answer.success || answer.skipped || answer.error));
+  assert.ok(answers.filter((answer) => answer.success).length > 35);
+});
+
+test('a local engine that hangs or fails leaves chat to its backup', async () => {
+  const hung = await busyChat({ lines: 30, every: 1000, took: { local: 10 * 60000 } });
+  assert.ok(hung.engines.filter((engine) => engine === 'gtx').length >= 28, String(hung.engines));
+  // Only the line that started it waits until the server is given up on.
+  assert.ok(hung.answers.slice(1).every((answer) => answer.took < 8000), String(hung.answers.map((answer) => answer.took)));
+  const down = await busyChat({ lines: 10, every: 1000, respond: ({ engine }) => engine === 'local' ? { status: 500 } : {} });
+  assert.deepEqual([...new Set(down.engines)], ['gtx']);
+  // And the other way round: a backup that fails gives its lines back.
+  const back = await busyChat({ order: ['local', 'official'], busyEngine: 'official', lines: 20, every: 500, took: {}, respond: ({ engine }) => engine === 'official' ? { status: 500 } : { delay: 1500 } });
+  assert.ok(back.engines.filter((engine) => engine === 'local').length >= 12, String(back.engines));
+});
+
 test('testing a slow local engine does not hold up chat', async () => {
   const { world, worker } = start({ sync: { priority2: 'local' }, respond: ({ engine }) => ({ delay: engine === 'local' ? 30000 : 100 }) });
   const check = worker.send({ type: 'engine_test', engine: 'local', source: 'ko' });

@@ -251,8 +251,6 @@
   "1_unavailable": { "message": "$1 · indisponible" },
   "all_engines_selected": { "message": "Tous les moteurs sont choisis" },
   "off": { "message": "Désactivé" },
-  "put_free_google_first_and_add_another_engine_to_use_this_option": { "message": "Pour utiliser cette option, placez Google gratuit en premier et ajoutez un autre moteur." },
-  "on_this_device_send_messages_to_the_chosen_engine_between_free_google_": { "message": "Sur cet appareil, envoie des messages au moteur choisi entre les requêtes à Google gratuit, quand il a des chances de répondre plus vite. Cela peut consommer un quota payant. « Local uniquement » et les limites s’appliquent toujours." },
   "1_off": { "message": "$1 (désactivé)" },
   "1_needs_your_agreement": { "message": "$1 (accord nécessaire)" },
   "1_needs_key": { "message": "$1 (clé nécessaire)" },
@@ -483,5 +481,7 @@
   "change": { "message": "Modifier" },
   "not_set": { "message": "Non défini" },
   "translation_is_on": { "message": "La traduction est activée." },
-  "shortcut_1": { "message": "Raccourci : $1" }
+  "shortcut_1": { "message": "Raccourci : $1" },
+  "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "Pour l’utiliser, ajoutez un autre moteur après « Google gratuit » ou après un moteur qui fonctionne sur cet appareil." },
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Quand le chat s’emballe, les messages qui attendraient trop longtemps un moteur précédent passent à celui-ci. Si c’est un service en ligne, ils sont envoyés en ligne et peuvent utiliser un quota payant. « Local uniquement » et les limites s’appliquent toujours. Ce choix reste sur cet appareil." }
 }
