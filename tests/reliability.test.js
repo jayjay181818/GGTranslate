@@ -299,6 +299,19 @@ test('a notice stays while nothing can translate at all, and fades when waiting 
   }
 });
 
+test('while nothing can translate at all, one notice gives the reason, whatever is wrong with each line', async () => {
+  const world = createWorld({ sync: { priority1: 'browser', priority2: 'none' }, local: { browserPairs: [] } });
+  world.model = async () => ({});
+  const page = chat(world, startBackground(world, () => ({})));
+  // Nothing here can tell which language the first line is in.
+  for (const text of ['mira esto', 'こんばんは', '안녕 여러분']) {
+    page.add([text]);
+    await world.run(1000);
+  }
+  assert.equal(page.notices.length, 1);
+  assert.match(page.notices[0], /prepare a language in settings/);
+});
+
 test('a line that was never looked at does not stop failed ones from being tried again', async () => {
   const world = createWorld();
   let blocked = true;

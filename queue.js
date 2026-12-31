@@ -180,18 +180,20 @@ function dictionaryResponse(job, respond) {
 }
 
 function reportProblem(job) {
-  const shown = mainProblem(job.problems);
-  const message = shown ? `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` : t('No translation engine selected');
-  const engine = shown?.engine;
-  const pauseEnd = pausedUntil[engine] > Date.now() ? pausedUntil[engine] : undefined;
   // The first engine to come back can translate again, whichever problem is shown.
   const times = job.problems.map((problem) => problem.retryAt || (pausedUntil[problem.engine] > Date.now() ? pausedUntil[problem.engine] :
     problem.brief && Date.now() + BRIEF_RESTS[1])).filter(Boolean);
   const retryAt = times.length ? Math.min(...times) : undefined;
+  // While no engine can translate anything, that is the reason, and not what is special about this line.
+  const blocked = !job.test && !retryAt && routeStatus().state === 'blocked';
+  const shown = mainProblem(blocked ? engineOrder(settings).map((engine) => ({ engine, ...findProblem(engine, 1) })) : job.problems);
+  const message = shown ? `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` : t('No translation engine selected');
+  const engine = shown?.engine;
+  const pauseEnd = pausedUntil[engine] > Date.now() ? pausedUntil[engine] : undefined;
   // A countdown changes on every minute tick, but represents the same outage.
   const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.retryAt ? 'limit' : shown.reason) : 'setup';
   if (!job.test) count('failed', job.waiters.length);
-  finish(job, { success: false, error: message, issue, retryAt, routeToken, ...(!retryAt && routeStatus().state === 'blocked' && { blocked: true }) });
+  finish(job, { success: false, error: message, issue, retryAt, routeToken, ...(blocked && { blocked }) });
   updateBadge();
 }
 

@@ -219,6 +219,8 @@ async function check(name) {
     await notice.waitFor();
     await chat.screenshot({ path: path.join(output, `${name}-chat-notice.png`) });
     assert.equal(await notice.evaluate((node) => { node.querySelector('.gg-open').click(); return document.contains(node); }), true, 'the page itself could open settings');
+    // A new installation opens settings by itself. This looks at the tab that the notice opens.
+    for (const page of context.pages()) if (page !== chat) await page.close();
     const [settings] = await Promise.all([context.waitForEvent('page'), notice.getByText('Check settings').click()]);
     await settings.waitForFunction(() => document.querySelector('#config-browser')?.open && !document.querySelector('#engines').hidden);
     await settings.close();
