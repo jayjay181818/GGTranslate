@@ -27,6 +27,7 @@ async function openSettings({ sync = {}, local = {}, ready = true, failWrite } =
     };
   }
   const context = vm.createContext({
+    TextEncoder,
     document: { getElementById: (id) => fields[id] },
     chrome: {
       storage: { sync: area('sync', sync), local: area('local', local) },
@@ -35,14 +36,25 @@ async function openSettings({ sync = {}, local = {}, ready = true, failWrite } =
     URL
   });
   for (const file of ['text.js', 'languages.js', 'shared.js', 'form.js']) vm.runInContext(read(file), context);
-  const order = Array.from(await context.loadForm());
-  return { fields, sync, local, writes, order, save: async () => context.storeForm(context.readForm(order)) };
+  await context.loadForm();
+  return {
+    fields, sync, local, writes, order: vm.runInContext('order', context), refresh: async () => Array.from(await context.refreshForm()),
+    save: async () => {
+      const form = context.readForm();
+      await context.checkElsewhere(form.edited);
+      await context.storeForm(form);
+    }
+  };
 }
+const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test('the form never answers the question about online translation', async () => {
   for (const onlineAllowed of [undefined, false, true]) {
-    const { sync, local, save, writes } = await openSettings({ local: { ...(onlineAllowed !== undefined && { onlineAllowed }) } });
+    const { fields, sync, local, save, writes } = await openSettings({ local: { ...(onlineAllowed !== undefined && { onlineAllowed }) } });
+    fields.enabled.checked = false;
+    fields.relayEnabled.checked = true;
     await save();
+    assert.ok(writes.length);
     assert.equal(local.onlineAllowed, onlineAllowed);
     assert.equal(sync.onlineAllowed, undefined);
     assert.ok(writes.every(([, items]) => !('onlineAllowed' in items)));
@@ -71,7 +83,7 @@ test('a standalone settings page stays locked if migration or account storage fa
 
 test('the same fallback as the worker can be removed permanently, with keys kept off sync', async () => {
   const { order, fields, sync, local, save } = await openSettings({ local: { legacyLocalFallback: true } });
-  assert.deepEqual(order, ['gtx', 'official', 'local']);
+  assert.deepEqual(plain(order), ['gtx', 'official', 'local']);
   order.pop();
   fields.officialMonthlyLimit.value = 0;
   fields.apiKey.value = 'test-only-placeholder-0000';
@@ -85,7 +97,7 @@ test('the same fallback as the worker can be removed permanently, with keys kept
   assert.equal(sync.googleApiKey, undefined);
   assert.equal(sync.azureApiKey, undefined);
   assert.equal(sync.offlineOnly, undefined);
-  assert.deepEqual((await openSettings({ sync, local })).order, order);
+  assert.deepEqual(plain((await openSettings({ sync, local })).order), plain(order));
 });
 
 test('an invalid legacy address does not prevent turning off translation', async () => {
@@ -115,6 +127,7 @@ test('a failed save distinguishes a rejected form from a failed local write', as
   for (const failWrite of ['local', 'sync']) {
     const { fields, sync, save } = await openSettings({ failWrite });
     fields.enabled.checked = false;
+    fields.relayEnabled.checked = true;
     await assert.rejects(save(), failWrite === 'local' ? /Preferences saved, but/ : /too long/);
     assert.equal(sync.enabled, failWrite === 'local' ? false : undefined);
   }
@@ -123,11 +136,13 @@ test('a failed save distinguishes a rejected form from a failed local write', as
 test('enabling Local only applies first, disabling it applies last, failures leave it on', async () => {
   const first = await openSettings({ failWrite: 'sync' });
   first.fields.offlineOnly.checked = true;
+  first.fields.enabled.checked = false;
   await assert.rejects(first.save(), /Local only is on/);
   assert.equal(first.local.offlineOnly, true);
   assert.equal(first.writes[0][0], 'local');
   const second = await openSettings({ local: first.local, failWrite: 'local' });
   second.fields.offlineOnly.checked = false;
+  second.fields.enabled.checked = false;
   await assert.rejects(second.save());
   assert.equal(second.local.offlineOnly, true);
   assert.equal(second.writes[0][0], 'sync');
@@ -145,4 +160,54 @@ test('limits, channel names and active dictionary entries are validated before w
     await assert.rejects(save(), pattern);
     assert.equal(writes.length, 0);
   }
+});
+
+test('saving writes only what was changed here, so an old tab cannot turn Local only off', async () => {
+  const sync = { ignoredUsers: 'nightbot' }, local = { onlineAllowed: true };
+  const tab = await openSettings({ sync, local });
+  // Changed in another tab or on another computer while this one was open.
+  Object.assign(local, { offlineOnly: true, googleApiKey: 'test-only-placeholder-0000' });
+  Object.assign(sync, { ignoredUsers: 'nightbot, streamelements', priority1: 'local', gtxHourlyLimit: 20 });
+  tab.fields.showEngine.checked = true;
+  await tab.save();
+  assert.deepEqual(plain(tab.writes), [['sync', { showEngine: true }]]);
+  assert.equal(local.offlineOnly, true);
+  assert.equal(local.googleApiKey, 'test-only-placeholder-0000');
+  assert.equal(sync.ignoredUsers, 'nightbot, streamelements');
+  // Nothing left to save.
+  await tab.save();
+  assert.equal(tab.writes.length, 1);
+});
+
+test('an open page shows changes from elsewhere, and keeps what is being edited', async () => {
+  const sync = { channels: 'one' }, local = {};
+  const tab = await openSettings({ sync, local });
+  tab.fields.channels.value = 'one, two';
+  tab.fields.color.value = '#112233';
+  Object.assign(sync, { channelMode: 'include', targetLanguage: 'de', color: '#445566' });
+  Object.assign(local, { offlineOnly: true, onlineAllowed: false });
+  assert.deepEqual((await tab.refresh()).sort(), ['offlineOnly', 'onlineAllowed', 'targetLanguage']);
+  assert.equal(tab.fields.offlineOnly.checked, true);
+  assert.equal(tab.fields.targetLanguage.value, 'de');
+  assert.equal(tab.fields.channels.value, 'one, two');
+  assert.equal(tab.fields.color.value, '#112233');
+  // The two halves of a channel rule belong together, so neither version is lost.
+  await assert.rejects(tab.save(), /Channel rules changed elsewhere/);
+  assert.equal(tab.writes.length, 0);
+  tab.fields.channels.value = 'one';
+  await tab.save();
+  assert.deepEqual(plain(tab.writes), [['sync', { color: '#112233' }]]);
+});
+
+test('a list that is too long is named before anything is saved', async () => {
+  const { fields, writes, save } = await openSettings();
+  fields.enabled.checked = false;
+  fields.slangDictionary.value = '配信 = stream\n'.repeat(600);
+  await assert.rejects(save(), /Custom translations is too long/);
+  assert.equal(writes.length, 0);
+  // One saved by another version must not stop other changes from being saved.
+  const old = await openSettings({ sync: { slangDictionary: '配信 = stream\n'.repeat(600) } });
+  old.fields.enabled.checked = false;
+  await old.save();
+  assert.equal(old.sync.enabled, false);
 });

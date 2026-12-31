@@ -12,10 +12,10 @@ const labels = {
 const serverField = () => completeLocalUrl(byId('localUrl').value);
 const blockedHere = (engine) => byId('offlineOnly').checked && !staysOnDevice(engine, serverField());
 const notAgreed = (engine) => isOnline(engine) && onlineAllowed !== true;
-let order = [];
 let currentChannel = '';
 let dirty = false;
-let savedOffline = false;
+let saving = false;
+let loaded = false;
 let activePage = 'translation';
 let diagnosticTimer;
 let packCheck = 0;
@@ -23,15 +23,7 @@ let packDownload;
 let browserPairs = [];
 let offlinePacks = [];
 let offlineDownload;
-let savedElsewhere = {};
-// The toolbar and corrections made in chat can change these while settings are open.
-const SHARED_FIELDS = {
-  [t('The main switch or language')]: ['enabled', 'targetLanguage'],
-  [t('Display options')]: ['layout', 'showOriginal', 'languageBadge'],
-  [t('Typing options')]: COMPOSE_FIELDS,
-  [t('Channel rules')]: ['channels', 'channelMode'],
-  [t('Chat dictionary entries')]: ['slangEnabled', 'slangTarget', 'slangDictionary']
-};
+let showAgreement = false;
 let sampleRevision = 0;
 
 function element(tag, text, className) {
@@ -55,11 +47,17 @@ function showStatus(text, kind = '') {
   byId('notice').textContent = kind === 'error' ? text : '';
 }
 
+// There is something to save only while a field differs from what was saved.
+function updateSave() {
+  dirty = editedFields().length > 0;
+  byId('save').disabled = !dirty || saving;
+}
+
 function changed() {
-  dirty = true;
+  updateSave();
   sampleRevision++;
   byId('sample-feedback').textContent = '';
-  showStatus(t('Unsaved changes'));
+  showStatus(dirty ? t('Unsaved changes') : '');
   preview();
   updateTestButtons();
 }
@@ -92,7 +90,10 @@ function moveEngine(index, delta) {
   order[index] = swap;
   renderOrder();
   changed();
-  byId('ranks').children[focused].querySelector('.name button').focus();
+  // Stay on the same arrow, so the engine can be moved again.
+  const [up, down] = byId('ranks').children[focused].querySelectorAll('.move');
+  const [same, other] = delta < 0 ? [up, down] : [down, up];
+  (same.disabled ? other : same).focus();
 }
 
 function renderOrder(backup = byId('busyEngine').value) {
@@ -107,12 +108,7 @@ function renderOrder(backup = byId('busyEngine').value) {
     const blocked = blockedHere(engine);
     const place = engine === 'local' && isNetworkServer(serverField()) ? serverHost(serverField()) : labels[engine];
     const hint = blocked ? t('Blocked by Local only') : notAgreed(engine) ? (onlineAllowed === false ? t('Online translation is off') : t('Needs your agreement')) : unavailable(engine) ? t('Unavailable in this browser') : place;
-    name.append(button(label, t('Configure $1', label), () => {
-      const detail = byId(`config-${engine}`);
-      detail.open = true;
-      detail.scrollIntoView({ block: 'start' });
-      detail.querySelector('summary').focus({ preventScroll: true });
-    }), element('small', hint));
+    name.append(button(label, t('Configure $1', label), () => openEngine(engine)), element('small', hint));
     const controls = element('div', undefined, 'buttons');
     const up = button('↑', t('Move $1 up', label), () => moveEngine(index, -1), 'move');
     const down = button('↓', t('Move $1 down', label), () => moveEngine(index, 1), 'move');
@@ -128,8 +124,10 @@ function renderOrder(backup = byId('busyEngine').value) {
     ranks.append(row);
   });
   const available = Object.keys(ENGINE_NAMES).filter((engine) => !order.includes(engine));
+  // Moving a panel takes the cursor out of its fields, so only do it when the order changed.
   const providers = document.querySelector('.providers');
-  for (const engine of [...order, ...available]) providers.append(byId('config-' + engine));
+  const wanted = [...order, ...available].map((engine) => byId('config-' + engine));
+  if (wanted.some((panel, index) => providers.children[index] !== panel)) providers.append(...wanted);
   const select = byId('add-choice');
   select.replaceChildren();
   for (const engine of available) {
@@ -154,22 +152,28 @@ function renderOrder(backup = byId('busyEngine').value) {
     t('On this device, send messages to the chosen engine between Free Google requests when it is likely to answer sooner. This can use paid quota. Local only and limits still apply.');
 }
 
+// What an engine still needs before it can translate, or nothing.
+function engineNote(engine) {
+  const name = ENGINE_NAMES[engine];
+  const key = { official: 'apiKey', azure: 'azureApiKey' }[engine];
+  if (notAgreed(engine)) return onlineAllowed === false ? t('$1 (off)', name) : t('$1 (needs your agreement)', name);
+  if (key && !byId(key).value.trim()) return t('$1 (needs key)', name);
+  if (engine === 'deepl' && !byId('relayEnabled').checked) return t('$1 (off)', name);
+  if (engine === 'offline' && !offlinePacks.length) return t('$1 (needs download)', name);
+  return engine === 'browser' && !preparedFor(byId('targetLanguage').value) ? t('$1 (needs a language)', name) : '';
+}
+const preparedFor = (target) => browserPairs.some((pair) => pair.endsWith(':' + target));
+
 function preview() {
   const target = byId('targetLanguage').value;
   const offline = byId('offlineOnly').checked;
   const route = order.filter((e) => !blockedHere(e) && !unavailable(e) &&
     (e !== 'offline' || target === 'en'));
-  byId('route').textContent = route.map((e) => {
-    const key = { official: 'apiKey', azure: 'azureApiKey' }[e];
-    const name = ENGINE_NAMES[e];
-    if (notAgreed(e)) return onlineAllowed === false ? t('$1 (off)', name) : t('$1 (needs your agreement)', name);
-    if (key && !byId(key).value.trim()) return t('$1 (needs key)', name);
-    if (e === 'offline' && !offlinePacks.length) return t('$1 (needs download)', name);
-    return e === 'browser' && !browserPairs.some((pair) => pair.endsWith(':' + target)) ? t('$1 (needs a language)', name) : name;
-  }).join(' → ') || t('No available engine selected');
+  const notes = route.map(engineNote);
+  byId('route').textContent = route.map((e, index) => notes[index] || ENGINE_NAMES[e]).join(' → ') || t('No available engine selected');
   const missing = byId('offline-warning');
-  missing.hidden = route.length > 0 || !byId('enabled').checked;
-  missing.textContent = offline ? t('Local only will block every selected engine here. Add Offline packs, a supported on-device translator or a Local LLM on this computer.') : t('Add a supported engine to translate messages.');
+  missing.hidden = notes.includes('') || !byId('enabled').checked;
+  missing.textContent = route.length ? t('No engine can translate yet. The notes above say what each one needs.') : offline ? t('Local only will block every selected engine here. Add Offline packs, a supported on-device translator or a Local LLM on this computer.') : t('Add a supported engine to translate messages.');
   byId('color-value').textContent = byId('color').value.toUpperCase();
   const result = byId('preview-result');
   const below = byId('layout').value === 'below', original = byId('showOriginal').checked;
@@ -184,6 +188,7 @@ function preview() {
     badge.append(flagIcon(source), languageCode(source));
     result.prepend(badge);
   }
+  byId('target-note').hidden = target !== 'nn';
   byId('compose-note').hidden = !byId('composeEnabled').checked;
   result.hidden = !byId('enabled').checked || !route.length;
   document.querySelector('.sample p span').textContent = target === 'ja' ? 'Hello everyone' : 'こんにちは！';
@@ -237,15 +242,6 @@ function setCurrentChannel() {
   byId('channels').value = channelRule({ channelMode: byId('channelMode').value, channels: byId('channels').value },
     currentChannel, byId('channel-toggle').checked);
 }
-
-const isSwitch = (key) => typeof CONTENT_DEFAULTS[key] === 'boolean';
-const fieldValue = (key) => isSwitch(key) ? byId(key).checked : byId(key).value.trim();
-
-function rememberShared(keys = Object.values(SHARED_FIELDS).flat()) {
-  for (const key of keys) savedElsewhere[key] = fieldValue(key);
-}
-
-const sharedEdited = (keys) => keys.some((key) => fieldValue(key) !== savedElsewhere[key]);
 
 async function checkSample() {
   const id = ++sampleRevision;
@@ -347,7 +343,19 @@ async function listModels() {
     });
     if (!response.ok) throw new Error();
     const data = await response.json();
+    // Reading the list doesn't tell a server that an extension is asking, but translating does,
+    // and Ollama refuses extensions unless it was set up for them. An empty request finds out
+    // without sending any chat.
+    const answer = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      signal: controller.signal, redirect: 'manual', cache: 'no-store', credentials: 'omit'
+    }).catch(() => null);
     if (controller !== modelCheck) return;
+    if (answer?.status === 403) {
+      result.replaceChildren(t('Connected, but this server refuses browser extensions. If it is Ollama, add this environment variable and start Ollama again:'),
+        element('code', `OLLAMA_ORIGINS=chrome-extension://${chrome.runtime.id}`));
+      return;
+    }
     const models = data.data.map((row) => row?.id).filter((id) => typeof id === 'string' && id.trim());
     if (!models.length) {
       result.textContent = t('Connected. No models were listed.');
@@ -392,7 +400,7 @@ async function packState(pairs) {
 async function checkPack() {
   const pairs = packPairs();
   const key = pairs.map(pairKey).join();
-  const offline = savedOffline || byId('offlineOnly').checked;
+  const offline = offlineBlocked();
   if (packDownload?.key === key && !offline) return;
   packDownload?.controller.abort();
   packDownload = undefined;
@@ -434,7 +442,7 @@ async function preparePack() {
   byId('cancel-pack').hidden = false;
   status.textContent = t('Preparing language pack…');
   try {
-    if (savedOffline || byId('offlineOnly').checked) {
+    if (offlineBlocked()) {
       if (await packState(pairs) !== 'available') throw new Error('Pack unavailable');
     } else {
       for (const pair of pairs) {
@@ -470,7 +478,7 @@ async function preparePack() {
   }
 }
 
-const offlineBlocked = () => savedOffline || byId('offlineOnly').checked;
+const offlineBlocked = () => saved.offlineOnly || byId('offlineOnly').checked;
 const packRows = new Map();
 
 // Keep the buttons in place during a download. Filtering must not steal focus
@@ -587,6 +595,11 @@ async function downloadOffline(code) {
   if (offlineDownload || offlineBlocked()) return;
   // Ask first, while the browser still counts this as part of the click.
   const allowed = chrome.permissions.request(PACK_PERMISSION).catch(() => false);
+  // The lock ends with this tab, so access can be given back even if someone closes it.
+  await navigator.locks.request(PACK_LOCK, () => downloadWith(allowed, code));
+}
+
+async function downloadWith(allowed, code) {
   const name = code === 'hbs' ? t('$1 shared pack', packNames[code]) : packNames[code];
   const controller = new AbortController();
   const status = byId('offline-status');
@@ -660,22 +673,23 @@ async function toggleAzure() {
 }
 
 const METERS = [
-  [t('Free Google · Last hour'), 'gtxTimestamps', 'gtxHourlyLimit'],
-  [t('Free Google · Today'), 'gtxDaily', 'gtxDailyLimit'],
-  [t('Google Cloud · Today'), 'officialDailyChars', 'officialDailyLimit'],
-  [t('Google Cloud · This month'), 'officialMonthlyChars', 'officialMonthlyLimit'],
-  [t('Azure · Today'), 'azureDailyChars', 'azureDailyLimit'],
-  [t('Azure · This month'), 'azureMonthlyChars', 'azureMonthlyLimit'],
-  [t('DeepL · Total'), 'deeplTotalChars', 'deeplTotalLimit']
+  ['gtx', t('Free Google · Last hour'), 'gtxTimestamps', 'gtxHourlyLimit'],
+  ['gtx', t('Free Google · Today'), 'gtxDaily', 'gtxDailyLimit'],
+  ['official', t('Google Cloud · Today'), 'officialDailyChars', 'officialDailyLimit'],
+  ['official', t('Google Cloud · This month'), 'officialMonthlyChars', 'officialMonthlyLimit'],
+  ['azure', t('Azure · Today'), 'azureDailyChars', 'azureDailyLimit'],
+  ['azure', t('Azure · This month'), 'azureMonthlyChars', 'azureMonthlyLimit'],
+  ['deepl', t('DeepL · Total'), 'deeplTotalChars', 'deeplTotalLimit']
 ];
 
 async function updateUsage() {
-  const settings = await chrome.storage.sync.get(DEFAULTS);
   const { usage, providerUsage } = await chrome.storage.local.get(['usage', 'providerUsage']);
   const counts = currentUsage({ ...usage, ...providerUsage });
-  byId('meters').replaceChildren(...METERS.map(([name, key, cap]) => {
-    const used = key === 'gtxTimestamps' ? counts[key].length : counts[key];
-    const limit = settings[cap];
+  const amount = (key) => key === 'gtxTimestamps' ? counts[key].length : counts[key];
+  const inUse = METERS.filter(([engine, , key]) => saved.order.split(',').includes(engine) || amount(key) > 0);
+  byId('meters').replaceChildren(...inUse.map(([, name, key, cap]) => {
+    const used = amount(key);
+    const limit = saved[cap];
     const meter = element('div', undefined, 'meter');
     const value = element('div', undefined, 'value');
     const amounts = [used, limit, Math.max(0, limit - used)].map((amount) => amount.toLocaleString());
@@ -683,12 +697,13 @@ async function updateUsage() {
       t('$1 / $2 requests · $3 left', ...amounts) : t('$1 / $2 characters · $3 left', ...amounts), 'muted'));
     const bar = element('progress');
     bar.max = limit || 1;
-    bar.value = used;
-    if (used >= limit * 0.8) bar.className = 'high';
+    bar.value = limit ? used : 0;
+    if (limit && used >= limit * 0.8) bar.className = 'high';
     bar.setAttribute('aria-label', name);
     meter.append(value, bar);
     return meter;
   }));
+  if (!inUse.length) byId('meters').append(element('p', t('None of your engines has a limit.'), 'row'));
 }
 
 function makeDiagnostics() {
@@ -725,8 +740,9 @@ async function refreshDiagnostics() {
       const { last, paused, resting, problem } = status[engine];
       const error = engine === 'browser' && !browserCapable ? t('not available in this browser') : problem;
       const summary = row.querySelector('.check');
-      summary.textContent = error || (engine === 'browser' ? t('Requires a prepared pair') : t('Configured'));
-      summary.className = error ? 'check warning' : 'check good';
+      const unprepared = engine === 'browser' && !preparedFor(saved.targetLanguage);
+      summary.textContent = error || (unprepared ? t('Requires a prepared pair') : t('Configured'));
+      summary.className = error || unprepared ? 'check warning' : 'check good';
       row.querySelector('.history').textContent = !last ? '' : last.requests === 1 ?
         t('1 attempt · $1 ms last response · $2', last.ms, last.error || 'OK') :
         t('$1 attempts · $2 ms last response · $3', last.requests, last.ms, last.error || 'OK');
@@ -766,29 +782,20 @@ async function testEngine(engine) {
 }
 
 async function saveOptions() {
-  const save = byId('save');
-  save.disabled = true;
+  // Locking the form takes the cursor out of it.
+  const focused = document.activeElement;
+  saving = true;
+  updateSave();
   byId('options').disabled = true;
   try {
-    const form = readForm(order);
-    for (const [name, keys] of Object.entries(SHARED_FIELDS)) {
-      const current = await chrome.storage.sync.get(Object.fromEntries(keys.map((key) => [key, CONTENT_DEFAULTS[key]])));
-      if (keys.every((key) => (isSwitch(key) ? current[key] : current[key].trim()) === savedElsewhere[key])) continue;
-      if (sharedEdited(keys)) throw new Error(t('$1 changed elsewhere. Reopen settings to review the current list.', name));
-      Object.assign(form.settings, current);
-    }
+    const form = readForm();
+    await checkElsewhere(form.edited);
+    const url = form.settings.localUrl ?? saved.localUrl;
     // Do not wait for an answer here. Local only has to apply straight away.
-    const url = form.settings.localUrl;
-    const access = form.local.offlineOnly || !order.includes('local') ? Promise.resolve(true) : requestServer(url);
+    const access = (form.local.offlineOnly ?? saved.offlineOnly) || !order.includes('local') ? Promise.resolve(true) : requestServer(url);
     await storeForm(form);
-    for (const key of Object.values(SHARED_FIELDS).flat()) byId(key)[isSwitch(key) ? 'checked' : 'value'] = form.settings[key];
-    rememberShared();
-    savedOffline = form.local.offlineOnly;
-    dirty = false;
-    byId('local-url-warning').hidden = true;
-    for (const id of Object.keys(NUMBER_FIELDS)) byId(id).value = form.settings[id];
-    byId('localUrl').value = url;
     showStatus(t('Settings saved'), 'good');
+    renderConsent();
     makeDiagnostics();
     preview();
     checkPack();
@@ -799,16 +806,59 @@ async function saveOptions() {
   } catch (error) {
     showStatus(error.message, 'error');
   } finally {
-    save.disabled = false;
+    saving = false;
     byId('options').disabled = false;
+    updateSave();
+    updateTestButtons();
+    if (document.activeElement === document.body && focused?.isConnected) focused.focus({ preventScroll: true });
+    refreshPage();
   }
 }
 
-// The toolbar can ask for one page, once.
-function showRequested(page) {
+// The toolbar, a correction in chat, another tab or another computer changed a setting.
+async function refreshPage() {
+  if (!loaded || saving) return;
+  const updated = await refreshForm().catch(() => []);
+  if (!updated.length) return;
+  const has = (...keys) => keys.some((key) => updated.includes(key));
+  if (has('skippedLanguages')) tickSkipped();
+  if (has('order', 'busyEngine', 'onlineAllowed', 'offlineOnly', 'localUrl')) {
+    renderOrder(has('busyEngine') ? saved.busyEngine : undefined);
+    if (has('order', 'busyEngine')) rememberShown(['order', 'busyEngine']);
+  }
+  if (has('order')) {
+    makeDiagnostics();
+    if (activePage === 'usage') refreshDiagnostics();
+  }
+  if (has('offlineOnly', 'targetLanguage')) {
+    if (offlineBlocked()) offlineDownload?.controller.abort();
+    checkPack();
+    renderOffline();
+  }
+  preview();
+  updateSave();
+  updateTestButtons();
+}
+
+function tickSkipped() {
+  const skipped = parseNames(byId('skippedLanguages').value);
+  for (const input of all('.checks input')) input.checked = skipped.has(input.value);
+}
+
+// The toolbar can ask for one page, once, and for one engine on it.
+function showRequested(request = '') {
+  const [page, engine] = request.split('/');
   if (!all('nav button').some((tab) => tab.dataset.page === page)) return;
   go(page);
+  if (Object.hasOwn(ENGINE_NAMES, engine || '')) openEngine(engine);
   chrome.storage.session.remove('settingsPage').catch(() => {});
+}
+
+function openEngine(engine, block = 'start') {
+  const detail = byId('config-' + engine);
+  detail.open = true;
+  detail.scrollIntoView({ block });
+  detail.querySelector('summary').focus({ preventScroll: true });
 }
 
 function closeSettings() {
@@ -820,8 +870,13 @@ function closeSettings() {
 // Stays until the answer is yes, or there is nothing online left to ask about.
 const COMPANIES = { gtx: 'Google', official: 'Google', azure: 'Microsoft', deepl: 'DeepL' };
 function renderConsent() {
-  const companies = [...new Set(order.filter(isOnline).map((engine) => COMPANIES[engine]))];
+  // An answer counts at once, for the engines already saved as well as the ones being added.
+  const companies = [...new Set([...saved.order.split(','), ...order].map((engine) => COMPANIES[engine]).filter(Boolean))];
+  const compact = onlineAllowed === false && !showAgreement;
   byId('consent').hidden = onlineAllowed === true || !companies.length || byId('offlineOnly').checked;
+  byId('consent').classList.toggle('compact', compact);
+  byId('consent-details').hidden = compact;
+  byId('consent-open').hidden = !compact;
   byId('consent-title').textContent = onlineAllowed === false ? t('Online translation is off on this computer') :
     t('Can GGTranslate send chat online to translate it?');
   byId('consent-to').textContent = new Intl.ListFormat(UI_LANGUAGE === 'en' ? 'en-GB' : UI_LANGUAGE).format(companies);
@@ -835,27 +890,34 @@ async function answerConsent(allowed) {
     return showStatus(t('Could not save your answer. Try again.'), 'error');
   }
   onlineAllowed = allowed;
+  showAgreement = false;
   renderOrder();
   preview();
   showNextStep();
 }
 
 // After an answer, point to the packs that keep chat on this computer.
+const onDevice = () => browserCapable && order.includes('browser');
+// Offline packs only translate into English.
+const nextEngine = () => onDevice() ? 'browser' : byId('targetLanguage').value === 'en' ? 'offline' : 'local';
 function showNextStep() {
-  const onDevice = browserCapable && order.includes('browser');
+  const next = nextEngine();
   byId('welcome-title').textContent = onlineAllowed ? t('Online translation is on') : t('Chat stays off online services');
   byId('welcome-text').textContent = [
-    ...(onDevice ? [
+    ...(next === 'browser' ? [
       t('Your browser can also translate on this computer. Pick a language you often see in chat and choose Prepare pack.'),
       onlineAllowed ? t('Until then, and for other languages, messages are sent online.') : t('Other languages are not translated.')
+    ] : next === 'local' ? [
+      t('Offline packs only translate into English. To translate into $1 on this computer, set up a Local LLM.', languageName(byId('targetLanguage').value))
     ] : [
       t('To translate into English on this computer, download the languages you need under Offline packs. Add Offline packs to your engine order, move it to the top and save.'),
       !onlineAllowed && t('For other languages, set up a Local LLM.')
     ]),
-    t('Refresh your Twitch tabs when you are done.')
+    t('Refresh your Twitch tabs when you are done.'),
+    t('To keep the GGTranslate button in view, pin it from your browser’s extensions menu.')
   ].filter(Boolean).join(' ');
   byId('welcome').hidden = false;
-  byId('welcome-go').textContent = onDevice ? t('Choose a language') : t('Show offline packs');
+  byId('welcome-go').textContent = { browser: t('Choose a language'), offline: t('Show offline packs'), local: t('Set up Local LLM') }[next];
   byId('welcome-go').focus();
 }
 
@@ -866,20 +928,20 @@ async function restoreOptions() {
     byId('extension-id').textContent = chrome.runtime.id;
     fillLanguages();
     makePackList();
-    order = await loadForm();
-    rememberShared();
-    savedOffline = byId('offlineOnly').checked;
-    const skipped = parseNames(byId('skippedLanguages').value);
-    for (const input of all('.checks input')) input.checked = skipped.has(input.value);
+    await loadForm();
+    tickSkipped();
+    releasePackAccess();
     await Promise.all([channelHint(), azurePermission(), updateUsage()]);
-    renderOrder(savedBackup);
+    renderOrder(saved.busyEngine);
+    rememberShown(['busyEngine']);
     makeDiagnostics();
     byId('pack-typing').checked = byId('composeEnabled').checked;
     await listPairs();
     await Promise.all([checkPack(), checkOffline()]);
     preview();
-    byId('save').disabled = false;
     byId('options').disabled = false;
+    loaded = true;
+    refreshPage();
     // Ask straight away, whichever way settings were opened.
     const { settingsPage } = await chrome.storage.session.get('settingsPage');
     if (onlineAllowed === undefined && !byId('consent').hidden) go('engines');
@@ -898,10 +960,7 @@ byId('add-engine').addEventListener('click', () => {
   order.push(engine);
   renderOrder();
   changed();
-  const detail = byId('config-' + engine);
-  detail.open = true;
-  detail.scrollIntoView({ block: 'nearest' });
-  detail.querySelector('summary').focus({ preventScroll: true });
+  openEngine(engine, 'nearest');
 });
 byId('options').addEventListener('input', ({ target }) => {
   if (target.id === 'offline-search' || target.id === 'offline-installed') {
@@ -929,12 +988,12 @@ byId('options').addEventListener('input', ({ target }) => {
 });
 byId('agree').addEventListener('click', () => answerConsent(true));
 byId('decline').addEventListener('click', () => answerConsent(false));
-byId('welcome-go').addEventListener('click', () => {
-  const detail = byId(browserCapable && order.includes('browser') ? 'config-browser' : 'config-offline');
-  detail.open = true;
-  detail.scrollIntoView({ block: 'start' });
-  detail.querySelector('summary').focus({ preventScroll: true });
+byId('consent-open').addEventListener('click', () => {
+  showAgreement = true;
+  renderConsent();
+  byId('agree').focus();
 });
+byId('welcome-go').addEventListener('click', () => openEngine(nextEngine()));
 byId('check-sample').addEventListener('click', () => checkSample().catch(() => {
   byId('sample-feedback').textContent = t('Could not check filters. Try again.');
 }));
@@ -963,33 +1022,20 @@ byId('allow-azure').addEventListener('click', toggleAzure);
 byId('save').addEventListener('click', saveOptions);
 byId('closeBtn').addEventListener('click', closeSettings);
 document.addEventListener('keydown', (event) => {
-  // Let the native search control clear itself before Escape closes settings.
-  if (event.key === 'Escape' && event.target.id === 'offline-search' && event.target.value) return;
-  if (event.key === 'Escape' && !event.defaultPrevented) closeSettings();
   if ((event.ctrlKey || event.metaKey) && event.key === 's') {
     event.preventDefault();
     if (!byId('save').disabled) saveOptions();
   }
 });
 window.addEventListener('beforeunload', (event) => {
-  if (dirty) {
+  if (dirty || offlineDownload) {
     event.preventDefault();
     event.returnValue = true;
   }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
-  for (const keys of area === 'sync' ? Object.values(SHARED_FIELDS) : []) {
-    if (!keys.some((key) => changes[key]) || sharedEdited(keys)) continue;
-    for (const key of keys) {
-      if (changes[key]) byId(key)[isSwitch(key) ? 'checked' : 'value'] = changes[key].newValue ?? CONTENT_DEFAULTS[key];
-    }
-    rememberShared(keys);
-    preview();
-    if (changes.targetLanguage) {
-      checkPack();
-      renderOffline();
-    }
-  }
+  const fields = area === 'sync' ? Object.keys(DEFAULTS) : area === 'local' ? LOCAL_FIELDS : [];
+  if (fields.some((key) => changes[key])) refreshPage();
   if (area === 'session' && changes.currentChannel) channelHint();
   if (area === 'session' && changes.settingsPage?.newValue) showRequested(changes.settingsPage.newValue);
   if (area === 'local' && changes.offlinePacks) {

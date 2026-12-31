@@ -62,6 +62,7 @@ async function check(name) {
   const sent = [];
   const prompts = [];
   let thinking = false;
+  let refuse = false;
   const server = createServer(async (request, response) => {
     if (request.method === 'GET' && request.url === '/v1/models') {
       return response.writeHead(200, { 'Content-Type': 'application/json' })
@@ -70,7 +71,9 @@ async function check(name) {
     if (request.method !== 'POST') return response.writeHead(405).end();
     let input = '';
     for await (const chunk of request) input += chunk;
+    if (refuse && request.headers.origin?.startsWith('chrome-extension://')) return response.writeHead(403).end();
     const body = JSON.parse(input);
+    if (!body.messages) return response.writeHead(400).end();
     const text = body.messages.at(-1).content;
     sent.push(text);
     prompts.push(body.messages[0].content);
@@ -102,7 +105,7 @@ async function check(name) {
       return isWelcome(p);
     }, timeout: 20000 * SLOW });
     await welcome.waitForSelector('#consent:visible', { timeout: 10000 * SLOW });
-    await welcome.waitForFunction(() => !document.getElementById('save').disabled);
+    await welcome.waitForFunction(() => !document.getElementById('options').disabled);
     const onDevice = name === 'chrome';
     assert.deepEqual(await welcome.locator('#ranks .name button').allTextContents(),
       [...(onDevice ? ['On-device translator'] : []), 'Free Google', 'Google Cloud']);
@@ -126,9 +129,25 @@ async function check(name) {
     assert.equal((await tryGoogle()).error, 'Free Google: online translation is off');
     await screenshot(welcome, 'declined');
     await welcome.reload();
-    await welcome.waitForFunction(() => !document.getElementById('save').disabled);
+    await welcome.waitForFunction(() => !document.getElementById('options').disabled);
     assert.match(await welcome.textContent('#route'), /Free Google \(off\)/);
+    assert.match(await welcome.textContent('#offline-warning'), /No engine can translate yet/);
+    assert.ok(await welcome.isDisabled('#save'), 'nothing was changed yet');
     await welcome.locator('nav button[data-page="engines"]').click();
+    // What would be sent, and to whom, is shown again before anyone can change their mind.
+    assert.equal(await welcome.isVisible('#agree'), false);
+    await welcome.click('#consent-open');
+    assert.match(await welcome.textContent('#consent-to'), /^Google$/);
+    // An engine being added counts, and so does a saved one that was only taken out of the list.
+    await welcome.selectOption('#add-choice', 'azure');
+    await welcome.click('#add-engine');
+    for (const engine of ['Free Google', 'Google Cloud']) await welcome.getByRole('button', { name: 'Remove ' + engine }).click();
+    assert.match(await welcome.textContent('#consent-to'), /^Google and Microsoft$/);
+    welcome.once('dialog', (dialog) => dialog.accept());
+    await welcome.reload();
+    await welcome.waitForFunction(() => !document.getElementById('options').disabled);
+    await welcome.locator('nav button[data-page="engines"]').click();
+    await welcome.click('#consent-open');
     await welcome.click('#agree');
     await welcome.waitForSelector('#consent', { state: 'hidden' });
     assert.match(await welcome.textContent('#welcome-title'), /is on/);
@@ -143,7 +162,7 @@ async function check(name) {
     await welcome.close();
 
     await page.goto(url);
-    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    await page.waitForFunction(() => !document.getElementById('options').disabled);
     if (onDevice) {
       assert.match(await page.textContent('#route'), /^On-device translator \(needs a language\) → Free Google/);
       await tab('engines');
@@ -151,9 +170,10 @@ async function check(name) {
       await tab('translation');
     }
     console.log(name, await page.evaluate(() => chrome.runtime.getManifest().version), 'ready');
-    // Browsers cut a toolbar menu off at 600 pixels. Measure the tallest usual one.
+    // Browsers cut a toolbar menu off at 600 pixels. browser-menu.cjs measures the tallest usual
+    // one in every language. This is one without a channel.
     const fresh = await context.newPage();
-    await fresh.setViewportSize({ width: 350, height: 600 });
+    await fresh.setViewportSize({ width: 380, height: 600 });
     await fresh.goto(url.replace('popup.html', 'quick.html'));
     await fresh.waitForSelector('#status-group:visible');
     await fresh.waitForFunction(() => !document.querySelector('#everywhere').disabled && document.querySelector('#route').textContent);
@@ -259,7 +279,17 @@ async function check(name) {
     assert.equal(await page.inputValue('#localUrl'), 'http://127.0.0.1:1234/v1/chat/completions');
     await page.click('#ollama');
     assert.equal(await page.inputValue('#localUrl'), 'http://127.0.0.1:11434/v1/chat/completions');
-    await page.fill('#localUrl', local);
+    // The cursor has to stay in the box while someone types.
+    await page.click('#localUrl');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(local);
+    assert.equal(await page.inputValue('#localUrl'), local);
+    // Ollama refuses extensions until it is told to allow this one.
+    refuse = true;
+    await page.click('#list-models');
+    await page.waitForFunction(() => document.querySelector('#model-result').textContent.includes('refuses browser extensions'));
+    assert.equal(await page.textContent('#model-result code'), 'OLLAMA_ORIGINS=chrome-extension://' + new URL(url).hostname);
+    refuse = false;
     await page.click('#list-models');
     await page.waitForSelector('#local-models:visible');
     await page.selectOption('#local-models', 'translategemma:fixture');
@@ -281,12 +311,15 @@ async function check(name) {
     assert.equal(backup.local, 'local');
     assert.equal(backup.sync, undefined);
     await page.reload();
-    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    await page.waitForFunction(() => !document.getElementById('options').disabled);
     await tab('engines');
     assert.equal(await page.inputValue('#busyEngine'), 'local');
     await page.locator('#config-local summary').click();
-    await page.getByRole('button', { name: 'Move Local LLM up' }).click();
-    await page.getByRole('button', { name: 'Move Local LLM up' }).click();
+    await page.getByRole('button', { name: 'Move Local LLM up' }).press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Move Local LLM up');
+    await page.keyboard.press('Enter');
+    // It can't go higher, so the other arrow is next.
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Move Local LLM down');
     await screenshot(page, 'order');
     assert.equal(await page.inputValue('#busyEngine'), '');
     await tab('chat');
@@ -295,12 +328,12 @@ async function check(name) {
     await page.check('#slangEnabled');
     await save();
     const initial = await page.evaluate(async () => ({
-      saved: await chrome.storage.sync.get(['priority1', 'offlineOnly', 'skippedLanguages', 'detectLatin']),
+      saved: await chrome.storage.sync.get(['priority1', 'offlineOnly', 'skippedLanguages', 'color']),
       local: await chrome.storage.local.get('offlineOnly')
     }));
-    assert.deepEqual(initial, { saved: { priority1: 'local', skippedLanguages: 'fr', detectLatin: true }, local: { offlineOnly: true } });
+    assert.deepEqual(initial, { saved: { priority1: 'local', skippedLanguages: 'fr' }, local: { offlineOnly: true } });
     await page.reload();
-    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    await page.waitForFunction(() => !document.getElementById('options').disabled);
     assert.ok(await page.isChecked('#offlineOnly'));
     await tab('usage');
     await page.locator('#why summary').click();
@@ -401,7 +434,7 @@ async function check(name) {
     assert.match(await page.textContent('#notice'), /dictionary entries changed elsewhere/);
     page.once('dialog', (dialog) => dialog.accept());
     await page.reload();
-    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    await page.waitForFunction(() => !document.getElementById('options').disabled);
     assert.match(await page.inputValue('#slangDictionary'), /Hi there!\nboa = nice$/);
     const burst = live('hello 친구') + live('gg').repeat(12);
     await chat.evaluate((rows) => document.querySelector('main').insertAdjacentHTML('beforeend', rows), burst);
@@ -419,7 +452,7 @@ async function check(name) {
     // document in an inactive tab while the synthetic Twitch tab stays active.
     const quick = await context.newPage();
     quick.setDefaultTimeout(5000 * SLOW);
-    await quick.setViewportSize({ width: 350, height: 600 });
+    await quick.setViewportSize({ width: 380, height: 600 });
     await chat.bringToFront();
     await quick.goto(url.replace('popup.html', 'quick.html'));
     await quick.waitForSelector('#controls:visible', { timeout: 5000 * SLOW });
@@ -446,6 +479,15 @@ async function check(name) {
     await quick.click('#targetLanguage-button');
     assert.equal(await quick.locator('.gg-languages [role=option]').count(), 45);
     await screenshot(quick, 'languages');
+    // Every search result can be reached with the arrow keys, in both columns.
+    await quick.getByRole('combobox', { name: 'Search languages' }).fill('g');
+    const reached = new Set();
+    const found = await quick.locator('.gg-languages [role=option]:visible').count();
+    for (let i = 0; i < found; i++) {
+      reached.add(await quick.locator('.gg-active').textContent());
+      await quick.keyboard.press('ArrowDown');
+    }
+    assert.ok(found > 5 && reached.size === found, `${reached.size} of ${found} languages reached`);
     await quick.keyboard.press('Escape');
     assert.equal(await quick.locator('.gg-languages').count(), 0);
     assert.equal(await quick.evaluate(() => document.activeElement.id), 'targetLanguage-button');
@@ -490,7 +532,7 @@ async function check(name) {
     await chat.waitForFunction(() => document.querySelector('.gg-draft')?.textContent === 'Result hello');
     assert.match(prompts.at(-1), /about to post into Korean/);
     await chat.keyboard.type(' friends');
-    await chat.waitForFunction(() => document.querySelector('.gg-draft').textContent === 'Result hello friends' && !document.querySelector('.gg-draft').disabled);
+    await chat.waitForFunction(() => document.querySelector('.gg-draft').textContent === 'Result hello friends' && document.querySelector('.gg-draft').getAttribute('role') === 'button');
     assert.equal(sent.at(-1), 'hello friends');
     await screenshot(chat, 'typing');
     await chat.evaluate(() => { window.keys = []; });
@@ -498,8 +540,9 @@ async function check(name) {
     await chat.keyboard.press('Tab');
     await chat.keyboard.press('Enter');
     await chat.waitForFunction(() => editor.text === 'Result hello friends');
-    assert.deepEqual(await chat.evaluate(() => [window.keys, editor.sent]), [[], []]);
-    await chat.locator('.gg-undo').click();
+    // The page may see Tab, so 7TV can complete an emote first. It must not see Enter.
+    assert.deepEqual(await chat.evaluate(() => [window.keys.filter((key) => key !== 'Tab'), editor.sent]), [[], []]);
+    await chat.getByRole('button', { name: 'Undo' }).click();
     await chat.waitForFunction(() => editor.text === 'hello friends');
     const callsAfterUndo = sent.length;
     // Words typed straight after Undo are kept.
@@ -649,7 +692,10 @@ async function check(name) {
     await page.fill('#gtxRpm', '121');
     await page.click('#save');
     assert.match(await page.textContent('#notice'), /120/);
+    // Back to the saved number, so there is nothing to save. Then a real change.
     await page.fill('#gtxRpm', '12');
+    assert.ok(await page.isDisabled('#save') && !await page.isVisible('#notice'));
+    await page.fill('#gtxRpm', '11');
     await save();
     for (const width of [320, 390, 600, 768, 990, 1240]) {
       await page.setViewportSize({ width, height: 840 });
@@ -661,8 +707,13 @@ async function check(name) {
     }
     assert.deepEqual(errors, []);
     const closed = page.waitForEvent('close', { timeout: 3000 * SLOW });
-    // Escape closes the tab on keydown, before a keyup can be delivered.
-    await page.keyboard.down('Escape').catch((error) => { if (!page.isClosed()) throw error; });
+    // Escape only leaves a field. The button closes the tab.
+    await tab('engines');
+    await page.focus('#gtxRpm');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    assert.equal(page.isClosed(), false);
+    await page.click('#closeBtn').catch((error) => { if (!page.isClosed()) throw error; });
     await closed;
     const launcher = await context.newPage();
     await chat.bringToFront();
@@ -698,7 +749,7 @@ async function checkRemoval(name) {
     const { context, page, url } = await launch(name, process.env.GGT_EXTENSION || root);
     try {
       await page.goto(url);
-      await page.waitForFunction(() => !document.getElementById('save').disabled);
+      await page.waitForFunction(() => !document.getElementById('options').disabled);
       // Agree first each time, so this also covers changing your mind.
       if (Object.keys(choice).length) await page.evaluate(() => chrome.storage.local.set({ onlineAllowed: true }));
       await page.waitForTimeout(300 * SLOW);
@@ -724,7 +775,8 @@ async function checkRemoval(name) {
 (async () => {
   const names = process.argv.slice(2);
   for (const name of names.length ? names : ['helium', 'chrome']) {
-    await check(name);
-    await checkRemoval(name);
+    // PART=main or PART=removal runs one half, so both can run at the same time.
+    if (process.env.PART !== 'removal') await check(name);
+    if (process.env.PART !== 'main') await checkRemoval(name);
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

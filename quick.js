@@ -60,17 +60,20 @@ async function showRoute() {
 async function showEngines(type = 'toolbar_status') {
   const status = await chrome.runtime.sendMessage({ type }).catch(() => null);
   if (!status?.engines) return;
-  get('engines').replaceChildren(...status.engines.map(({ name, problem }) => {
+  get('engines').replaceChildren(...status.engines.map(({ engine, name, problem }) => {
     const item = document.createElement('li');
-    item.textContent = name;
+    const button = document.createElement('button');
+    button.textContent = name;
+    button.title = problem ? problem.charAt(0).toUpperCase() + problem.slice(1) : t('Configure $1', name);
     if (problem) {
-      item.className = 'off';
-      item.title = problem.charAt(0).toUpperCase() + problem.slice(1);
-      item.append(Object.assign(document.createElement('span'), { className: 'sr', textContent: ', ' + problem }));
+      button.className = 'off';
+      button.append(Object.assign(document.createElement('span'), { className: 'sr', textContent: ', ' + problem }));
     }
+    button.addEventListener('click', () => openSettings('engines/' + engine));
+    item.append(button);
     return item;
   }));
-  if (!status.engines.length) get('engines').append(Object.assign(document.createElement('li'), { className: 'off', textContent: t('None chosen') }));
+  if (!status.engines.length) get('engines').append(Object.assign(document.createElement('li'), { className: 'none', textContent: t('None chosen') }));
   for (const [id, total] of Object.entries(status.today)) {
     if (get(id)) get(id).textContent = total.toLocaleString();
   }

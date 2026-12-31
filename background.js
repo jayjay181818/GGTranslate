@@ -57,7 +57,8 @@ async function welcome(ready) {
   // Start with the browser's language, unless there are settings from another computer.
   const own = baseLanguage(chrome.i18n?.getUILanguage());
   const target = Object.keys(synced).length || !Object.hasOwn(LANGUAGES, own) ? settings.targetLanguage : own;
-  if (target !== settings.targetLanguage) await chrome.storage.sync.set({ targetLanguage: target });
+  // The example dictionary is in English, so someone reading another language starts an empty one.
+  if (target !== settings.targetLanguage) await chrome.storage.sync.set({ targetLanguage: target, slangTarget: target, slangDictionary: '' });
   const { supported } = synced.priority1 !== undefined ? {} :
     await askModels({ type: 'model_support', target }, new AbortController().signal).catch(() => ({}));
   await chrome.storage.local.set({ browserPairs: [], ...(supported && { onDeviceFirst: true }) });
@@ -103,6 +104,7 @@ async function loadState() {
   }
   updateBadge();
   updateGoodbye();
+  if (grantedOrigins.has(PACK_PERMISSION.origins[0])) releasePackAccess();
 }
 
 function effectiveSettings(saved = savedSettings, local = device) {
@@ -268,7 +270,9 @@ function permissionChanged({ origins }, allowed) {
   if (!origins?.length) return;
   settingsRevision++;
   for (const origin of origins) grantedOrigins[allowed ? 'add' : 'delete'](origin);
-  // A pack download borrows access briefly. It must not cancel waiting chat.
+  // A pack download borrows access briefly. Take it back when the tab is done or closed.
+  if (allowed && origins.includes(PACK_PERMISSION.origins[0])) releasePackAccess({});
+  // It must not cancel waiting chat.
   if (!origins.some((origin) => origin === AZURE_PERMISSION.origins[0] || origin === serverOrigin(settings.localUrl))) return;
   invalidate();
 }

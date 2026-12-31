@@ -30,7 +30,7 @@ async function check(browser, directory) {
   try {
     page.setDefaultTimeout(30000 * SLOW);
     await page.goto(url);
-    await page.waitForFunction(() => !document.querySelector('#save').disabled);
+    await page.waitForFunction(() => !document.querySelector('#options').disabled);
     await page.click('nav [data-page=engines]');
     await page.click('#config-offline summary');
     const { host, files, names, sources } = await page.evaluate(() => ({
@@ -74,7 +74,7 @@ async function check(browser, directory) {
     assert.equal(paths.size, 0);
     await page.fill('#offline-search', '');
     await page.reload();
-    await page.waitForFunction(() => !document.querySelector('#save').disabled);
+    await page.waitForFunction(() => !document.querySelector('#options').disabled);
     await page.click('nav [data-page=engines]');
     await page.click('#config-offline summary');
     await page.check('#offline-installed');

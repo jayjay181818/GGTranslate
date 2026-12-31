@@ -415,7 +415,7 @@
   "beside": { "message": "옆" },
   "below": { "message": "아래" },
   "keep_original": { "message": "원문 유지" },
-  "unsent_text_goes_to_your_engines_you_send_it": { "message": "보내기 전의 글도 엔진으로 전송돼요. 채팅은 내가 직접 보내요." },
+  "unsent_text_goes_to_your_engines_you_send_it": { "message": "작성 중인 글이 엔진으로 전송돼요. 직접 보내세요." },
   "into": { "message": "이 언어로" },
   "change_order": { "message": "순서 변경" },
   "today": { "message": "오늘" },

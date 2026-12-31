@@ -1,9 +1,7 @@
 // Language packs for the offline engine. Each file has a fixed address, size and
 // checksum. Only settings can download one, and no chat is part of the request.
 const PACK_CACHE = 'offline-packs';
-// Mozilla's public model storage. It doesn't allow cross-origin reads, so settings
-// asks for access to this host before a download and gives it back afterwards.
-const PACK_PERMISSION = { origins: ['https://storage.googleapis.com/*'] };
+// Mozilla's public model storage. See PACK_PERMISSION in shared.js.
 const PACK_HOST = 'https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/models/';
 // Pinned from Mozilla's model registry and translations-models-v2 records.
 // Each tuple gives the download size, unpacked size and SHA-256 of the unpacked

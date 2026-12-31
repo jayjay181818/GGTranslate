@@ -33,10 +33,12 @@
 
   <main>
     <header>
-      <h1 id="heading">Translation</h1>
-      <div class="save-area"><span id="status" role="status"></span><button class="primary" id="save" disabled>Save changes</button></div>
+      <div class="bar">
+        <h1 id="heading">Translation</h1>
+        <div class="save-area"><span id="status" role="status"></span><button class="primary" id="save" disabled>Save changes</button></div>
+      </div>
+      <div id="notice" class="notice" role="alert" hidden></div>
     </header>
-    <div id="notice" class="notice" role="alert" hidden></div>
     <fieldset id="options" disabled>
       <section id="translation">
         <div class="panel">
@@ -54,7 +56,7 @@
 
         <h2>Languages</h2>
         <div class="panel">
-          <label class="row"><strong>Translate into</strong><select id="targetLanguage"></select></label>
+          <label class="row"><span><strong>Translate into</strong><small id="target-note" hidden>Online services write Norwegian Bokmål for this choice.</small></span><select id="targetLanguage"></select></label>
           <details class="row" id="skip-details">
             <summary><strong>Languages I read</strong><span id="skip-summary" class="muted"></span></summary>
             <small>Skip messages recognised as these languages. Short or mixed messages can be misidentified.</small>
@@ -91,9 +93,12 @@
       <section id="engines" hidden>
         <div class="welcome" id="consent" role="group" aria-labelledby="consent-title" hidden>
           <strong id="consent-title"></strong>
+          <button id="consent-open" hidden>Change this</button>
+          <div id="consent-details">
           <p data-text>If you agree, the text of Twitch chat messages is sent to <b id="consent-to"></b> to be translated. If you add another online engine, messages can go to its provider too. If you turn on Translate what I type, so does the text you type in the chat box. Usernames are not added, but a message can contain names or personal details. The provider also sees your IP address. <b>Nothing is sent online unless you agree.</b></p>
           <p data-text>Without it, GGTranslate only uses translators on this computer or your own Local LLM server. Read the <a href="https://jayjay181818.github.io/GGTranslate/privacy.html" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
           <div class="buttons"><button id="agree">I agree, translate online</button><button id="decline">No, don’t send chat online</button></div>
+          </div>
         </div>
         <div class="welcome" id="welcome" role="status" hidden><strong id="welcome-title"></strong><p id="welcome-text"></p><button id="welcome-go"></button></div>
         <p class="intro">Use the first available engine. If it fails or reaches a limit, the same message may be sent to the next one. Remove any services you don’t want to use.</p>
@@ -173,7 +178,7 @@
           </details>
           <details class="row" id="config-deepl">
             <summary><strong>DeepL</strong><span class="muted">Local helper required</span></summary>
-            <p>The helper sends messages to DeepL. Run the bundled helper with a suitable paid API account. Keep the key in the helper. Check your plan’s data terms before using it for chat.</p>
+            <p>DeepL doesn’t accept requests from a browser, so a small helper program on this computer passes messages on. The guide shows where to get it. You need a paid DeepL API plan, and your key stays in the helper. Check your plan’s data terms before using it for chat.</p>
             <label class="switch row"><strong>Allow the DeepL helper on this device</strong><input type="checkbox" role="switch" id="relayEnabled"></label>
             <label>Total characters on this device<input type="number" min="0" id="deeplTotalLimit"></label>
             <small data-text>The cap never resets automatically. Follow the <a href="https://jayjay181818.github.io/GGTranslate/guide/deepl.html" target="_blank" rel="noopener noreferrer">guide</a> to connect the helper using this extension ID.</small><code id="extension-id"></code>
@@ -218,7 +223,7 @@
         </div>
         <h2>Engine tests</h2>
         <p class="intro">Test one saved engine with a sample greeting. Each test uses the normal limits and never falls back. Response times and request totals cover this browser session.</p>
-        <p id="save-first" class="warning" hidden>Save changes to test the updated engine order. These results use your saved settings.</p>
+        <p id="save-first" class="warning" hidden>Save your changes before testing. Tests use your saved settings.</p>
         <div class="panel">
           <label class="row"><strong>Test language</strong><select id="test-source"></select></label>
           <div id="diagnostics"></div>

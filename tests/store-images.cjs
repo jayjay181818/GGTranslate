@@ -74,7 +74,7 @@ const promo = `<!DOCTYPE html><meta charset="utf-8"><style>*{box-sizing:border-b
 
     await page.setViewportSize(size);
     await page.goto(url);
-    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    await page.waitForFunction(() => !document.getElementById('options').disabled);
     await page.click('nav [data-page=engines]');
     for (const engine of ['offline', 'local']) {
       await page.selectOption('#add-choice', engine);

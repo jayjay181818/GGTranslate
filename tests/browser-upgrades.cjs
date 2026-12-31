@@ -47,7 +47,7 @@ async function upgrade(browser, previous, unpacked) {
     if (asked) {
       const welcome = context.pages().find((tab) => tab.url() === url) || await context.waitForEvent('page', { timeout: 15000 * SLOW });
       await welcome.waitForURL(url);
-      await welcome.waitForFunction(() => !document.getElementById('save').disabled);
+      await welcome.waitForFunction(() => !document.getElementById('options').disabled);
       // Use the old extension's cache keys. An update must preserve complete
       // downloads and stop advertising a pack whose files were evicted.
       if (version === '0.9.1') await welcome.evaluate(async () => {
@@ -94,7 +94,7 @@ async function upgrade(browser, previous, unpacked) {
     });
     await restarted;
     await page.goto(url);
-    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    await page.waitForFunction(() => !document.getElementById('options').disabled);
     const state = await page.evaluate(async () => ({
       version: chrome.runtime.getManifest().version,
       selected: [...document.querySelectorAll('#ranks .name button')].map((node) => node.textContent),

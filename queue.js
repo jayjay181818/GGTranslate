@@ -236,11 +236,22 @@ function reconsider(job) {
 
 const takeOut = (job) => requestQueue.splice(requestQueue.indexOf(job), 1);
 
+// Everything in a request to the offline packs is lost if it takes too long, so a slow computer
+// gets as many lines as it can finish in this time. The first request also loads the pack.
+const OFFLINE_BATCH_MS = 5000;
+const FIRST_OFFLINE_BATCH = 10;
+function batchSize(engine) {
+  const size = PROVIDERS[engine].batch;
+  if (engine !== 'offline') return size;
+  const { count, ms } = stats.offline || {};
+  return count ? Math.max(1, Math.min(size, Math.floor(OFFLINE_BATCH_MS * count / Math.max(1, ms)))) : FIRST_OFFLINE_BATCH;
+}
+
 // Never batch through a user's preferred engine. A candidate must independently
 // have reached the same provider, and fit in its remaining aggregate allowance.
 function collect(engine, first) {
   const jobs = [first];
-  const size = PROVIDERS[engine].batch;
+  const size = batchSize(engine);
   if (!size || first.test) return jobs;
   let chars = first.text.length;
   for (const other of [...requestQueue]) {

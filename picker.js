@@ -111,10 +111,12 @@ function openLanguages({ anchor, label, choices, value, pick }) {
   panel.addEventListener('keydown', (event) => {
     event.stopPropagation();
     if (event.isComposing) return;
+    // Search results go left to right and then down, so step through all of them.
+    const searching = search.value.trim() !== '';
     if (event.key === 'Escape') closeLanguages();
     else if (event.key === 'Enter') choose(active);
     else if (event.key === 'Tab') closeLanguages();
-    else if (['ArrowDown', 'ArrowUp'].includes(event.key)) leap(event.key === 'ArrowDown');
+    else if (['ArrowDown', 'ArrowUp'].includes(event.key)) searching ? step(event.key === 'ArrowDown' ? 1 : -1) : leap(event.key === 'ArrowDown');
     else if (!search.value && ['ArrowRight', 'ArrowLeft'].includes(event.key)) step(event.key === 'ArrowRight' ? 1 : -1);
     else return;
     event.preventDefault();

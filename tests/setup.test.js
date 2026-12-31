@@ -47,9 +47,11 @@ test('a new installation puts a supported on-device translator first, and Free G
 
 test('a new installation translates into the browser’s language, unless there are settings already', async () => {
   const first = async (language, options) => (await install(true, { language, ...options })).world.sync;
-  assert.deepEqual(await first('es-419'), { targetLanguage: 'es' });
-  assert.deepEqual(await first('pt-BR'), { targetLanguage: 'pt' });
-  assert.deepEqual(await first('nb'), { targetLanguage: 'no' });
+  // The example dictionary is in English, so its language follows and it starts empty.
+  const start = (code) => ({ targetLanguage: code, slangTarget: code, slangDictionary: '' });
+  assert.deepEqual(await first('es-419'), start('es'));
+  assert.deepEqual(await first('pt-BR'), start('pt'));
+  assert.deepEqual(await first('nb'), start('no'));
   // English is already the default, and Swahili isn't one of the languages.
   for (const language of ['en-GB', 'sw', undefined]) assert.deepEqual(await first(language), {});
   assert.deepEqual(await first('ja', { sync: { color: '#ffffff' } }), { color: '#ffffff' });

@@ -169,7 +169,9 @@
 }
 
 .gg-languages .gg-name {
+  overflow-wrap: anywhere;
   font-weight: 600;
+  white-space: normal;
 }
 
 .gg-languages .gg-native {

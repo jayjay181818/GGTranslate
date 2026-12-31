@@ -1,6 +1,6 @@
 // Map the form to storage without ever copying credentials into sync.
 const byId = (id) => document.getElementById(id);
-let savedBackup = '';
+let order = [];
 // Saved as soon as it is answered, not with the form. Undefined means not asked yet.
 let onlineAllowed;
 const NUMBER_FIELDS = {
@@ -9,72 +9,153 @@ const NUMBER_FIELDS = {
   azureDailyLimit: t('Azure daily limit'), azureMonthlyLimit: t('Azure monthly limit'),
   deeplTotalLimit: t('DeepL total limit')
 };
+// Kept on this device only.
+const DEVICE_DEFAULTS = { offlineOnly: false, busyEngine: '', googleApiKey: '', azureApiKey: '', relayEnabled: false };
+const FORM_DEFAULTS = { ...Object.fromEntries(Object.entries(DEFAULTS).filter(([key]) => !ENGINE_SLOTS.includes(key))), ...DEVICE_DEFAULTS };
+// Fields that only make sense together, or lists where replacing one loses entries.
+const TOGETHER = {
+  [t('Engine order')]: ['order', 'busyEngine'],
+  [t('Languages I read')]: ['skippedLanguages'],
+  [t('Channel rules')]: ['channels', 'channelMode'],
+  [t('Ignored chatters')]: ['ignoredUsers'],
+  [t('Chat dictionary entries')]: ['slangEnabled', 'slangTarget', 'slangDictionary']
+};
+// Browser sync refuses an item over this size, together with everything saved beside it.
+const SYNC_ITEM_BYTES = 8192;
+const LONG_FIELDS = {
+  channels: t('Channel logins'), ignoredUsers: t('Ignored chatters'), slangDictionary: t('Custom translations'), localPrompt: t('System prompt')
+};
+
+const isSwitch = (key) => typeof FORM_DEFAULTS[key] === 'boolean';
+const fieldFor = (key) => byId(key === 'googleApiKey' ? 'apiKey' : key);
+const fieldValue = (key) => isSwitch(key) ? fieldFor(key).checked : fieldFor(key).value.trim();
+
+function showField(key, value) {
+  if (isSwitch(key)) fieldFor(key).checked = value;
+  else fieldFor(key).value = value;
+}
+
+// What storage held when this page last looked, and what its fields said then. Another tab, the
+// toolbar or another computer can change settings while this page is open.
+let saved = {};
+let shown = {};
+
+async function readSaved() {
+  const [local, sync] = await Promise.all([chrome.storage.local.get(LOCAL_FIELDS), chrome.storage.sync.get(Object.keys(DEFAULTS))]);
+  const settings = resolveSettings(sync, local, local.offlineOnly !== undefined && local.offlineOnly !== false);
+  const values = { order: engineOrder(settings).join() };
+  for (const key of Object.keys(FORM_DEFAULTS)) {
+    values[key] = Object.hasOwn(DEVICE_DEFAULTS, key) && key !== 'offlineOnly' ?
+      (isSwitch(key) ? local[key] === true : local[key] || '') : settings[key];
+  }
+  return { values, answer: local.onlineAllowed };
+}
+
+const usableBackup = () => order[0] === 'gtx' && order.indexOf(byId('busyEngine').value) > 0 ? byId('busyEngine').value : '';
+function formValues() {
+  return { ...Object.fromEntries(Object.keys(FORM_DEFAULTS).map((key) => [key, fieldValue(key)])), busyEngine: usableBackup(), order: order.join() };
+}
+const rememberShown = (keys = Object.keys(saved)) => {
+  const now = formValues();
+  for (const key of keys) shown[key] = now[key];
+};
+function editedFields() {
+  const now = formValues();
+  return Object.keys(shown).filter((key) => now[key] !== shown[key]);
+}
+
+function showSaved(keys, values) {
+  for (const key of keys) {
+    saved[key] = values[key];
+    if (key === 'order') order = values.order ? values.order.split(',') : [];
+    else if (key !== 'localUrl') showField(key, values[key]);
+    else {
+      const allowed = !values.localUrl || isAllowedLocalUrl(values.localUrl);
+      showField(key, allowed ? values.localUrl : '');
+      byId('local-url-warning').hidden = allowed;
+    }
+  }
+}
 
 async function loadForm() {
   if (!await chrome.runtime.sendMessage({ type: 'settings_ready' })) throw new Error('Storage unavailable');
-  const [local, sync] = await Promise.all([chrome.storage.local.get(LOCAL_FIELDS), chrome.storage.sync.get(Object.keys(DEFAULTS))]);
-  const settings = resolveSettings(sync, local);
-  if (!isAllowedLocalUrl(settings.localUrl) && settings.localUrl) {
-    settings.localUrl = '';
-    byId('local-url-warning').hidden = false;
-  }
-  for (const id of Object.keys(DEFAULTS)) {
-    if (ENGINE_SLOTS.includes(id)) continue;
-    if (typeof DEFAULTS[id] === 'boolean') byId(id).checked = settings[id];
-    else byId(id).value = settings[id];
-  }
-  byId('apiKey').value = local.googleApiKey || '';
-  byId('azureApiKey').value = local.azureApiKey || '';
-  byId('relayEnabled').checked = local.relayEnabled === true;
-  savedBackup = local.busyEngine || '';
-  onlineAllowed = local.onlineAllowed;
-  byId('offlineOnly').checked = local.offlineOnly !== undefined && local.offlineOnly !== false;
-  return engineOrder(settings);
+  const { values, answer } = await readSaved();
+  onlineAllowed = answer;
+  showSaved(Object.keys(values), values);
+  rememberShown();
 }
 
-function readForm(order) {
-  const settings = {};
-  for (const id of Object.keys(DEFAULTS)) {
-    if (ENGINE_SLOTS.includes(id)) continue;
-    const field = byId(id);
-    if (id in NUMBER_FIELDS) {
-      const raw = field.value.trim();
-      const n = raw === '' ? DEFAULTS[id] : Number(raw);
-      const valid = Number.isSafeInteger(n) && (id === 'gtxRpm' ? n >= 1 && n <= 120 : n >= 0);
-      if (!valid || field.validity.badInput) {
-        throw new Error(id === 'gtxRpm' ? t('$1 must be a whole number from 1 to 120.', NUMBER_FIELDS[id]) :
-          t('$1 must be a whole number of zero or more.', NUMBER_FIELDS[id]));
-      }
-      settings[id] = n;
-    } else settings[id] = typeof DEFAULTS[id] === 'boolean' ? field.checked : field.value.trim();
+// Show what changed elsewhere, but keep what is being edited here. Returns what it changed.
+async function refreshForm() {
+  const { values, answer } = await readSaved();
+  const edited = editedFields();
+  const held = new Set([...edited, ...Object.values(TOGETHER).filter((keys) => keys.some((key) => edited.includes(key))).flat()]);
+  const updated = Object.keys(values).filter((key) => values[key] !== saved[key] && !held.has(key));
+  showSaved(updated, values);
+  rememberShown(updated);
+  if (answer !== onlineAllowed) {
+    onlineAllowed = answer;
+    updated.push('onlineAllowed');
   }
-  settings.localUrl = completeLocalUrl(settings.localUrl);
-  ENGINE_SLOTS.forEach((slot, i) => { settings[slot] = order[i] || 'none'; });
-  const local = {
-    offlineOnly: byId('offlineOnly').checked,
-    busyEngine: order[0] === 'gtx' && order.indexOf(byId('busyEngine').value) > 0 ? byId('busyEngine').value : '',
-    googleApiKey: byId('apiKey').value.trim(),
-    azureApiKey: byId('azureApiKey').value.trim(),
-    relayEnabled: byId('relayEnabled').checked,
-    legacyLocalFallback: false
-  };
-  if (local.googleApiKey && local.googleApiKey.length < 20) throw new Error(t('That Google API key looks too short.'));
-  if (local.azureApiKey && local.azureApiKey.length < 20) throw new Error(t('That Azure API key looks too short.'));
-  if (!/^[a-z0-9-]{0,60}$/i.test(settings.azureRegion)) throw new Error(t('Use the Azure region identifier, such as uksouth.'));
-  if (settings.localUrl && !isAllowedLocalUrl(settings.localUrl)) {
+  return updated;
+}
+
+// Check the whole form, and return only what was changed on this page.
+function readForm() {
+  const form = formValues();
+  for (const id of Object.keys(NUMBER_FIELDS)) {
+    const n = form[id] === '' ? DEFAULTS[id] : Number(form[id]);
+    const valid = Number.isSafeInteger(n) && (id === 'gtxRpm' ? n >= 1 && n <= 120 : n >= 0);
+    if (!valid || byId(id).validity.badInput) {
+      throw new Error(id === 'gtxRpm' ? t('$1 must be a whole number from 1 to 120.', NUMBER_FIELDS[id]) :
+        t('$1 must be a whole number of zero or more.', NUMBER_FIELDS[id]));
+    }
+    form[id] = n;
+  }
+  form.localUrl = completeLocalUrl(form.localUrl);
+  if (form.googleApiKey && form.googleApiKey.length < 20) throw new Error(t('That Google API key looks too short.'));
+  if (form.azureApiKey && form.azureApiKey.length < 20) throw new Error(t('That Azure API key looks too short.'));
+  if (!/^[a-z0-9-]{0,60}$/i.test(form.azureRegion)) throw new Error(t('Use the Azure region identifier, such as uksouth.'));
+  if (form.localUrl && !isAllowedLocalUrl(form.localUrl)) {
     throw new Error(t('Use an http:// address for a server on this computer (localhost) or your own network, such as 192.168.1.20 or a Tailscale address.'));
   }
-  if (![...parseNames(settings.channels)].every((s) => /^[a-z0-9_]{1,25}$/.test(s))) {
+  if (![...parseNames(form.channels)].every((s) => /^[a-z0-9_]{1,25}$/.test(s))) {
     throw new Error(t('Use Twitch channel logins separated by commas or line breaks.'));
   }
-  if (settings.slangEnabled && settings.slangDictionary.split(/\r?\n/).some((s) => s.trim() && !/^[^=]*[^=\s]\s*=\s*\S/.test(s))) {
+  if (form.slangEnabled && form.slangDictionary.split(/\r?\n/).some((s) => s.trim() && !/^[^=]*[^=\s]\s*=\s*\S/.test(s))) {
     throw new Error(t('Each dictionary entry needs a phrase and a translation separated by =.'));
   }
-  if (!Object.hasOwn(LANGUAGES, settings.targetLanguage)) throw new Error(t('Choose a language to translate into.'));
-  return { settings, local };
+  if (!Object.hasOwn(LANGUAGES, form.targetLanguage)) throw new Error(t('Choose a language to translate into.'));
+
+  const edited = editedFields();
+  for (const [key, name] of Object.entries(LONG_FIELDS)) {
+    if (edited.includes(key) && new TextEncoder().encode(key + JSON.stringify(form[key])).length > SYNC_ITEM_BYTES) {
+      throw new Error(t('$1 is too long to save. Shorten it and try again.', name));
+    }
+  }
+  // An address from an old version that is no longer allowed was cleared for this form.
+  if (saved.localUrl && !isAllowedLocalUrl(saved.localUrl) && !edited.includes('localUrl')) edited.push('localUrl');
+  const settings = {}, local = {};
+  for (const key of edited) {
+    if (key === 'order') {
+      ENGINE_SLOTS.forEach((slot, i) => { settings[slot] = order[i] || 'none'; });
+      local.legacyLocalFallback = false;
+    } else (Object.hasOwn(DEVICE_DEFAULTS, key) ? local : settings)[key] = form[key];
+  }
+  return { settings, local, edited };
 }
 
-async function storeForm({ settings, local }) {
+// A list edited here and changed elsewhere would lose one of the two versions.
+async function checkElsewhere(edited) {
+  const { values } = await readSaved();
+  for (const [name, keys] of Object.entries(TOGETHER)) {
+    if (keys.some((key) => edited.includes(key)) && keys.some((key) => values[key] !== saved[key])) {
+      throw new Error(t('$1 changed elsewhere. Reopen settings to review the current list.', name));
+    }
+  }
+}
+
+async function storeForm({ settings, local, edited }) {
   let guardSaved = false, syncSaved = false;
   try {
     // Set the guard before changing any routes. Lift it only after all other
@@ -83,17 +164,18 @@ async function storeForm({ settings, local }) {
       await chrome.storage.local.set({ offlineOnly: true });
       guardSaved = true;
     }
-    if (savedBackup && savedBackup !== local.busyEngine) {
-      await chrome.storage.local.set({ busyEngine: '' });
-      savedBackup = '';
+    if (saved.busyEngine && 'busyEngine' in local) await chrome.storage.local.set({ busyEngine: '' });
+    if (Object.keys(settings).length) {
+      await chrome.storage.sync.set(settings);
+      syncSaved = true;
     }
-    await chrome.storage.sync.set(settings);
-    syncSaved = true;
-    await chrome.storage.local.set(local);
-    savedBackup = local.busyEngine;
+    if (Object.keys(local).length) await chrome.storage.local.set(local);
   } catch (error) {
     if (syncSaved) throw new Error(t('Preferences saved, but device settings failed. Check Local only and your API keys, then retry.'));
     const reason = /quota_?bytes/i.test(error.message) ? t('A list or prompt is too long.') : t('Could not write settings. Try again.');
     throw new Error((guardSaved ? t('Local only is on. Other changes were not saved.') : t('Not saved.')) + ' ' + reason);
   }
+  const values = { ...settings, ...local, order: order.join() };
+  showSaved(edited, values);
+  rememberShown(edited);
 }

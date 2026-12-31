@@ -70,7 +70,7 @@ const chatPage = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;back
     await page.waitForSelector('#welcome:visible');
 
     await page.goto(url);
-    await page.waitForFunction(() => !document.getElementById('save').disabled);
+    await page.waitForFunction(() => !document.getElementById('options').disabled);
     // The header stays in view while scrolling, and would cover part of a picture.
     await page.addStyleTag({ content: 'header{position:static!important}' });
     await shot(page, 'languages', '#translation .panel:nth-of-type(2)');

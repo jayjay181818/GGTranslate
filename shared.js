@@ -46,6 +46,16 @@ function engineOrder(settings) {
 const AZURE_ORIGIN = 'https://api.cognitive.microsofttranslator.com';
 const AZURE_PERMISSION = { origins: [AZURE_ORIGIN + '/*'] };
 
+// Offline packs come from Mozilla's public model storage, which doesn't allow cross-origin
+// reads. Settings asks for access before a download and gives it back afterwards. The tab holds
+// a lock meanwhile, so access left over by a closed tab is given back here instead.
+const PACK_PERMISSION = { origins: ['https://storage.googleapis.com/*'] };
+const PACK_LOCK = 'pack-download';
+async function releasePackAccess(options = { ifAvailable: true }) {
+  if (!globalThis.navigator?.locks) return;
+  await navigator.locks.request(PACK_LOCK, options, (lock) => lock && chrome.permissions.remove(PACK_PERMISSION)).catch(() => {});
+}
+
 // Synced between the user's browsers. The content script can read these, so no secrets here.
 const DEFAULTS = {
   ...CONTENT_DEFAULTS,
