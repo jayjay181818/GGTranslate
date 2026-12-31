@@ -86,9 +86,46 @@
   font: 500 13px/1.45 system-ui, sans-serif;
 }
 
-.ggtranslate-notice.gg-stays {
+.ggtranslate-notice.gg-clickable {
   pointer-events: auto;
+  padding-right: 36px;
+}
+
+.ggtranslate-notice button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: #ff9ccb;
+  background: none;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
+}
+
+.ggtranslate-notice .gg-open {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ggtranslate-notice .gg-close {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 26px;
+  height: 26px;
+  color: #c3bac9;
+  font-size: 18px;
+  line-height: 1;
+  text-align: center;
+}
+
+.ggtranslate-notice .gg-close:hover {
+  background: #8883;
+}
+
+.ggtranslate-notice :focus-visible {
+  outline: 2px solid #ff83b8;
 }
 
 /* Appears at the end of a message that wasn't translated. */

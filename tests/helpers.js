@@ -143,6 +143,7 @@ function startBackground(world, respond) {
       runtime: {
         id: 'fixture', getURL: (file) => extension + file,
         onMessage: event('message'), onInstalled: event('installed'),
+        openOptionsPage: async () => { world.optionsOpened = (world.optionsOpened || 0) + 1; },
         getContexts: async () => world.documents ? [{}] : [],
         sendMessage: async (message) => world.model(message),
         setUninstallURL: async (url) => {

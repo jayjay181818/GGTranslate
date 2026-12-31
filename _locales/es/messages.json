@@ -459,5 +459,7 @@
   "translate_this_message": { "message": "Traducir este mensaje" },
   "the_translation_is_the_same": { "message": "La traducción es igual." },
   "translate_a_missed_message": { "message": "Traducir un mensaje omitido" },
-  "point_at_a_message_that_wasn_t_translated_and_click_the_button_at_its_": { "message": "Pasa el ratón por un mensaje que no se haya traducido y haz clic en el botón que aparece al final. También funciona con los idiomas que lees. El mensaje se envía a tus motores como cualquier otro." }
+  "point_at_a_message_that_wasn_t_translated_and_click_the_button_at_its_": { "message": "Pasa el ratón por un mensaje que no se haya traducido y haz clic en el botón que aparece al final. También funciona con los idiomas que lees. El mensaje se envía a tus motores como cualquier otro." },
+  "chat_is_faster_than_your_engines_so_some_messages_are_skipped": { "message": "El chat va más rápido que tus motores, así que se omiten algunos mensajes." },
+  "only_for_the_languages_you_have_downloaded_or_prepared": { "message": "Solo para los idiomas que has descargado o preparado." }
 }

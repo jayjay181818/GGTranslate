@@ -118,21 +118,49 @@ function active() {
   return settings.enabled && !document.hidden && allowedChannel(settings, channel);
 }
 
-function clearNotices() {
-  outages.clear();
+function closeNotice() {
   notice?.remove();
   if (noticeTimer) clearTimeout(noticeTimer);
   notice = noticeTimer = undefined;
 }
 
-function showNotice(text) {
-  notice?.remove();
-  if (noticeTimer) clearTimeout(noticeTimer);
+function clearNotices() {
+  outages.clear();
+  closeNotice();
+}
+
+// A page's own script can't open settings, or a notice that someone still needs.
+function noticeButton(className, text, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = text;
+  button.addEventListener('click', (event) => event.isTrusted && action());
+  return button;
+}
+
+// `engine` adds a way to its settings. `ms` is how long to show it, or nothing to keep it until it's closed.
+function showNotice(text, { engine, ms } = {}) {
+  closeNotice();
   notice = document.createElement('div');
   notice.className = 'ggtranslate-notice';
   notice.setAttribute('role', 'status');
   notice.textContent = text;
+  if (engine || !ms) {
+    notice.classList.add('gg-clickable');
+    if (engine) notice.append(' · ', noticeButton('gg-open', t('Check settings'), () => openSettings(engine)));
+    const close = noticeButton('gg-close', '×', closeNotice);
+    close.setAttribute('aria-label', DISMISS);
+    notice.append(close);
+  }
   document.body.appendChild(notice);
+  if (ms) noticeTimer = setTimeout(closeNotice, ms);
+}
+
+function openSettings(engine) {
+  if (!chrome.runtime?.id) return stop();
+  chrome.runtime.sendMessage({ type: 'open_settings', engine, channel }, () => void chrome.runtime.lastError);
+  closeNotice();
 }
 
 const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
@@ -180,8 +208,9 @@ function showProblem(response) {
   noticeRoute = response?.routeToken;
   if (!document.body) return;
   const time = retry && new Date(retry).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  showNotice(['GGTranslate', error, time ? t('Retry at $1', time) : t('Check settings')].join(' · '));
-  noticeTimer = setTimeout(() => notice?.remove(), 8000);
+  // While nothing can translate at all, and waiting won't change that, it stays until someone has seen it.
+  showNotice(['GGTranslate', error, time && t('Retry at $1', time)].filter(Boolean).join(' · '),
+    { engine: !time && response?.issue ? response.issue.split(':')[0] : undefined, ms: !time && response?.blocked ? 0 : 8000 });
 }
 
 // Google asks for its badge beside results. One link moves to the newest line,
@@ -474,9 +503,6 @@ function stop() {
   if (stopped || !settings.enabled || !chatContainer || !document.body) return;
   stopped = true;
   showNotice(STOPPED);
-  notice.classList.add('gg-stays');
-  notice.title = DISMISS;
-  notice.addEventListener('click', ({ currentTarget }) => currentTarget.remove());
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {

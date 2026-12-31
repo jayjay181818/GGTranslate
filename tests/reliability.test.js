@@ -3,14 +3,14 @@ const assert = require('node:assert/strict');
 const { createWorld, startBackground, loadContent, read } = require('./helpers');
 
 function chat(world, worker, settings = {}) {
-  const notices = [], rendered = [], all = [];
+  const notices = [], nodes = [], rendered = [], all = [];
   const container = { contains: (node) => node.isConnected, nodeType: 1, closest: () => null, querySelectorAll: () => all.filter((row) => row.isConnected) };
   const run = loadContent({
     location: { pathname: '' }, Node: { ELEMENT_NODE: 1 }, Date: class extends Date { static now() { return world.now; } },
     setTimeout: world.setTimeout, clearTimeout: world.clearTimeout,
     document: {
-      hidden: false, addEventListener() {}, querySelector: () => null, body: { appendChild: (span) => notices.push(span.textContent) },
-      createElement: () => ({ style: {}, dataset: {}, classList: { toggle() {} }, setAttribute() {}, appendChild() {}, remove() {} })
+      hidden: false, addEventListener() {}, querySelector: () => null, body: { appendChild: (span) => { notices.push(span.textContent); nodes.push(span); } },
+      createElement: () => ({ style: {}, dataset: {}, classList: { toggle() {}, add() {} }, setAttribute() {}, addEventListener() {}, append() {}, appendChild() {}, remove() { this.gone = true; } })
     }
   });
   run(`(send, prefs, container) => {
@@ -38,7 +38,7 @@ function chat(world, worker, settings = {}) {
     for (const row of rows) row.isConnected = false;
     mutate([{ target: container, removedNodes: rows, addedNodes: [] }]);
   }
-  return { add, remove, rendered, notices };
+  return { add, remove, rendered, notices, showing: () => nodes.filter((node) => !node.gone).map((node) => node.textContent) };
 }
 
 test('one hour of steady chat shares paced requests and stays under the cap', async () => {
@@ -273,6 +273,28 @@ test('new and extended legacy prompt templates follow non-English targets', asyn
     assert.match(prompt, /French/);
     assert.doesNotMatch(prompt, /English|\{target\}/);
     if (localPrompt.includes('Keep')) assert.match(prompt, /Keep names/);
+  }
+});
+
+test('a notice stays while nothing can translate at all, and fades when waiting is enough or other languages work', async () => {
+  for (const [sync, local, text, stays] of [
+    [{ priority1: 'official', priority2: 'none' }, {}, /^GGTranslate · Google Cloud: no API key$/, true],
+    [{ priority1: 'none', priority2: 'none' }, {}, /No translation engine selected$/, true],
+    // A short pause ends by itself.
+    [{ priority1: 'gtx', priority2: 'none', gtxHourlyLimit: 0 }, {}, /turned off$/, true],
+    [{ priority1: 'gtx', priority2: 'none', gtxHourlyLimit: 1 }, { usage: { gtxTimestamps: [Date.UTC(2026, 0, 15, 20)] } }, /hourly limit reached · Retry at/, false],
+    // Another language is prepared, so this isn't the whole chat.
+    [{ priority1: 'browser', priority2: 'none' }, { browserPairs: ['ko:en'] }, /language not prepared$/, false]
+  ]) {
+    const world = createWorld({ sync, local });
+    world.model = async () => ({});
+    const page = chat(world, startBackground(world, () => ({})));
+    page.add(['こんばんは']);
+    await world.run(7000);
+    assert.equal(page.showing().length, 1, text);
+    assert.match(page.showing()[0], text);
+    await world.run(5000);
+    assert.equal(page.showing().length, stays ? 1 : 0, text);
   }
 });
 

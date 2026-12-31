@@ -106,11 +106,21 @@ function trimQueue() {
     const index = jobs.findIndex((job) => !urgent(job));
     const oldest = jobs[index < 0 ? jobs.length - 1 : index];
     for (const list of new Set([jobs, waiting, requestQueue])) list.splice(list.indexOf(oldest), 1);
-    finish(oldest, OVERFLOW);
+    leaveOut(oldest, OVERFLOW);
   };
   while (single.length > MAX_SINGLE_QUEUE) drop(single);
   while (waiting.length > MAX_QUEUE) drop(waiting);
 }
+
+// Chat that came too fast for the engines. The toolbar says so once it's more than a stray line.
+const BEHIND_MS = 5 * 60000;
+const BEHIND_LINES = 5;
+let leftOut = [];
+function leaveOut(job, response) {
+  if (!urgent(job) && job.waiters.length) leftOut = [...leftOut, Date.now()].slice(-BEHIND_LINES);
+  finish(job, response);
+}
+const fallingBehind = () => leftOut.length === BEHIND_LINES && leftOut[0] > Date.now() - BEHIND_MS;
 
 function finish(job, response) {
   for (const waiter of job.waiters) waiter.sendResponse(response);
@@ -152,7 +162,7 @@ function remember(key, result) {
 const maxWait = () => Math.max(MAX_WAIT_MS, settings && engineOrder(settings).includes('gtx') ? gtxGap() * 1.15 : 0);
 
 function isLive(job) {
-  if (Date.now() - job.queuedAt > maxWait()) finish(job, { success: false, skipped: 'stale' });
+  if (Date.now() - job.queuedAt > maxWait()) leaveOut(job, { success: false, skipped: 'stale' });
   return job.waiters.length > 0;
 }
 
@@ -181,7 +191,7 @@ function reportProblem(job) {
   // A countdown changes on every minute tick, but represents the same outage.
   const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.retryAt ? 'limit' : shown.reason) : 'setup';
   if (!job.test) count('failed', job.waiters.length);
-  finish(job, { success: false, error: message, issue, retryAt, routeToken });
+  finish(job, { success: false, error: message, issue, retryAt, routeToken, ...(!retryAt && routeStatus().state === 'blocked' && { blocked: true }) });
   updateBadge();
 }
 

@@ -193,7 +193,9 @@ function routeStatus() {
   const ready = checks.find(({ problem }) => !problem);
   if (ready) {
     const left = ready.engine === 'gtx' && Math.max(0, settings.gtxHourlyLimit - currentUsage(usage).gtxTimestamps.length);
-    return { state: 'ready', message: ENGINE_NAMES[ready.engine], ...(prepare && { prepare }), ...(ready.engine === 'gtx' && { left, limit: settings.gtxHourlyLimit }) };
+    // Packs only cover the languages someone chose. With nothing after them, the rest stays as it is.
+    const some = checks.every(({ engine, problem }) => problem || ['browser', 'offline'].includes(engine));
+    return { state: 'ready', message: ENGINE_NAMES[ready.engine], ...(fallingBehind() && { behind: true }), ...(some && { some }), ...(prepare && { prepare }), ...(ready.engine === 'gtx' && { left, limit: settings.gtxHourlyLimit }) };
   }
   const shown = mainProblem(checks.map(({ engine, problem }) => ({ engine, ...problem })));
   if (!shown) return { state: 'blocked', message: t('No translation engine selected') };
@@ -222,6 +224,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     ensureReady().then((ready) => ready && settingsChanged(changes, changed, area, scheduleRecovery));
     return;
   }
+  leftOut = [];
   const target = area === 'sync' ? savedSettings : device;
   for (const key of changed) {
     if (changes[key].newValue === undefined) delete target[key];
@@ -363,6 +366,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (sender.tab && (request.type === 'cancel' || (request.type === 'cancel_row' && Number.isSafeInteger(request.id)))) {
     cancelJobs((waiter) => waiter.tabId === sender.tab.id && waiter.documentId === sender.documentId &&
       (request.type === 'cancel' || request.id === waiter.rowId));
+    return;
+  }
+  // Someone clicked the notice in chat.
+  if (request.type === 'open_settings' && sender.tab) {
+    const channel = /^[a-z0-9_]{1,25}$/.test(request.channel || '') ? request.channel : '';
+    ensureReady().then(async (ready) => {
+      // The question about online translation comes before any setting of an online engine.
+      const direct = ready && Object.hasOwn(ENGINE_NAMES, request.engine || '') && (!isOnline(request.engine) || device.onlineAllowed === true);
+      await chrome.storage.session.set({ currentChannel: channel, settingsPage: direct ? 'engines/' + request.engine : 'engines' });
+      await chrome.runtime.openOptionsPage();
+    }).catch((error) => console.warn('Could not open settings:', error));
     return;
   }
   // A pause or a limit has ended. Nothing else would tell the toolbar.

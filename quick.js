@@ -44,9 +44,10 @@ async function showRoute() {
   }
   if (status.state === 'ready') {
     line.textContent = status.limit ? t('Ready · $1 · $2 of $3 requests left this hour', status.message, status.left, status.limit) : t('Ready · $1', status.message);
-    if (status.prepare) line.append(Object.assign(document.createElement('small'), {
-      textContent: t('Prepare a language in settings to translate on this device.')
-    }));
+    const tip = status.behind ? t('Chat is faster than your engines, so some messages are skipped.') :
+      status.some ? t('Only for the languages you have downloaded or prepared.') :
+      status.prepare && t('Prepare a language in settings to translate on this device.');
+    if (tip) line.append(Object.assign(document.createElement('small'), { textContent: tip }));
     return;
   }
   const time = status.retryAt && new Date(status.retryAt).toLocaleString([], {

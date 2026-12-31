@@ -50,6 +50,30 @@ test('a busy chat keeps only the newest messages', async () => {
   assert.deepEqual(responses.map((r) => r.skipped === 'overflow'), Array.from({ length: 50 }, (_, i) => i < 10));
   assert.deepEqual(background.requests.map((r) => r.text), [numbered(50).slice(10)]);
   assert.deepEqual(responses.slice(10).map((r) => r.translation), numbered(50).slice(10).map((text) => 'EN ' + text));
+  // The menu says that messages are left out, until chat has been slow enough for a while.
+  const status = () => background.send({ type: 'route_status' }, { id: 'fixture', url: 'chrome-extension://fixture/quick.html' });
+  assert.equal((await status()).behind, true);
+  await world.run(6 * 60000);
+  assert.equal((await status()).behind, undefined);
+});
+
+test('a notice in chat opens the settings of the engine it names', async () => {
+  const world = createWorld({ local: { onlineAllowed: undefined } });
+  const background = startBackground(world, offline);
+  const open = async (request, sender = { tab: { id: 1 } }) => {
+    background.send({ type: 'open_settings', ...request }, sender);
+    await world.run(100);
+    return world.session.settingsPage;
+  };
+  assert.equal(await open({ engine: 'local', channel: 'fixture' }), 'engines/local');
+  assert.equal(world.session.currentChannel, 'fixture');
+  // Online engines wait for the answer to the question at the top of that page.
+  assert.equal(await open({ engine: 'azure', channel: '<b>' }), 'engines');
+  assert.equal(world.session.currentChannel, '');
+  await background.setLocal({ onlineAllowed: true });
+  assert.equal(await open({ engine: 'azure' }), 'engines/azure');
+  assert.equal(await open({ engine: 'setup' }), 'engines');
+  assert.equal(world.optionsOpened, 4);
 });
 
 test('messages that waited over a minute are dropped', async () => {

@@ -31,7 +31,8 @@ async function check(locale) {
       const line = document.querySelector('#route');
       line.className = '';
       line.textContent = t('Ready · $1 · $2 of $3 requests left this hour', t('Free Google'), 99, 99);
-      line.append(Object.assign(document.createElement('small'), { textContent: t('Prepare a language in settings to translate on this device.') }));
+      line.append(Object.assign(document.createElement('small'), { textContent: [t('Prepare a language in settings to translate on this device.'), t('Only for the languages you have downloaded or prepared.'),
+        t('Chat is faster than your engines, so some messages are skipped.')].sort((a, b) => b.length - a.length)[0] }));
       for (const [id, total] of [['translated', 1240], ['cached', 318], ['failed', 12]]) document.getElementById(id).textContent = total.toLocaleString();
       return Math.ceil(document.querySelector('main').getBoundingClientRect().height);
     });

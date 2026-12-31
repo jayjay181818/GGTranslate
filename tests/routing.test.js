@@ -164,7 +164,7 @@ test('a page left over from an update asks once for a refresh, and stays quiet w
     const shown = [];
     const run = loadContent({ clearInterval() {}, clearTimeout() {}, document: {
       hidden: false, addEventListener() {}, body: { appendChild: (node) => shown.push(node) },
-      createElement: () => ({ classList: { add() {} }, setAttribute() {}, addEventListener() {}, remove() {} })
+      createElement: () => ({ classList: { add() {} }, setAttribute() {}, addEventListener() {}, append() {}, remove() {} })
     } });
     run(`settings.enabled = ${enabled}; chatContainer = {}; watchChat(); watchChat();`);
     assert.equal(shown.length, enabled ? 1 : 0);

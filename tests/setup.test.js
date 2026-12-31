@@ -43,6 +43,9 @@ test('a new installation puts a supported on-device translator first, and Free G
   assert.equal(await send('ko'), 'gtx');
   assert.equal(await send(''), 'gtx');
   assert.deepEqual({ ...await worker.send({ type: 'route_status' }, quick) }, { state: 'ready', message: 'On-device translator' });
+  // With nothing online after it, the other languages stay as they are, and the menu says so.
+  await worker.setLocal({ onlineAllowed: false });
+  assert.deepEqual({ ...await worker.send({ type: 'route_status' }, quick) }, { state: 'ready', message: 'On-device translator', some: true });
 });
 
 test('a new installation translates into the browser’s language, unless there are settings already', async () => {

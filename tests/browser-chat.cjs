@@ -212,6 +212,23 @@ async function check(name) {
     await chat.waitForFunction(() => !document.querySelector('.ggtranslate-correction'));
     await sync({ targetLanguage: 'en' });
 
+    // With nothing left to translate, the notice waits, and leads to the setting that needs a look.
+    await sync({ priority1: 'browser' });
+    await add(live('hola sin motor'));
+    const notice = chat.locator('.ggtranslate-notice');
+    await notice.waitFor();
+    await chat.screenshot({ path: path.join(output, `${name}-chat-notice.png`) });
+    assert.equal(await notice.evaluate((node) => { node.querySelector('.gg-open').click(); return document.contains(node); }), true, 'the page itself could open settings');
+    const [settings] = await Promise.all([context.waitForEvent('page'), notice.getByText('Check settings').click()]);
+    await settings.waitForFunction(() => document.querySelector('#config-browser')?.open && !document.querySelector('#engines').hidden);
+    await settings.close();
+    assert.equal(await notice.count(), 0);
+    // The chat is out of sight while someone changes the setting, and catches up when they come back.
+    await sync({ priority1: 'local' });
+    await pause(400);
+    await chat.bringToFront();
+    await translated('Result holasinmotor').waitFor();
+
     // Say what the channel speaks, and lines already on screen follow.
     await add(live('salam'));
     await pause(500);

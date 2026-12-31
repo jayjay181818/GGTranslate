@@ -459,5 +459,7 @@
   "translate_this_message": { "message": "이 메시지 번역하기" },
   "the_translation_is_the_same": { "message": "번역해도 같은 내용이에요." },
   "translate_a_missed_message": { "message": "번역되지 않은 메시지 번역하기" },
-  "point_at_a_message_that_wasn_t_translated_and_click_the_button_at_its_": { "message": "번역되지 않은 메시지에 마우스를 올리고 끝에 나오는 버튼을 클릭하세요. 읽을 수 있는 언어에도 쓸 수 있어요. 다른 메시지처럼 엔진으로 보내요." }
+  "point_at_a_message_that_wasn_t_translated_and_click_the_button_at_its_": { "message": "번역되지 않은 메시지에 마우스를 올리고 끝에 나오는 버튼을 클릭하세요. 읽을 수 있는 언어에도 쓸 수 있어요. 다른 메시지처럼 엔진으로 보내요." },
+  "chat_is_faster_than_your_engines_so_some_messages_are_skipped": { "message": "채팅이 엔진보다 빨라서 일부 메시지는 건너뛰어요." },
+  "only_for_the_languages_you_have_downloaded_or_prepared": { "message": "다운로드했거나 준비한 언어만 번역해요." }
 }
