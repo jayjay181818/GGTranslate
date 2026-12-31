@@ -204,7 +204,7 @@ function routeStatus() {
 
 function invalidate() {
   translationCache.clear();
-  cancelJobs(() => true);
+  cancelEverything();
   scheduleRecovery();
 }
 

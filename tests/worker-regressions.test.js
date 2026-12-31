@@ -70,7 +70,7 @@ test('cancelling during a slow count write rolls back an unsent request', async 
     world.onWrite = (_, items) => items.usage && world.wait(1000);
     const worker = startBackground(world, ok);
     const pending = worker.translate('тест');
-    await world.run(10);
+    await world.run(60);
     await worker.set({ enabled: false });
     await world.run();
     assert.equal((await pending).skipped, 'cancelled');

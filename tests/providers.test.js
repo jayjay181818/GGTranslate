@@ -171,10 +171,12 @@ test('cancelling one job after dispatch leaves the other answers and full charge
   assert.deepEqual((await Promise.all(batch)).map((r) => r.skipped || r.translation), ['EN one', 'cancelled', 'EN three']);
   assert.equal(world.local.usage.officialDailyChars, 11);
   assert.equal(requests[0].options.signal.aborted, false);
+  // It was paid for, so the same line never has to be sent again.
   const next = worker.translate('two');
   await world.run();
-  assert.ok(!(await next).cached);
-  assert.equal(requests.length, 2);
+  assert.ok((await next).cached);
+  assert.equal(requests.length, 1);
+  assert.equal(world.local.usage.officialDailyChars, 11);
 });
 
 test('strict Local only blocks every cloud and the forwarding loopback relay even on test and sync changes', async () => {

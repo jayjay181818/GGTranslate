@@ -68,6 +68,8 @@ test('a low hourly cap is used up quickly, shows one notice and resumes when the
   assert.equal(page.notices.length, 1);
   assert.match(page.notices[0], /hourly limit reached.*Retry at/);
   assert.equal(worker.requests.length, 40);
+  // The first request left a moment after its line, so its slot does too.
+  await world.run(100);
   page.add(['こんにちは again']);
   await world.run(1000);
   assert.equal(page.rendered.length, 41);
@@ -114,6 +116,77 @@ test('row cancellation preserves duplicate waiters even in the same tab', async 
   assert.equal(worker.requests.length, 1);
   assert.equal(page.rendered.length, 1);
   assert.equal(worker.requests[0].options.signal.aborted, false);
+});
+
+test('a chat that Twitch draws twice as it opens is translated from one request', async () => {
+  // The second drawing arrives while the answer is on its way, or just after it.
+  for (const gap of [0, 40, 500]) {
+    const world = createWorld();
+    const worker = startBackground(world, () => ({ delay: 200 }));
+    const page = chat(world, worker);
+    const texts = ['こんにちは', 'こんばんは', 'おはよう'];
+    const rows = page.add(texts);
+    await world.run(60);
+    page.remove(rows);
+    await world.run(gap);
+    page.add(texts);
+    await world.run(600 - gap);
+    assert.equal(page.rendered.length, 3, String(gap));
+    assert.equal(worker.requests.length, 1, String(gap));
+    assert.equal(world.local.usage.gtxDaily, 1);
+  }
+});
+
+test('lines that arrive together share the first free request, and a single line hardly waits', async () => {
+  const world = createWorld();
+  const worker = startBackground(world, () => ({}));
+  await worker.settingsReady();
+  const burst = [];
+  for (let i = 0; i < 12; i++) {
+    burst.push(worker.translate('こんにちは ' + i));
+    await world.run(2);
+  }
+  await world.run();
+  assert.equal(worker.requests.length, 1);
+  assert.equal(worker.requests[0].text.length, 12);
+  assert.ok((await Promise.all(burst)).every((r) => r.success && r.took <= 150));
+  await world.run(10000);
+  const single = worker.translate('こんばんは');
+  await world.run();
+  assert.equal((await single).took, 150);
+});
+
+test('a redrawn line falls back normally when the request it joined fails', async () => {
+  const world = createWorld({ sync: { priority1: 'gtx', priority2: 'local', priority3: 'none' } });
+  const worker = startBackground(world, (r) => r.engine === 'gtx' ? { status: 500, delay: 200 } : {});
+  const page = chat(world, worker);
+  const rows = page.add(['こんにちは']);
+  await world.run(60);
+  page.remove(rows);
+  page.add(['こんにちは']);
+  await world.run(1000);
+  assert.deepEqual(worker.requests.map((r) => r.engine), ['gtx', 'local']);
+  assert.equal(page.rendered.length, 1);
+  assert.equal(page.notices.length, 0);
+});
+
+test('a request stopped by new settings is neither reused nor remembered', async () => {
+  const world = createWorld({ sync: { gtxRpm: 120 } });
+  const worker = startBackground(world, () => ({ delay: 200 }));
+  const first = worker.translate('草', 1);
+  await world.run(60);
+  worker.cancel(1);
+  const change = worker.set({ targetLanguage: 'de' });
+  const again = worker.translate('草', 1);
+  await change;
+  const last = worker.translate('草', 1);
+  await world.run();
+  assert.equal((await first).skipped, 'cancelled');
+  assert.ok((await again).skipped === 'cancelled' || (await again).success);
+  assert.ok((await last).success);
+  assert.ok(worker.requests[0].options.signal.aborted);
+  assert.match(worker.requests.at(-1).url, /tl=de/);
+  assert.equal(worker.requests.length, 2);
 });
 
 test('commands, faces, mentions and skipped languages cannot evict a useful live row', async () => {

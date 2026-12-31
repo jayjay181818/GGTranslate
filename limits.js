@@ -169,6 +169,8 @@ async function sendReserved(engine, jobs, signal) {
     if (signal.aborted || !jobs.every(isLive)) continue;
     if (dayKey(now) === dayKey() && billingMonthKey(now) === billingMonthKey() && utcMonth(now) === utcMonth()) break;
   }
+  // A draft is replaced as someone types, so its old answer is never wanted.
+  for (const job of jobs) job.sent = isOnline(engine) && !job.draft;
   try {
     const answers = await PROVIDERS[engine].send(jobs, signal);
     if (!Array.isArray(answers) || answers.length !== jobs.length) throw new EngineError(t('unexpected answer'));

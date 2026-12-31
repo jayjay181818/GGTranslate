@@ -8,6 +8,10 @@ const MAX_WAITERS = 500;
 const MAX_WAIT_MS = 60000;
 const MAX_BATCH_CHARS = 5000;
 const MAX_CACHE = 500;
+// A chat that opens or gets busy adds many lines at once, one message each. Without
+// this short wait the first would take a Free Google slot alone, and the rest would
+// wait for the next.
+const GATHER_MS = 50;
 const CANCELLED = { success: false, skipped: 'cancelled' };
 const OVERFLOW = { success: false, skipped: 'overflow' };
 const requestQueue = [];
@@ -49,7 +53,7 @@ function enqueue(input, waiter) {
       count('cached');
       return waiter.sendResponse({ ...cached, cached: true });
     }
-    const match = [...runningJobs(), ...requestQueue].find((job) => !job.test && job.key === key && job.waiters.length);
+    const match = [...runningJobs(), ...requestQueue].find((job) => !job.test && job.key === key && (job.waiters.length || job.sent));
     if (match) {
       if (match.waiters.length >= MAX_WAITERS) match.waiters.shift().sendResponse(OVERFLOW);
       match.waiters.push(waiter);
@@ -93,6 +97,10 @@ function finish(job, response) {
   job.waiters.length = 0;
 }
 
+// Twitch draws a chat twice as it opens, so a line often leaves and comes back
+// while its answer is on the way. An online service already has the text and has
+// counted it, so let that request finish and keep the answer for the new row.
+// Asking again would cost as much, and wait for the next Free Google slot.
 function cancelJobs(matches) {
   for (const job of [...runningJobs(), ...requestQueue]) {
     job.waiters = job.waiters.filter((waiter) => {
@@ -102,7 +110,16 @@ function cancelJobs(matches) {
     });
     if (!job.waiters.length && requestQueue.includes(job)) requestQueue.splice(requestQueue.indexOf(job), 1);
   }
-  for (const run of runs) if (!run.jobs.some((job) => job.waiters.length)) run.controller.abort();
+  for (const run of runs) if (!run.jobs.some((job) => job.waiters.length || job.sent)) run.controller.abort();
+}
+
+// The settings changed, so an answer on its way must not be used or kept.
+function cancelEverything() {
+  cancelJobs(() => true);
+  for (const run of runs) {
+    for (const job of run.jobs) job.sent = false;
+    run.controller.abort();
+  }
 }
 
 function remember(key, result) {
@@ -217,12 +234,18 @@ function collect(engine, first) {
   return jobs;
 }
 
+function slotDelay(job) {
+  if (urgent(job)) return gtxDelay(false);
+  const gather = Math.min(GATHER_MS, job.queuedAt + GATHER_MS - Date.now());
+  return Math.max(gtxDelay(), gather);
+}
+
 // Pick the first line that can be sent now. Lines waiting for a Free Google slot
 // stay in the queue, so they can share it and never hold up other engines.
 function nextRun() {
   for (const job of [...requestQueue]) {
     const engine = nextEngine(job);
-    if (engine === 'gtx' && gtxDelay(!urgent(job)) > 0) {
+    if (engine === 'gtx' && slotDelay(job) > 0) {
       reconsider(job);
       continue;
     }
@@ -234,7 +257,7 @@ function nextRun() {
 }
 
 function waitForSlot() {
-  const delay = Math.min(...requestQueue.map((job) => gtxDelay(!urgent(job))));
+  const delay = Math.min(...requestQueue.map(slotDelay));
   return new Promise((resolve) => {
     const timer = setTimeout(done, Math.max(1, delay));
     function done() {
@@ -263,7 +286,7 @@ function sourceOf(job, detected) {
 }
 
 function deliver(job, answer, engine, ms) {
-  if (!job.waiters.length) return;
+  if (!job.waiters.length && !job.sent) return;
   const raw = answer?.text;
   const result = typeof raw === 'string' && raw.trim().slice(0, 1000);
   if (!result) {
@@ -308,7 +331,10 @@ async function perform(run) {
     await dispatch(run);
     // Failed items retain their next engine and their own earlier errors.
     const retry = run.jobs.filter((job) => job.waiters.length);
-    for (const job of retry) job.retry = true;
+    for (const job of retry) {
+      job.retry = true;
+      job.sent = false;
+    }
     // After a large batch fails, a one-line engine only takes the newest lines.
     const single = retry.filter((job) => {
       const next = job.remaining.find((engine) => !jobProblem(engine, job, 1));

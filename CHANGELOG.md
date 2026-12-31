@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.1] - 2026-12-31
+
+### Fixed
+- The first messages in a chat could take five seconds longer than they should. Twitch often draws a chat twice as it opens, and GGTranslate dropped the translation it had already asked for and started again. It now keeps that answer, which also saves a request to your translation service.
+- When several messages arrived together, **Free Google** translated the first alone and the rest five seconds later. They now share one request.
+
 ## [0.14.0] - 2026-12-30
 
 ### Added
