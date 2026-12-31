@@ -455,5 +455,9 @@
   "lower_request_refused_it_may_not_support_this_language": { "message": "요청 거부됨, 이 언어를 지원하지 않을 수 있음" },
   "another_settings_tab_is_downloading_a_pack_try_again_when_it_has_finis": { "message": "다른 설정 탭에서 팩을 다운로드하고 있어요. 끝난 뒤에 다시 시도하세요." },
   "the_list_of_services_has_changed_read_it_again_before_you_answer": { "message": "서비스 목록이 바뀌었어요. 다시 확인한 뒤에 답하세요." },
-  "chinese_traditional": { "message": "중국어(번체)" }
+  "chinese_traditional": { "message": "중국어(번체)" },
+  "translate_this_message": { "message": "이 메시지 번역하기" },
+  "the_translation_is_the_same": { "message": "번역해도 같은 내용이에요." },
+  "translate_a_missed_message": { "message": "번역되지 않은 메시지 번역하기" },
+  "point_at_a_message_that_wasn_t_translated_and_click_the_button_at_its_": { "message": "번역되지 않은 메시지에 마우스를 올리고 끝에 나오는 버튼을 클릭하세요. 읽을 수 있는 언어에도 쓸 수 있어요. 다른 메시지처럼 엔진으로 보내요." }
 }

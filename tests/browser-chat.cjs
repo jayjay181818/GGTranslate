@@ -63,7 +63,7 @@ async function check(name) {
     if (request.method !== 'POST') return response.writeHead(405).end();
     const text = JSON.parse(input).messages.at(-1).content;
     sent.push(text);
-    const answer = text === '안녕 여러분' ? 'هذا اختبار 123!' : result(text);
+    const answer = text === '안녕 여러분' ? 'هذا اختبار 123!' : text === 'this one stays the same' ? text : result(text);
     response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content: answer } }] }));
   });
   server.listen(0, '127.0.0.1');
@@ -158,6 +158,40 @@ async function check(name) {
     await sync({ enabled: true });
     await translated('Result otracosadistinta').waitFor();
     assert.equal(await chat.locator('#deleted .pink-translation').count(), 0);
+
+    // A message that was skipped can be translated with the button at its end.
+    const ask = chat.locator('.ggtranslate-ask');
+    await add(live('what a great play', { id: 'english' }) + live('this one stays the same', { id: 'same' }));
+    await pause(400);
+    assert.ok(!sent.includes('what a great play'));
+    await chat.locator('#reused .text-fragment').hover();
+    await pause(500);
+    assert.equal(await ask.count(), 0, 'a translated message was offered again');
+    await chat.locator('#english .text-fragment').hover();
+    await ask.waitFor();
+    const [end, offer] = [await chat.locator('#english .text-fragment').boundingBox(), await ask.boundingBox()];
+    assert.ok(offer.x >= end.x + end.width && Math.abs(offer.y + offer.height / 2 - end.y - end.height / 2) < 4, 'the button is not at the end of the message');
+    await chat.screenshot({ path: path.join(output, `${name}-chat-ask.png`) });
+    // New lines move the others, so the offer goes away before it can cover the wrong one.
+    await add(live('gg'));
+    assert.equal(await ask.count(), 0);
+    await chat.locator('#same .text-fragment').hover();
+    await chat.locator('#english .text-fragment').hover();
+    await ask.locator('button').click();
+    await translated('Result whatagreatplay').waitFor();
+    assert.equal(await ask.count(), 0);
+    assert.equal(sent.at(-1), 'what a great play');
+    await chat.locator('#same .text-fragment').hover();
+    await ask.locator('button').click();
+    await ask.getByText('The translation is the same.').waitFor();
+    assert.equal(sent.at(-1), 'this one stays the same');
+    await chat.locator('main').click({ position: { x: 5, y: 5 } });
+    await sync({ askButton: false });
+    await ask.waitFor({ state: 'detached' });
+    await chat.locator('#same .text-fragment').hover({ position: { x: 9, y: 9 } });
+    await pause(500);
+    assert.equal(await ask.count(), 0, 'the button appeared while it was turned off');
+    await sync({ askButton: true });
 
     // The correction box closes on a click elsewhere, unless something was typed into it.
     const box = chat.locator('.ggtranslate-correction');

@@ -257,7 +257,7 @@ function settingsChanged(changes, changed, area, refresh = invalidate) {
   if (different.some((key) => ['localUrl', 'localModel', 'localPrompt', 'localPreset'].includes(key))) resume('local');
   if (different.includes('relayEnabled')) resume('deepl');
   // The dictionary is read for every line, so a correction needs no fresh start.
-  if (different.some((key) => ![...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'legacyLocalFallback', 'channels', 'channelMode',
+  if (different.some((key) => ![...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'askButton', 'legacyLocalFallback', 'channels', 'channelMode',
     'slangEnabled', 'slangDictionary', 'slangTarget'].includes(key))) {
     refresh();
   } else if (different.some((key) => ['channels', 'channelMode'].includes(key))) {
@@ -345,7 +345,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ skipped: 'invalid' });
       return;
     }
-    enqueue({ text, source, assume: request.assume === true ? source : '', game: readGame(request.game) }, { tabId: sender.tab.id, documentId: sender.documentId,
+    enqueue({ text, source, assume: request.assume === true ? source : '', asked: request.asked === true, game: readGame(request.game) }, { tabId: sender.tab.id, documentId: sender.documentId,
       rowId: request.id, channel: request.channel || '', sendResponse });
     return true;
   }

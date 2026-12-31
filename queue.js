@@ -39,7 +39,8 @@ function accept(job, waiter) {
     return false;
   }
   // The languages someone reads say nothing about the one they write in.
-  const readable = job.draft ? job.source === baseLanguage(job.target) : skipLanguage(settings, job.source);
+  // Someone who clicks a message wants it translated, whatever the filters say.
+  const readable = job.draft ? job.source === baseLanguage(job.target) : !job.asked && skipLanguage(settings, job.source);
   if (!job.test && (!allowedChannel(settings, waiter.channel) || readable)) {
     waiter.sendResponse({ skipped: 'filtered' });
     return false;
@@ -51,11 +52,14 @@ function enqueue(input, waiter) {
   // Only a local model hears about the game, so other engines can share answers.
   const game = !settings || engineOrder(settings).includes('local') ? input.game?.id || '' : '';
   // An answer for a line whose language had to be guessed isn't one for a line whose language is known.
-  const key = `${input.source}${input.assume ? '!' : ''}:${input.target || ''}:${game}:${input.text}`;
+  const usual = `${input.source}${input.assume ? '!' : ''}:${input.target || ''}:${game}:${input.text}`;
+  const key = input.asked ? '?' + usual : usual;
   if (!accept(input, waiter)) return;
   if (!input.test) {
     if (settings && dictionaryResponse(input, waiter.sendResponse)) return;
-    const cached = translationCache.get(key);
+    // An earlier answer only counts for a clicked message if it wasn't hidden.
+    const earlier = input.asked && translationCache.get(usual);
+    const cached = translationCache.get(key) || (earlier?.translation && earlier);
     if (cached) {
       remember(key, cached);
       if (cached.translation) count('cached');
@@ -69,7 +73,7 @@ function enqueue(input, waiter) {
     }
   }
   const job = { ...input, key, queuedAt: Date.now(), waiters: [waiter], problems: [] };
-  // Someone is waiting to send a draft, so it goes ahead of chat.
+  // Someone is waiting to send a draft, or clicked this message, so it goes ahead of chat.
   if (urgent(job)) requestQueue.unshift(job);
   else requestQueue.push(job);
   trimQueue();
@@ -77,7 +81,7 @@ function enqueue(input, waiter) {
   processQueue();
 }
 
-const urgent = (job) => Boolean(job.test || job.draft);
+const urgent = (job) => Boolean(job.test || job.draft || job.asked);
 const jobProblem = (engine, job, chars = job.text.length) => findProblem(engine, chars, job.source, job.target, job.draft);
 // An engine that answers one line at a time can hang, and must not hold up the others.
 const stuck = (engine) => [...runs].some((run) => run.stuck && run.engine === engine);
@@ -282,7 +286,7 @@ function collect(engine, first) {
 }
 
 function slotDelay(job) {
-  if (job.test) return gtxDelay(false);
+  if (job.test || job.asked) return gtxDelay(false);
   const settle = job.draft ? DRAFT_SETTLE_MS : GATHER_MS;
   return Math.max(gtxDelay(!job.draft), Math.min(settle, job.queuedAt + settle - Date.now()));
 }
@@ -329,9 +333,10 @@ function waitForSlot(delay) {
 
 // A line that looked foreign here can turn out to be in a language the reader
 // knows. Keep any line with letters from another script, as it may be mixed.
-function alreadyReadable(job, detected) {
+function alreadyReadable(job, detected, translation) {
   const source = baseLanguage(detected);
   if (job.draft) return source === baseLanguage(job.target);
+  if (job.asked) return source === baseLanguage(settings.targetLanguage) && repeats(job.text, translation);
   if (job.test || !skipLanguage(settings, source)) return false;
   // Someone who reads another alphabet has nothing to gain from their own language "translated".
   if (OTHER_SCRIPTS.has(source)) return true;
@@ -354,7 +359,7 @@ function deliver(job, answer, engine, ms) {
     return;
   }
   const same = result.toLowerCase() === job.text.toLowerCase();
-  const translation = same || alreadyReadable(job, answer.detected) ? '' : result;
+  const translation = same || alreadyReadable(job, answer.detected, result) ? '' : result;
   const source = sourceOf(job, answer.detected);
   const response = { success: true, translation, engine, ms, ...(source && { source }) };
   if (!job.test) {

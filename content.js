@@ -221,6 +221,7 @@ function append(node, text, response) {
   if (response.engine === 'gtx' || response.engine === 'official') creditGoogle(span);
   rendered.set(node, span);
   lineBody(node).appendChild(span);
+  if (node === askRow) hideAsk();
 }
 
 function cancelRow(node) {
@@ -249,6 +250,7 @@ function retryFailed(time) {
 
 function forget(node) {
   cancelRow(node);
+  if (node === askRow) hideAsk();
   rendered.delete(node);
   failed.delete(node);
   node.querySelector(OUTPUT)?.remove();
@@ -278,7 +280,8 @@ function prepareRow(node) {
   return { node, text, plan };
 }
 
-function processMessageNode({ node, text, plan }) {
+// `asked` hears what became of a message that someone clicked.
+function processMessageNode({ node, text, plan, asked }) {
   if (!chrome.runtime?.id) return stop();
   const ticket = { id: ++sequence, sent: false };
   pending.set(node, ticket);
@@ -286,25 +289,29 @@ function processMessageNode({ node, text, plan }) {
     path === (globalThis.location?.pathname || '') && text === messageText(node) && !isFromIgnoredUser(node);
   const dispatch = (source) => {
     if (pending.get(node) !== ticket) return;
-    if (!valid() || source === null || skipLanguage(settings, source)) {
+    if (!valid() || (!asked && (source === null || skipLanguage(settings, source)))) {
       pending.delete(node);
+      asked?.();
       return;
     }
     if (!chrome.runtime?.id) return stop();
     ticket.sent = true;
-    chrome.runtime.sendMessage({ type: 'translate', id: ticket.id, text, channel, source, game: getGame(),
+    chrome.runtime.sendMessage({ type: 'translate', id: ticket.id, text, channel, source, game: getGame(), ...(asked && { asked: true }),
       ...(source && source === channelSource(sourceHints, channel) && { assume: true }) }, (response) => {
       const error = chrome.runtime.lastError;
       if (pending.get(node) !== ticket) return;
       const current = valid();
       pending.delete(node);
-      if (!current) return;
+      if (!current) return asked?.();
       if (!error && response?.success) {
         if (response.engine && !response.cached) {
           // A limit that leaves room for one more request hasn't gone away.
           for (const key of outages.keys()) if (key.startsWith(response.engine + ':') && !key.endsWith(':limit')) outages.delete(key);
         }
         if (response.translation) append(node, response.translation, response);
+      } else if (asked) {
+        // The button says what went wrong. It says nothing about the rest of chat.
+        seen.set(node, text);
       } else if (response?.skipped) {
         if (response.skipped === 'cancelled') seen.delete(node);
       } else if (error && !lost.has(node)) {
@@ -316,6 +323,7 @@ function processMessageNode({ node, text, plan }) {
         failed.set(node, response?.routeToken);
         showProblem(error ? { error: t('Extension error') } : response);
       }
+      asked?.(error ? { error: t('Extension error') } : response);
     });
   };
   const detector = chrome.i18n?.detectLanguage ? detectLocally : null;
@@ -401,9 +409,11 @@ function handleMutations(mutations) {
   }
   if (live) scan(rows);
   else rows.forEach(clearStale);
+  moveAsk();
 }
 
 function cancelPending() {
+  hideAsk();
   for (const node of pending.keys()) seen.delete(node);
   pending.clear();
   if (chrome.runtime?.id) chrome.runtime.sendMessage({ type: 'cancel' }, () => void chrome.runtime.lastError);
@@ -431,6 +441,7 @@ function watchChat() {
   if (found === chatContainer && path === nextPath && channel === nextChannel) return updateCompose();
   observer?.disconnect();
   closeCorrection();
+  hideAsk();
   if (chatContainer) cancelPending();
   clearNotices();
   if (channel !== nextChannel) heard.length = chinese.length = 0;
@@ -457,6 +468,7 @@ function stop() {
   clearInterval(chatCheck);
   clearTimeout(retryTimer);
   closeCorrection(true);
+  hideAsk();
   pending.clear();
   removeCompose();
   if (stopped || !settings.enabled || !chatContainer || !document.body) return;
@@ -491,7 +503,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changed.includes('targetLanguage')) closeCorrection();
   updateCompose(changed.some((key) => COMPOSE_FIELDS.includes(key) || key === 'targetLanguage'));
   // None of these change what a message says.
-  const unchanged = [...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'channels', 'channelMode'];
+  const unchanged = [...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'askButton', 'channels', 'channelMode'];
   if (wasAllowed === allowedChannel(settings, channel) && changed.every((key) => unchanged.includes(key))) return;
   ignoredUsers = parseIgnoredUsers(settings.ignoredUsers);
   dictionary = dictionaryEntries(settings);

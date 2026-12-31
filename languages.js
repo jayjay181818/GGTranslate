@@ -3,7 +3,7 @@ const CONTENT_DEFAULTS = {
   enabled: true, color: '#ff69b4', ignoredUsers: '', channelMode: 'exclude', channels: '',
   detectLatin: true, targetLanguage: 'en', skippedLanguages: '', showEngine: false,
   slangEnabled: false, slangDictionary: '草 = lol\nㅋㅋㅋ = hahaha\n8888 = applause', slangTarget: 'en',
-  layout: 'beside', showOriginal: true, languageBadge: false,
+  layout: 'beside', showOriginal: true, languageBadge: false, askButton: true,
   // An empty language follows the channel.
   composeEnabled: false, composeLanguage: ''
 };

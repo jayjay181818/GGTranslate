@@ -455,5 +455,9 @@
   "lower_request_refused_it_may_not_support_this_language": { "message": "solicitação recusada, talvez não aceite este idioma" },
   "another_settings_tab_is_downloading_a_pack_try_again_when_it_has_finis": { "message": "Outra aba de configurações está baixando um pacote. Tente de novo quando terminar." },
   "the_list_of_services_has_changed_read_it_again_before_you_answer": { "message": "A lista de serviços mudou. Leia de novo antes de responder." },
-  "chinese_traditional": { "message": "Chinês (tradicional)" }
+  "chinese_traditional": { "message": "Chinês (tradicional)" },
+  "translate_this_message": { "message": "Traduzir esta mensagem" },
+  "the_translation_is_the_same": { "message": "A tradução é igual." },
+  "translate_a_missed_message": { "message": "Traduzir uma mensagem que ficou de fora" },
+  "point_at_a_message_that_wasn_t_translated_and_click_the_button_at_its_": { "message": "Aponte para uma mensagem que não foi traduzida e clique no botão no final dela. Também funciona com os idiomas que você lê. A mensagem vai para os seus tradutores como qualquer outra." }
 }

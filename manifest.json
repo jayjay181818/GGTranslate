@@ -49,6 +49,7 @@
         "picker.js",
         "corrections.js",
         "compose.js",
+        "ask.js",
         "content.js"
       ],
       "css": [
