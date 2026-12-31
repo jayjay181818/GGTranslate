@@ -74,11 +74,26 @@ function getGame() {
 
 chrome.runtime.onMessage.addListener((request, sender, reply) => {
   if (request.type === 'get_channel') reply({ channel: getChannel() });
+  if (request.type === 'toggle') toggle();
   if (request.type === 'routes_changed') {
     if (request.routeToken !== noticeRoute) clearNotices();
     recoverRows(request.routeToken);
   }
 });
+
+// Someone pressed the shortcut here. The switch is the same one as in the toolbar menu.
+let toggled = false;
+function toggle() {
+  chrome.storage.sync.get({ enabled: true }, (saved) => {
+    if (chrome.runtime.lastError || !saved) return;
+    toggled = true;
+    chrome.storage.sync.set({ enabled: !saved.enabled }, () => {
+      if (!chrome.runtime.lastError) return;
+      toggled = false;
+      showNotice('GGTranslate · ' + t('Could not save. Try again.'), { ms: 4000 });
+    });
+  });
+}
 
 function isFromIgnoredUser(node) {
   if (!ignoredUsers.size) return false;
@@ -542,6 +557,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
     failed = new WeakMap();
     chatContainer?.querySelectorAll(OUTPUT).forEach((node) => node.remove());
   }
+  if (toggled && changed.includes('enabled')) {
+    showNotice('GGTranslate · ' + (settings.enabled ? t('Translation is on.') : t('Translation is off on every channel.')), { ms: 2500 });
+  }
+  toggled = false;
   catchUp();
 });
 

@@ -25,6 +25,8 @@ async function check(name) {
     await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { get: () => ['en-GB', 'en', 'de-AT', 'nb-NO', 'xx'] }));
     await open();
     await page.click('#agree');
+    await page.waitForSelector('#welcome:visible');
+    await page.locator('#read-list label').first().waitFor();
     const read = page.locator('#read-list');
     assert.deepEqual(await read.locator('label').allTextContents(), ['German', 'Norwegian Bokmål']);
     assert.equal(await read.locator('input:checked').count(), 0);
@@ -40,6 +42,18 @@ async function check(name) {
     await ready();
     await page.click('#read-more');
     assert.ok(await page.locator('#language-list input[value="no"]').isVisible());
+
+    // The browser may already use these keys for something else, so show what they really are.
+    await page.locator('nav [data-page="translation"]').click();
+    const shortcut = await worker.evaluate(() => chrome.commands.getAll().then((all) => all.find(({ name }) => name === 'toggle-translation')));
+    assert.equal(shortcut.description, 'Turn translation on or off on Twitch');
+    assert.equal(await page.textContent('#shortcut'), shortcut.shortcut || 'Not set');
+    console.log(name, 'shortcut:', shortcut.shortcut || 'not set');
+    await page.evaluate(() => scrollTo(0, 0));
+    await shot('shortcut');
+    const [keys] = await Promise.all([context.waitForEvent('page'), page.click('#change-shortcut')]);
+    assert.match(keys.url(), /^(chrome|helium|edge):\/\/extensions\/shortcuts/);
+    await keys.close();
 
     // Offline packs can go first with one click, once there is one, and never without being asked.
     await page.locator('nav [data-page="engines"]').click();

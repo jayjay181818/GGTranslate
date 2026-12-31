@@ -281,3 +281,16 @@ test('a save that wakes the worker also updates the page after removal, and a re
   await background.set({ targetLanguage: 'de' });
   assert.deepEqual(world.goodbyes.slice(-2), [GOODBYE, GOODBYE]);
 });
+
+test('the shortcut is passed to the page it was pressed on, and changes nothing by itself', async () => {
+  const world = createWorld();
+  world.signals = [];
+  const worker = startBackground(world, () => ({}));
+  const before = JSON.stringify(world.sync);
+  worker.press('toggle-translation', { id: 7 });
+  worker.press('toggle-translation', undefined);
+  worker.press('something-else', { id: 7 });
+  await world.run(500);
+  assert.deepEqual(world.signals, ['toggle']);
+  assert.equal(JSON.stringify(world.sync), before);
+});

@@ -61,6 +61,12 @@
     }
   ],
   "options_page": "popup.html",
+  "commands": {
+    "toggle-translation": {
+      "suggested_key": { "default": "Alt+Shift+G" },
+      "description": "__MSG_toggle_command__"
+    }
+  },
   "background": {
     "service_worker": "background.js"
   },

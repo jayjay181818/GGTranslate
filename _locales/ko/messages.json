@@ -476,5 +476,12 @@
   "channel_languages": { "message": "채널 언어" },
   "that_isn_t_a_ggtranslate_settings_file": { "message": "GGTranslate 설정 파일이 아니에요." },
   "loaded_look_through_your_settings_then_choose_save_changes": { "message": "불러왔어요. 설정을 살펴본 다음 ‘변경사항 저장’을 누르세요." },
-  "this_file_matches_the_settings_you_have": { "message": "이 파일은 지금 설정과 같아요." }
+  "this_file_matches_the_settings_you_have": { "message": "이 파일은 지금 설정과 같아요." },
+  "toggle_command": { "message": "Twitch에서 번역 켜기/끄기" },
+  "keyboard_shortcut": { "message": "키보드 단축키" },
+  "turn_translation_on_or_off_while_you_re_on_twitch": { "message": "Twitch를 보면서 번역을 켜거나 꺼요." },
+  "change": { "message": "변경" },
+  "not_set": { "message": "설정 안 됨" },
+  "translation_is_on": { "message": "번역이 켜져 있어요." },
+  "shortcut_1": { "message": "단축키: $1" }
 }

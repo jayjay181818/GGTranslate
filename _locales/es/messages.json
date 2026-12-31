@@ -476,5 +476,12 @@
   "channel_languages": { "message": "Idiomas de los canales" },
   "that_isn_t_a_ggtranslate_settings_file": { "message": "Ese no es un archivo de configuración de GGTranslate." },
   "loaded_look_through_your_settings_then_choose_save_changes": { "message": "Cargado. Revisa tu configuración y luego elige «Guardar cambios»." },
-  "this_file_matches_the_settings_you_have": { "message": "Este archivo coincide con la configuración que ya tienes." }
+  "this_file_matches_the_settings_you_have": { "message": "Este archivo coincide con la configuración que ya tienes." },
+  "toggle_command": { "message": "Activar o desactivar la traducción en Twitch" },
+  "keyboard_shortcut": { "message": "Atajo de teclado" },
+  "turn_translation_on_or_off_while_you_re_on_twitch": { "message": "Activa o desactiva la traducción mientras estás en Twitch." },
+  "change": { "message": "Cambiar" },
+  "not_set": { "message": "Sin asignar" },
+  "translation_is_on": { "message": "La traducción está activada." },
+  "shortcut_1": { "message": "Atajo: $1" }
 }

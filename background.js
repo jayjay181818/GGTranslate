@@ -336,6 +336,11 @@ function toolbarStatus() {
   };
 }
 
+// The shortcut only does something on a Twitch page, which saves the change and says so in chat.
+chrome.commands?.onCommand.addListener((command, tab) => {
+  if (command === 'toggle-translation' && tab?.id >= 0) chrome.tabs.sendMessage(tab.id, { type: 'toggle' }).catch(() => {});
+});
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.type === 'settings_ready') {
     ensureReady().then(sendResponse);

@@ -152,6 +152,10 @@ async function load() {
 }
 
 translatePage();
+chrome.commands?.getAll().then((commands) => {
+  const { shortcut } = commands.find(({ name }) => name === 'toggle-translation') || {};
+  if (shortcut) document.querySelector('header .switch').title = t('Shortcut: $1', shortcut);
+}).catch(() => {});
 showRoute();
 showEngines();
 load().catch(() => feedback(t('Could not read your settings. Try again.'), true));

@@ -231,6 +231,21 @@ async function check(name) {
     await chat.bringToFront();
     await translated('Result holasinmotor').waitFor();
 
+    // The shortcut turns the same switch as the toolbar menu, and says which way.
+    const press = () => worker.evaluate(async () => {
+      for (const { id } of await chrome.tabs.query({ active: true })) await chrome.tabs.sendMessage(id, { type: 'toggle' }).catch(() => {});
+    });
+    await press();
+    await notice.getByText('GGTranslate · Translation is off on every channel.').waitFor();
+    assert.equal(await worker.evaluate(() => chrome.storage.sync.get('enabled').then((s) => s.enabled)), false);
+    await add(live('hola en pausa'));
+    await pause(500);
+    assert.ok(!sent.includes('hola en pausa'));
+    await press();
+    await notice.getByText('GGTranslate · Translation is on.').waitFor();
+    await translated('Result holaenpausa').waitFor();
+    await notice.waitFor({ state: 'detached' });
+
     // Say what the channel speaks, and lines already on screen follow.
     await add(live('salam'));
     await pause(500);

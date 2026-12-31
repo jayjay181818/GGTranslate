@@ -982,6 +982,14 @@ function showNextStep() {
   tickSkipped();
 }
 
+// Only the browser's own page can change the keys.
+async function showShortcut() {
+  const commands = await chrome.commands?.getAll().catch(() => null);
+  const command = commands?.find(({ name }) => name === 'toggle-translation');
+  byId('shortcut-row').hidden = !command;
+  byId('shortcut').textContent = command?.shortcut || t('Not set');
+}
+
 async function saveFile() {
   const now = new Date();
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
@@ -1025,6 +1033,7 @@ async function restoreOptions() {
     for (const engine of PACK_ENGINES) byId(engine + '-first').textContent = t('Use $1 first', ENGINE_NAMES[engine]);
     fillLanguages();
     makePackList();
+    showShortcut();
     await loadForm();
     tickSkipped();
     releasePackAccess();
@@ -1099,6 +1108,8 @@ byId('consent-open').addEventListener('click', () => {
 });
 byId('welcome-go').addEventListener('click', () => openEngine(nextEngine()));
 byId('read-more').addEventListener('click', chooseReadable);
+byId('change-shortcut').addEventListener('click', () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }));
+window.addEventListener('focus', showShortcut);
 byId('save-file').addEventListener('click', saveFile);
 byId('load-file').addEventListener('click', () => byId('settings-file').click());
 byId('settings-file').addEventListener('change', async ({ target }) => {

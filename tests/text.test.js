@@ -9,7 +9,7 @@ const { read } = require('./helpers');
 const folder = path.join(__dirname, '../_locales');
 const messages = (locale) => JSON.parse(read(`_locales/${locale}/messages.json`));
 const locales = fs.readdirSync(folder).filter((name) => name !== 'en');
-const own = ['app_name', 'app_description', 'language'];
+const own = ['app_name', 'app_description', 'toggle_command', 'language'];
 const parts = (text) => [...text.matchAll(/\$[1-9]|<\/?\d>/g)].map((match) => match[0]).sort();
 
 test('every text has its own key, and the script that shows it passes plain text', async () => {

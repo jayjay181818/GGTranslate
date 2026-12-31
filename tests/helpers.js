@@ -151,6 +151,7 @@ function startBackground(world, respond) {
           if (world.failGoodbye) throw new Error('refused');
         }
       },
+      commands: { onCommand: event('command') },
       action: {
         onClicked: event('click'),
         setBadgeText: async ({ text }) => { world.badge = text; },
@@ -183,6 +184,7 @@ function startBackground(world, respond) {
     install: (previousVersion) => listeners.installed({ reason: previousVersion ? 'update' : 'install', previousVersion }),
     settingsReady: () => new Promise((resolve) => listeners.message({ type: 'settings_ready' }, {}, resolve)),
     closeTab: (tabId) => listeners.tabRemoved(tabId),
+    press: (command, tab) => listeners.command(command, tab),
     cancel: (tabId = 1) => listeners.message({ type: 'cancel' }, { tab: { id: tabId } }, () => {}),
     // Resolves to the response, with the time it took
     translate: (text, tabId = 1, extra = {}) => new Promise((resolve) => {
