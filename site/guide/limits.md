@@ -12,7 +12,9 @@ GGTranslate is free. Google Cloud, Azure and DeepL can charge you, so GGTranslat
 | Azure Translator | 100,000 characters a day, 1,990,000 a month |
 | DeepL | 100,000 characters in total |
 
-Change them in each engine’s settings under **Engines**. A limit of zero turns that engine off. On-device, offline and Local LLM engines have no limit.
+If you [translate what you type](typing.md), part of Free Google’s hourly limit is kept for chat. Once 70% of the hour’s requests are used, typing waits if it has already had 30%.
+
+Change the limits in each engine’s settings under **Engines**. A limit of zero turns that engine off. On-device, offline and Local LLM engines have no limit.
 
 ## See what you’ve used
 

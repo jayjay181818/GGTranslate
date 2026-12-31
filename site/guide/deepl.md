@@ -1,15 +1,21 @@
-<!-- Translate Twitch chat with DeepL · GGTranslate | Use DeepL for Twitch chat in GGTranslate. You need a paid DeepL API plan, Node.js and the small helper program that comes with the extension. -->
+<!-- Translate Twitch chat with DeepL · GGTranslate | Use DeepL for Twitch chat in GGTranslate. You need a paid DeepL API plan, Node.js and a small helper program on your computer. -->
 # DeepL
 
-DeepL [doesn’t accept requests straight from a browser](https://developers.deepl.com/docs/best-practices/cors-requests), so GGTranslate comes with a small helper program that passes them on. You need a paid DeepL API plan and Node.js 22 or later.
+DeepL [doesn’t accept requests straight from a browser](https://developers.deepl.com/docs/best-practices/cors-requests), so a small helper program on your computer passes them on. You need a paid DeepL API plan and Node.js 22 or later.
 
 > [!IMPORTANT]
 > Check [DeepL’s terms](https://www.deepl.com/en/pro-license) for your plan first. The Developer plan doesn’t allow personal data, which chat can contain.
 
+## Get the helper
+
+The Chrome Web Store copy of GGTranslate doesn’t include the helper. Download the ZIP from the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest) and extract it. The helper is `deepl-helper.cjs` in its `tools` folder. You don’t need to load that copy into your browser.
+
+If you already use the helper, replace it with the one from version 0.14.2 or later. Older ones don’t pass on which language DeepL found, so messages in **Languages I read** could still be translated.
+
 ## Start the helper
 
 1. In GGTranslate, open **Engines**, then **DeepL**, and copy the extension ID.
-2. Open PowerShell 7 in the GGTranslate folder and run this. It asks for the ID and your key, and doesn’t show the key.
+2. Open PowerShell 7 in the **GGTranslate** folder you extracted and run this. It asks for the ID and your key, and doesn’t show the key.
 
 ```
 $extensionId = Read-Host 'GGTranslate extension ID'

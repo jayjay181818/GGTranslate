@@ -295,3 +295,22 @@ test('a failed or stuck offline engine is replaced, and answers reach the right 
   assert.ok(world.closed);
   assert.equal(listener({ type: 'offline_translate', id: 'x', lines: [] }, { id: 'fixture', tab: { id: 1 } }, () => {}), undefined);
 });
+
+test('a slow computer gets as many lines at once as it can finish in time', async () => {
+  const { world, worker } = setup({ engines: ['offline'], packs: ['ja'] });
+  // Half a second a line, one request at a time, and the 14 second limit from models.js.
+  let busyUntil = 0;
+  world.model = (message) => {
+    const took = Math.max(world.now, busyUntil) - world.now + message.lines.length * 500;
+    if (took <= 14000) busyUntil = world.now + took;
+    return new Promise((resolve) => world.setTimeout(() => resolve(took > 14000 ? { error: 'offline engine took too long' } :
+      { answers: message.lines.map(({ text }) => ({ text: 'OFF ' + text })) }), Math.min(took, 14000)));
+  };
+  let translated = 0;
+  for (let i = 0; i < 240; i++) {
+    world.setTimeout(() => worker.translate('こんにちは' + i, 1, { source: 'ja' }).then((answer) => { if (answer?.success) translated++; }), i * 250);
+  }
+  await world.run();
+  // A minute of chat and the wait after it allow about 150. Requests of 40 lines used to give 40.
+  assert.ok(translated > 120, `${translated} lines`);
+});

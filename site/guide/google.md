@@ -15,10 +15,11 @@ Each request can carry up to 40 waiting messages. You can change these numbers u
 
 ## Google Cloud
 
-1. In your own Google Cloud project, turn on [Cloud Translation](https://cloud.google.com/translate) and create an API key.
-2. Restrict the key to the Cloud Translation API, and set a quota there too.
-3. In GGTranslate, open **Engines**, then **Google Cloud**, and paste the key.
-4. Save, and [test it](engines.md#test-an-engine).
+1. In your own Google Cloud project, [turn on billing](https://docs.cloud.google.com/billing/docs/how-to/modify-project). Google needs it even if you stay inside the free allowance, and refuses every request without it.
+2. Turn on [Cloud Translation](https://cloud.google.com/translate) and create an API key.
+3. Restrict the key to the Cloud Translation API, and set a quota there too.
+4. In GGTranslate, open **Engines**, then **Google Cloud**, and paste the key.
+5. Save, and [test it](engines.md#test-an-engine).
 
 ![The Google Cloud settings with a box for the key, Google’s translation notice and daily and monthly limits](images/google-cloud.webp)
 

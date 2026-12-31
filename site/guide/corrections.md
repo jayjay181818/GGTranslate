@@ -13,6 +13,8 @@ If a translation is wrong, fix it once and GGTranslate remembers.
 
 From then on, that exact message uses your version. It doesn’t need an engine or use up a limit.
 
+Opening the editor in chat needs a mouse. With a keyboard, add the correction to your dictionary in settings instead.
+
 ## Edit your dictionary
 
 Corrections are saved under **Channels & chat**, in **Chat dictionary**. You can add your own there too, one on each line:

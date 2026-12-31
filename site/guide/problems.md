@@ -23,7 +23,7 @@ It reached a limit or Google blocked it. The toolbar panel shows when it’ll tr
 
 ## The language is wrong or missing
 
-Short messages are easy to misread. Set a [hint for the channel](chat.md#help-with-short-messages).
+Short messages are easy to misread. Set a [hint for the channel](chat.md#help-with-short-messages). Messages already on screen are checked again.
 
 ## What I type isn’t translated
 
@@ -36,7 +36,8 @@ Short messages are easy to misread. Set a [hint for the channel](chat.md#help-wi
 
 - Check the server is running and the model is loaded, then press **Check server**.
 - If it’s on another computer, check **Serve on Local Network** is on and that your browser allowed the address.
-- After a failed request, GGTranslate waits a minute before trying again. **Retry** in **Usage & tests** skips the wait.
+- If **Check server** says it refuses browser extensions, [let Ollama accept GGTranslate](local-llm.md#let-ollama-accept-ggtranslate).
+- After a failed request, GGTranslate waits before it tries again, for up to 15 minutes if the server keeps failing. Your next engine takes over meanwhile. **Retry** in **Usage & tests** skips the wait.
 - If it’s slow, choose a smaller model or one that doesn’t think first.
 
 ## On-device translator is unavailable

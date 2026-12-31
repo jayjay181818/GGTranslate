@@ -1,6 +1,6 @@
 # GGTranslate privacy policy
 
-Last updated: 30 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0, and the page that opens after removal is new in 0.13.0.
+Last updated: 31 December 2026. Applies to GGTranslate 0.9.0 and later. **Translate what I type** and today’s totals are new in 0.12.0, and the page that opens after removal is new in 0.13.0.
 
 GGTranslate translates Twitch chat in your browser. There is no GGTranslate server and no account. The developer does not receive, collect or sell your chat, what you type, your settings or information about how you use GGTranslate. The extension contains no analytics, adverts or tracking.
 
@@ -36,6 +36,8 @@ Each message goes to the first engine in your list that can handle it. If that e
 | Azure Translator | Microsoft (api.cognitive.microsofttranslator.com) | The message, your target language, your API key and its region |
 | DeepL | A helper program you run yourself, which forwards it to DeepL (api.deepl.com) | The message and your target language. The helper adds your API key. |
 
+If you set **If unclear, assume** for a channel, online engines are also told that language for unclear messages.
+
 On a new installation, GGTranslate checks whether your browser has its own translator. If it does, the on-device translator is first, Free Google is second and Google Cloud is third. If it doesn't, Free Google is first and Google Cloud is second. Google Cloud, Azure and DeepL do nothing until you set them up. The on-device translator needs a language pack for each language. **If you agreed to online translation, messages are sent to Google through Free Google until you prepare one, and for any language you have not prepared.**
 
 Usernames, channel names and your Twitch identity are not added to these requests. A name that someone types inside a message can be sent as part of it. Online services also see your IP address and ordinary browser details, as any website does. Their own policies cover what they do with this: [Google](https://policies.google.com/privacy), [Google Cloud](https://cloud.google.com/terms/cloud-privacy-notice), [Microsoft](https://privacy.microsoft.com/privacystatement), [DeepL](https://www.deepl.com/privacy).
@@ -53,7 +55,7 @@ GGTranslate never sends a chat message. It can put the translation in the chat b
 ## Downloads
 
 - Pressing **Prepare pack** lets your browser download a language pack from its maker.
-- Pressing **Download** under Offline packs gets files from Mozilla's public storage, hosted by Google at storage.googleapis.com. Access to that address is given up when the download ends.
+- Pressing **Download** under Offline packs gets files from Mozilla's public storage, hosted by Google at storage.googleapis.com. Access to that address is given up when the download ends. If you close settings during a download, it is given up when GGTranslate next runs.
 
 No chat is part of either download.
 
@@ -90,7 +92,8 @@ This part is about web pages, not the extension. None of it includes your chat, 
 |---|---|
 | Browser sync, shared between your own browsers if you have sync turned on | Preferences, including how translations look and the language you write in, engine order and limits, channel rules, language hints, ignored chatters, chat dictionary (including messages you corrected), Local LLM address, model and prompt |
 | This browser only | Google Cloud and Azure keys, usage counts, how many messages were translated, reused or failed today, your answer about online translation, Local only, busy chat backup, DeepL helper permission, the list of prepared languages, downloaded offline packs |
-| Memory, until the browser or extension restarts | Up to 500 recent translations, including of what you typed, response times and error types, the last channel you opened settings from |
+| Memory, until about 30 seconds after GGTranslate last had something to do | Up to 500 recent translations, including of what you typed |
+| Memory, until the browser or extension restarts | Response times and error types, the last channel you opened settings from |
 
 GGTranslate does not keep a history of chat or of what you type. **Clear** in the toolbar menu resets today’s totals and forgets recent translations. API keys are stored in your browser's extension storage, which is not a password vault, and are sent only to the service they belong to.
 

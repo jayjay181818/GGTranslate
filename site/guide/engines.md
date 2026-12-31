@@ -17,7 +17,7 @@ An engine is what does the translating. You can use one or several, in any order
 
 ## Set the order
 
-Open **Engines** in settings. GGTranslate tries the first engine. If that one can’t handle a message, fails or reaches a limit, the same message goes to the next. Use the arrows to move an engine, **Remove** to stop using it, then save.
+Open **Engines** in settings. GGTranslate tries the first engine. If that one can’t handle a message, fails or reaches a limit, the same message goes to the next. Use the arrows to move an engine, **Remove** to stop using it, then save. After a brief fault, GGTranslate tries the message once more before it gives up.
 
 ![The engine list with On-device translator first, then Free Google and Google Cloud, each with arrows and a Remove button](images/engines.webp)
 

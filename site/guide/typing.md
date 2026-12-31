@@ -12,6 +12,8 @@ Write in your own language, see the message in another one, and send it yourself
 
 ![A message written in English in the chat box, with its Japanese translation shown above it](images/typing.webp)
 
+If you use 7TV and it can complete an emote name, <kbd>Tab</kbd> does that first. Press it again for the translation. You can also select the translation with your mouse and copy it.
+
 GGTranslate never sends a message for you. **Undo** brings your own words back, and <kbd>Esc</kbd> hides the translation.
 
 ## Pick the language

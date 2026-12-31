@@ -8,7 +8,7 @@ Use an AI model you run yourself, in LM Studio, Ollama or anything else with an 
 1. Load a model and start the server in LM Studio or Ollama.
 2. In GGTranslate, open **Engines** and add **Local LLM**.
 3. Under its settings, press **Use LM Studio** or **Use Ollama**.
-4. Press **Check server** and choose your model.
+4. Press **Check server** and choose your model. If it says the server refuses browser extensions, see [Let Ollama accept GGTranslate](#let-ollama-accept-ggtranslate).
 5. Move the engine where you want it, save, and [test it](engines.md#test-an-engine).
 
 ![The Local LLM settings with buttons for LM Studio and Ollama, the server address, the model and the prompt](images/local-llm.webp)
@@ -32,6 +32,22 @@ For a [TranslateGemma](https://ollama.com/library/translategemma) model in Ollam
 
 The default prompt is written for Twitch chat. In your own, `{target}` becomes the language you translate into and `{game}` becomes a sentence about the game being streamed. **Restore default prompt** brings the original back.
 
-## If Ollama refuses
+## Let Ollama accept GGTranslate
 
-Ollama may block requests from extensions. [Allow your extension’s origin](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama) in Ollama’s settings.
+Ollama turns browser extensions away until you allow them. **Check server** tells you when this happens and shows the line you need, with the ID of your copy of GGTranslate. For the Chrome Web Store copy it is:
+
+```
+OLLAMA_ORIGINS=chrome-extension://kiohbbhbcbhlidgggckkekihlpccakgg
+```
+
+On Windows:
+
+1. Quit Ollama from its icon beside the clock.
+2. Open PowerShell and run the line below. If **Check server** showed another ID, use that one.
+3. Start Ollama again from the Start menu, then press **Check server** once more.
+
+```
+setx OLLAMA_ORIGINS "chrome-extension://kiohbbhbcbhlidgggckkekihlpccakgg"
+```
+
+On a Mac, run `launchctl setenv OLLAMA_ORIGINS "chrome-extension://kiohbbhbcbhlidgggckkekihlpccakgg"` in Terminal and restart Ollama. On Linux, or if you already allow other addresses, see [Ollama’s own instructions](https://docs.ollama.com/faq#how-can-i-allow-additional-web-origins-to-access-ollama).
