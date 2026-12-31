@@ -44,10 +44,17 @@ async function askModels(message, signal) {
   }
 }
 
+// Whoever prepared Chinese for what they type before 0.15.0 only has Simplified. If nobody chose
+// Traditional, and it's only a guess from the channel, that beats sending the draft online.
+function pairTarget(job) {
+  const has = (target) => device.browserPairs?.includes(`${job.source}:${target}`);
+  return job.guessed && job.target === 'zh-Hant' && !has('zh-Hant') && has('zh') ? 'zh' : job.target;
+}
+
 async function translateOnDevice([job], signal) {
   const { source, text } = job;
   if (!source) throw new EngineError(t('source language unknown'));
-  const result = await askModels({ type: 'model_translate', source, target: targetOf(job), text }, signal);
+  const result = await askModels({ type: 'model_translate', source, target: pairTarget(job) || targetOf(job), text }, signal);
   return [{ text: result?.translation }];
 }
 

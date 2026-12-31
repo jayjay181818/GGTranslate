@@ -416,10 +416,12 @@ async function listPairs() {
   if (String(saved) !== String(browserPairs)) await chrome.storage.local.set({ browserPairs });
 }
 
-// What someone types goes the other way, which the browser counts as another pair.
+// What someone types goes the other way, which the browser counts as another pair. A Chinese
+// channel can write in either of two ways, and each is a pair of its own.
 function packPairs() {
   const [from, to] = [byId('pack-source').value, byId('targetLanguage').value];
-  return [[from, to], ...(byId('pack-typing').checked ? [[baseLanguage(to), from]] : [])]
+  const back = from === 'zh' ? ['zh', 'zh-Hant'] : [from];
+  return [[from, to], ...(byId('pack-typing').checked ? back.map((written) => [baseLanguage(to), written]) : [])]
     .map(([sourceLanguage, targetLanguage]) => ({ sourceLanguage, targetLanguage }));
 }
 const pairKey = ({ sourceLanguage, targetLanguage }) => `pair:${sourceLanguage}:${targetLanguage}`;

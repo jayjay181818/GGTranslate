@@ -146,6 +146,13 @@ test('a busy chat backup stays behind Local only, the answer about going online 
   assert.ok(answers.some((answer) => answer.engine === 'local'));
 });
 
+test('a backup with a few characters left does not make chat late', async () => {
+  const slowest = async (officialDailyLimit) => Math.max(...(await busyChat({ order: ['local', 'official'], busyEngine: 'official', lines: 60, every: 1000,
+    sync: { officialDailyLimit }, took: { local: 2000 } })).answers.map((answer) => answer.took || 0));
+  // Not one of these lines fits in three characters, so the queue is as short as with nothing left.
+  assert.ok(await slowest(3) <= 25000, String(await slowest(3)));
+});
+
 test('beside a busy local engine, online requests still go one at a time', async () => {
   let now = 0, most = 0;
   const { world, worker } = start({
@@ -249,15 +256,28 @@ test('upgrades keep plain Latin detection off unless it was chosen, new installa
   assert.equal(loadContent()('CONTENT_DEFAULTS.detectLatin'), true);
 });
 
+test('an update turns off a backup that never did anything, and keeps one that did', async () => {
+  for (const [previous, order, expected] of [
+    ['0.14.1', ['local', 'gtx', 'official'], ''], ['0.14.2', ['gtx', 'local', 'official'], 'official'], ['0.15.0', ['local', 'gtx', 'official'], 'official']
+  ]) {
+    const { world, worker } = start({ sync: Object.fromEntries(order.map((engine, i) => ['priority' + (i + 1), engine])), local: { busyEngine: 'official' } });
+    worker.install(previous);
+    await world.run();
+    assert.equal(world.local.busyEngine, expected, previous + ' ' + order);
+  }
+});
+
 test('a page left over from an update asks once for a refresh, and stays quiet when switched off', () => {
   for (const enabled of [true, false]) {
     const shown = [];
+    let removed = 0;
     const run = loadContent({ clearInterval() {}, clearTimeout() {}, document: {
       hidden: false, addEventListener() {}, body: { appendChild: (node) => shown.push(node) },
-      createElement: () => ({ classList: { add() {} }, setAttribute() {}, addEventListener() {}, append() {}, remove() {} })
+      createElement: () => ({ classList: { add() {} }, setAttribute() {}, addEventListener() {}, append() {}, remove() { removed++; } })
     } });
-    run(`settings.enabled = ${enabled}; chatContainer = {}; watchChat(); watchChat();`);
+    run(`settings.enabled = ${enabled}; chatContainer = {}; watchChat(); watchChat(); stop();`);
     assert.equal(shown.length, enabled ? 1 : 0);
+    assert.equal(removed, 0);
     if (enabled) assert.match(shown[0].textContent, /Refresh this tab/);
   }
 });

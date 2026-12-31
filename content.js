@@ -334,6 +334,7 @@ function processMessageNode({ node, text, plan, asked }) {
   const dispatch = (source) => {
     if (pending.get(node) !== ticket) return;
     if (!valid() || (!asked && (source === null || skipLanguage(settings, source)))) {
+      noteChinese(source, text);
       pending.delete(node);
       asked?.();
       return;
@@ -508,7 +509,8 @@ let stopped = false;
 const STOPPED = t('GGTranslate was updated or turned off · Refresh this tab to translate chat');
 const DISMISS = t('Dismiss');
 function stop() {
-  clearNotices();
+  // A click on an old button gets here again. That mustn't take the request to refresh away.
+  if (!stopped) clearNotices();
   observer?.disconnect();
   clearInterval(chatCheck);
   clearTimeout(retryTimer);

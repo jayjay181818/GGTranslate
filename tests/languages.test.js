@@ -229,6 +229,8 @@ test('what someone types follows the way a channel writes Chinese', () => {
   // Nothing to go by, as in "good" or "ha ha".
   assert.equal(written('好', '哈哈'), 'zh-Hant');
   assert.equal(written(), 'zh-Hant');
+  // 死 is written the same in both.
+  assert.equal(written('笑死', '太强了'), 'zh');
 });
 
 test('a disabled or differently targeted dictionary never substitutes a translation', () => {

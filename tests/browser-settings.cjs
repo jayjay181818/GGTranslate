@@ -86,6 +86,16 @@ async function check(name) {
     page.once('dialog', (dialog) => dialog.accept());
     await open();
 
+    // Someone who writes in a Chinese channel needs both ways of writing it.
+    const pairs = (source, typing) => page.evaluate(([source, typing]) => {
+      byId('pack-source').value = source;
+      byId('pack-typing').checked = typing;
+      return packPairs().map(({ sourceLanguage, targetLanguage }) => sourceLanguage + ':' + targetLanguage);
+    }, [source, typing]);
+    assert.deepEqual(await pairs('zh', false), ['zh:en']);
+    assert.deepEqual(await pairs('zh', true), ['zh:en', 'en:zh', 'en:zh-Hant']);
+    assert.deepEqual(await pairs('ja', true), ['ja:en', 'en:ja']);
+
     // The browser counts the size of an item the way we do, to the byte.
     const limits = await worker.evaluate(async () => {
       const results = [];
@@ -149,6 +159,17 @@ async function check(name) {
     assert.deepEqual(await saved('sync', 'skippedLanguages', 'slangDictionary', 'sourceHints'),
       { skippedLanguages: 'no', slangDictionary: 'gg = good game', sourceHints: { fixture: 'ja' } });
     assert.equal((await order())[0], 'offline');
+
+    // A backup that doesn't fit the order shows as off, and a new order doesn't wake it.
+    await worker.evaluate(() => Promise.all([chrome.storage.local.set({ busyEngine: 'official' }), chrome.storage.sync.set({ priority1: 'official', priority2: 'gtx', priority3: 'local', priority4: 'none' })]));
+    await open();
+    assert.equal(await page.inputValue('#busyEngine'), '');
+    assert.equal(await page.textContent('#status'), '');
+    await page.evaluate(() => { order = ['local', 'gtx', 'official']; renderOrder(); changed(); });
+    assert.equal(await page.inputValue('#busyEngine'), '');
+    await page.click('#save');
+    await status('Settings saved');
+    assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('busyEngine')).busyEngine), '');
 
     assert.deepEqual(errors, []);
     console.log(name, 'settings page passed');

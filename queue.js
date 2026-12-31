@@ -52,7 +52,7 @@ function enqueue(input, waiter) {
   // Only a local model hears about the game, so other engines can share answers.
   const game = !settings || engineOrder(settings).includes('local') ? input.game?.id || '' : '';
   // An answer for a line whose language had to be guessed isn't one for a line whose language is known.
-  const usual = `${input.source}${input.assume ? '!' : ''}:${input.target || ''}:${game}:${input.text}`;
+  const usual = `${input.source}${input.assume ? '!' : ''}:${input.target || ''}${input.guessed ? '?' : ''}:${game}:${input.text}`;
   const key = input.asked ? '?' + usual : usual;
   if (!accept(input, waiter)) return;
   if (!input.test) {
@@ -65,6 +65,9 @@ function enqueue(input, waiter) {
       if (cached.translation) count('cached');
       return waiter.sendResponse({ ...cached, cached: true });
     }
+    // An online service may be busy with this very line. Its answer will do, so don't pay for another.
+    const underway = input.asked && runningJobs().find((job) => job.key === usual && job.sent);
+    if (underway) Object.assign(underway, { key, asked: true });
     const match = [...runningJobs(), ...requestQueue].find((job) => !job.test && job.key === key && (job.waiters.length || job.sent));
     if (match) {
       if (match.waiters.length >= MAX_WAITERS) match.waiters.shift().sendResponse(OVERFLOW);
@@ -82,7 +85,7 @@ function enqueue(input, waiter) {
 }
 
 const urgent = (job) => Boolean(job.test || job.draft || job.asked);
-const jobProblem = (engine, job, chars = job.text.length) => findProblem(engine, chars, job.source, job.target, job.draft);
+const jobProblem = (engine, job, chars = job.text.length) => findProblem(engine, chars, job.source, engine === 'browser' ? pairTarget(job) : job.target, job.draft);
 // An engine that answers one line at a time can hang, and must not hold up the others.
 const stuck = (engine) => [...runs].some((run) => run.stuck && run.engine === engine);
 const unsure = (engine) => stuck(engine) || (!PROVIDERS[engine].batch && stats[engine]?.failures > 0);
@@ -91,7 +94,8 @@ const hasSpare = (job) => job.remaining.slice(1).some((engine) => !jobProblem(en
 // Would this line end up with an engine that takes one at a time? A backup that takes many at once
 // can keep up with more.
 function goesAlone(job, order, backup) {
-  const ready = order.filter((engine) => !jobProblem(engine, job, 1));
+  // What is left of a backup's limit has to be enough for this line.
+  const ready = order.filter((engine) => !jobProblem(engine, job, engine === backup ? undefined : 1));
   const next = ready.find((engine) => !unsure(engine)) || ready[0];
   return next && !PROVIDERS[next].batch && !(PROVIDERS[backup]?.batch && ready.includes(backup));
 }
@@ -186,7 +190,8 @@ function reportProblem(job) {
     problem.brief && Date.now() + BRIEF_RESTS[1])).filter(Boolean);
   const retryAt = times.length ? Math.min(...times) : undefined;
   // While no engine can translate anything, that is the reason, and not what is special about this line.
-  const blocked = !job.test && !retryAt && routeStatus().state === 'blocked';
+  // A draft has its own target language, so only its own reasons count.
+  const blocked = !job.test && !job.draft && !retryAt && routeStatus().state === 'blocked';
   const shown = mainProblem(blocked ? engineOrder(settings).map((engine) => ({ engine, ...findProblem(engine, 1) })) : job.problems);
   const message = shown ? `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` : t('No translation engine selected');
   const engine = shown?.engine;

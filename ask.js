@@ -10,7 +10,8 @@ let askState = '';
 
 // The text someone can ask for, or nothing.
 function askText(node) {
-  if (!settings.askButton || !active() || !node.isConnected || node.querySelector(OUTPUT) || isFromIgnoredUser(node)) return '';
+  // An update leaves this script in the page, but it can't reach the extension any more.
+  if (!settings.askButton || !chrome.runtime?.id || !active() || !node.isConnected || node.querySelector(OUTPUT) || isFromIgnoredUser(node)) return '';
   const text = messageText(node);
   return chatSample(text) && text;
 }

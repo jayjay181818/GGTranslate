@@ -22,10 +22,14 @@ let draft = '', offered = '', placed = '', original = '';
 // ones look like. Kept in this page only.
 const heard = [];
 let chinese = [];
-function noteLanguage(source, text = '') {
+function noteLanguage(source, text) {
   if (!Object.hasOwn(LANGUAGES, source || '')) return;
   heard.push(source);
   if (heard.length > 40) heard.shift();
+  noteChinese(source, text);
+}
+// Also for messages that aren't translated because the reader knows Chinese.
+function noteChinese(source, text) {
   if (source === 'zh') chinese = [...chinese, text].slice(-20);
 }
 
@@ -298,7 +302,7 @@ function translateDraft() {
   if (!target) return show('problem', { note: t('Choose a language to translate what you type.') });
   const id = draftRequest = ++sequence;
   if (preview.hidden) show('waiting', { note: t('Translating…') });
-  chrome.runtime.sendMessage({ type: 'translate_draft', id, text, source: source === 'hbs' ? 'hr' : source, target, channel, game: getGame() }, (response) => {
+  chrome.runtime.sendMessage({ type: 'translate_draft', id, text, source: source === 'hbs' ? 'hr' : source, target, ...(!isTarget(settings.composeLanguage) && { guessed: true }), channel, game: getGame() }, (response) => {
     const failed = chrome.runtime.lastError;
     if (id !== draftRequest || !bar) return;
     draftRequest = undefined;

@@ -32,7 +32,7 @@
   "click_to_correct": { "message": "Clique para corrigir" },
   "translation_failed": { "message": "Falha na tradução" },
   "retry_at_1": { "message": "Nova tentativa: $1" },
-  "check_settings": { "message": "Confira as configurações" },
+  "check_settings": { "message": "Conferir as configurações" },
   "free_google": { "message": "Google gratuito" },
   "local_llm": { "message": "LLM local" },
   "on_device": { "message": "No dispositivo" },
@@ -422,7 +422,7 @@
   "translation_is_off_on_every_channel": { "message": "A tradução está desativada em todos os canais." },
   "ready_1_2_of_3_requests_left_this_hour": { "message": "Pronto · $1 · restam $2 de $3 nesta hora" },
   "ready_1": { "message": "Pronto · $1" },
-  "prepare_a_language_in_settings_to_translate_on_this_device": { "message": "Nenhum idioma preparado neste dispositivo ainda." },
+  "prepare_a_language_in_settings_to_translate_on_this_device": { "message": "Prepare um idioma nas configurações para traduzir neste dispositivo." },
   "paused_until_1_2": { "message": "Em pausa até $1 · $2" },
   "not_translating_1": { "message": "Tradução parada · $1" },
   "none_chosen": { "message": "Nenhum escolhido" },
@@ -445,7 +445,7 @@
   "no_engine_can_translate_yet_the_notes_above_say_what_each_one_needs": { "message": "Nenhum tradutor pode traduzir ainda. As notas acima dizem o que falta em cada um." },
   "connected_but_this_server_refuses_browser_extensions_if_it_is_ollama_a": { "message": "Conectado, mas este servidor recusa extensões do navegador. Se for o Ollama, adicione esta variável de ambiente e inicie o Ollama de novo:" },
   "none_of_your_engines_has_a_limit": { "message": "Nenhum dos seus tradutores tem limite." },
-  "offline_packs_only_translate_into_english_to_translate_into_1_on_this_": { "message": "Os pacotes offline só traduzem para o inglês. Para traduzir para este idioma neste computador, configure um LLM local: $1." },
+  "offline_packs_only_translate_into_english_to_translate_into_1_on_this_": { "message": "Os pacotes offline só traduzem para o inglês. Para o seu idioma de destino ($1), configure um LLM local neste computador." },
   "to_keep_the_ggtranslate_button_in_view_pin_it_from_your_browser_s_exte": { "message": "Para manter o botão do GGTranslate à vista, fixe-o no menu de extensões do navegador." },
   "set_up_local_llm": { "message": "Configurar LLM local" },
   "lower_free_quota_used_up_or_the_api_key_was_refused": { "message": "cota gratuita esgotada ou chave de API recusada" },
@@ -466,7 +466,6 @@
   "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "Mensagens em idiomas que você lê não precisam de tradução. Escolha esses idiomas e elas ficam como estão." },
   "settings_file": { "message": "Arquivo de configurações" },
   "save_your_settings_to_a_file": { "message": "Salvar suas configurações em um arquivo" },
-  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "Para guardar uma cópia ou mudar de navegador. Não inclui suas chaves de API, “Só local” nem sua resposta sobre a tradução online." },
   "save_file": { "message": "Salvar arquivo" },
   "load_settings_from_a_file": { "message": "Carregar configurações de um arquivo" },
   "nothing_changes_until_you_choose_save_changes": { "message": "Nada muda até você escolher “Salvar alterações”." },
@@ -483,5 +482,6 @@
   "translation_is_on": { "message": "A tradução está ativada." },
   "shortcut_1": { "message": "Atalho: $1" },
   "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "Para usar, adicione outro tradutor depois do “Google gratuito” ou de um que funcione neste dispositivo." },
-  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Com o chat movimentado, mensagens que esperariam demais por um tradutor anterior vão para este. Se for um serviço online, elas são enviadas pela internet e podem gastar cota paga. “Só local” e os limites continuam valendo. Esta escolha fica neste dispositivo." }
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Com o chat movimentado, mensagens que esperariam demais por um tradutor anterior vão para este. Se for um serviço online, elas são enviadas pela internet e podem gastar cota paga. “Só local” e os limites continuam valendo. Esta escolha fica neste dispositivo." },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_and": { "message": "Para guardar uma cópia ou mudar de navegador. Não inclui suas chaves de API nem o que vale só neste dispositivo, como “Só local”." }
 }

@@ -52,6 +52,33 @@ test('a draft goes into its own language with every engine, and chat keeps its o
   }
 });
 
+test('a draft into a Chinese channel stays on this device with whichever Chinese is prepared', async () => {
+  const route = { priority1: 'browser', priority2: 'gtx', priority3: 'none' };
+  for (const [pairs, extra, expected] of [
+    // Prepared before Traditional was a choice. The channel only looks Traditional.
+    [['en:zh', 'zh:en'], { guessed: true }, 'zh'],
+    [['en:zh', 'en:zh-Hant'], { guessed: true }, 'zh-Hant'],
+    // Someone who chose Traditional gets it, even if that means their next engine.
+    [['en:zh'], {}, 'gtx'],
+    [['ja:zh'], { guessed: true }, 'gtx']
+  ]) {
+    const world = createWorld({ sync: { ...typing, ...route }, local: { browserPairs: pairs } });
+    const targets = [];
+    world.model = async (message) => { if (message.type === 'model_translate') { targets.push(message.target); return { translation: '大家好' }; } };
+    const background = startBackground(world, () => {});
+    const answer = await finish(world, draft(background, 'hello friends', { target: 'zh-Hant', ...extra }));
+    assert.equal(answer.success, true);
+    assert.deepEqual(expected === 'gtx' ? [answer.engine, targets.length] : targets, expected === 'gtx' ? ['gtx', 0] : [expected], JSON.stringify(pairs));
+    assert.equal(background.requests.length, expected === 'gtx' ? 1 : 0);
+  }
+});
+
+test('a draft that nothing can translate says why, and not what is wrong for chat', async () => {
+  const world = createWorld({ sync: { ...typing, ...only('offline') } });
+  world.model = async () => {};
+  assert.match((await finish(world, draft(startBackground(world, () => {}), 'hello friends'))).error, /only translates into English$/);
+});
+
 test('every service is asked for Traditional Chinese by its own name', async () => {
   const sent = {
     gtx: ({ url }) => new URL(url).searchParams.get('tl'),

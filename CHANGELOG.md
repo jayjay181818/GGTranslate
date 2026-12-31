@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Translate a message that was missed.** Point at it in chat and click the small button at its end. This also works for languages you read, and for messages a filter skipped. You can turn the button off under **Translation**.
-- **Traditional Chinese** is now a language you can translate into. For what you type, GGTranslate looks at how a channel writes Chinese.
-- **Save your settings to a file** under **Translation**, and load them in another browser. The file leaves out your API keys, **Local only** and your answer about online translation.
+- **Traditional Chinese** is now a language you can translate into. For what you type, GGTranslate looks at how a channel writes Chinese. If you use the on-device translator for that, prepare Chinese again to add Traditional.
+- **Save your settings to a file** under **Translation**, and load them in another browser. The file leaves out your API keys and the choices that stay on one device, such as **Local only**.
 - A keyboard shortcut turns translation on or off while you’re on Twitch. It’s <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>G</kbd> unless something else already uses it, and you can change it.
 - **Busy chat backup** now also works when offline packs, the on-device translator or a Local LLM comes first. Messages that would wait more than about four seconds go to your backup. It’s still off until you choose one.
 - Setup asks whether you read other languages, so those messages can stay as they are.
@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The toolbar menu says when chat is faster than your engines, and when only the languages you’ve prepared are translated.
-- A warning in chat stays until you close it or the problem is over. **Check settings** in it opens the settings of the engine with the problem.
+- When nothing can translate until you change something, the warning in chat stays until you close it. **Check settings** in it opens the settings of the engine with the problem.
 - After you download or prepare a language, one click puts that engine first.
 - The chat dictionary has room for about six times as many entries.
 

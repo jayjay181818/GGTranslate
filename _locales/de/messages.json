@@ -422,7 +422,7 @@
   "translation_is_off_on_every_channel": { "message": "Die Übersetzung ist in allen Kanälen aus." },
   "ready_1_2_of_3_requests_left_this_hour": { "message": "Bereit · $1 · noch $2 von $3 in dieser Stunde" },
   "ready_1": { "message": "Bereit · $1" },
-  "prepare_a_language_in_settings_to_translate_on_this_device": { "message": "Für dieses Gerät ist noch keine Sprache vorbereitet." },
+  "prepare_a_language_in_settings_to_translate_on_this_device": { "message": "Bereite in den Einstellungen eine Sprache für dieses Gerät vor." },
   "paused_until_1_2": { "message": "Pause bis $1 · $2" },
   "not_translating_1": { "message": "Keine Übersetzung · $1" },
   "none_chosen": { "message": "Keiner ausgewählt" },
@@ -445,7 +445,7 @@
   "no_engine_can_translate_yet_the_notes_above_say_what_each_one_needs": { "message": "Noch kann kein Übersetzer übersetzen. In den Hinweisen oben steht, was jeder braucht." },
   "connected_but_this_server_refuses_browser_extensions_if_it_is_ollama_a": { "message": "Verbunden, aber dieser Server lehnt Browser-Erweiterungen ab. Wenn es Ollama ist, lege diese Umgebungsvariable an und starte Ollama neu:" },
   "none_of_your_engines_has_a_limit": { "message": "Keiner deiner Übersetzer hat ein Limit." },
-  "offline_packs_only_translate_into_english_to_translate_into_1_on_this_": { "message": "Offline-Pakete übersetzen nur ins Englische. Um auf diesem Computer in diese Sprache zu übersetzen, richte ein lokales LLM ein: $1." },
+  "offline_packs_only_translate_into_english_to_translate_into_1_on_this_": { "message": "Offline-Pakete übersetzen nur ins Englische. Für deine Zielsprache ($1) kannst du auf diesem Computer ein lokales LLM einrichten." },
   "to_keep_the_ggtranslate_button_in_view_pin_it_from_your_browser_s_exte": { "message": "Damit du die GGTranslate-Schaltfläche immer siehst, hefte sie im Erweiterungsmenü deines Browsers an." },
   "set_up_local_llm": { "message": "Lokales LLM einrichten" },
   "lower_free_quota_used_up_or_the_api_key_was_refused": { "message": "kostenloses Kontingent aufgebraucht oder API-Schlüssel abgelehnt" },
@@ -466,7 +466,6 @@
   "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "Nachrichten in Sprachen, die du verstehst, brauchen keine Übersetzung. Wähle sie aus, dann bleiben sie, wie sie sind." },
   "settings_file": { "message": "Einstellungsdatei" },
   "save_your_settings_to_a_file": { "message": "Einstellungen in einer Datei speichern" },
-  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "Als Kopie oder für einen anderen Browser. Deine API-Schlüssel, „Nur lokal“ und deine Antwort zur Online-Übersetzung sind nicht dabei." },
   "save_file": { "message": "Datei speichern" },
   "load_settings_from_a_file": { "message": "Einstellungen aus einer Datei laden" },
   "nothing_changes_until_you_choose_save_changes": { "message": "Erst mit „Änderungen speichern“ ändert sich etwas." },
@@ -483,5 +482,6 @@
   "translation_is_on": { "message": "Die Übersetzung ist an." },
   "shortcut_1": { "message": "Tastenkürzel: $1" },
   "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "Füge dafür hinter „Google gratis“ oder einem Übersetzer auf diesem Gerät einen weiteren hinzu." },
-  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Wenn viel los ist, gehen Nachrichten, die zu lange auf einen früheren Übersetzer warten müssten, an diesen. Ist es ein Online-Dienst, werden sie online gesendet und können bezahltes Kontingent verbrauchen. „Nur lokal“ und Limits gelten weiter. Diese Auswahl bleibt auf diesem Gerät." }
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Wenn viel los ist, gehen Nachrichten, die zu lange auf einen früheren Übersetzer warten müssten, an diesen. Ist es ein Online-Dienst, werden sie online gesendet und können bezahltes Kontingent verbrauchen. „Nur lokal“ und Limits gelten weiter. Diese Auswahl bleibt auf diesem Gerät." },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_and": { "message": "Als Kopie oder für einen anderen Browser. Nicht dabei sind deine API-Schlüssel und alles, was nur für dieses Gerät gilt, etwa „Nur lokal“." }
 }

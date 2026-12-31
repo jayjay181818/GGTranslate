@@ -99,7 +99,7 @@ This part is about web pages, not the extension. None of it includes your chat, 
 | Memory, until about 30 seconds after GGTranslate last had something to do | Up to 500 recent translations, including of what you typed |
 | Memory, until the browser or extension restarts | Response times and error types, the last channel you opened settings from |
 
-**Save file** under **Translation** puts your preferences in a file on your computer. It includes the names in your channel rules and ignored chatters, your corrections and your Local LLM address and prompt. It leaves out your API keys, usage counts, **Local only** and your answer about online translation. GGTranslate does not send the file anywhere, and reads one only when you choose it.
+**Save file** under **Translation** puts your preferences in a file on your computer. It includes the names in your channel rules and ignored chatters, your corrections and your Local LLM address and prompt. It leaves out your API keys, usage counts, **Local only**, **Busy chat backup**, the DeepL helper permission and your answer about online translation. GGTranslate does not send the file anywhere, and reads one only when you choose it.
 
 GGTranslate does not keep a history of chat or of what you type. **Clear** in the toolbar menu resets today’s totals and forgets recent translations. API keys are stored in your browser's extension storage, which is not a password vault, and are sent only to the service they belong to.
 

@@ -71,7 +71,10 @@ const rememberShown = (keys = Object.keys(saved)) => {
 };
 function editedFields() {
   const now = formValues();
-  return Object.keys(shown).filter((key) => now[key] !== shown[key]);
+  const edited = Object.keys(shown).filter((key) => now[key] !== shown[key]);
+  // A stored backup that didn't fit the old order is shown as off. A new order must not wake it.
+  if (edited.includes('order') && now.busyEngine !== saved.busyEngine && !edited.includes('busyEngine')) edited.push('busyEngine');
+  return edited;
 }
 
 function showSaved(keys, values) {
@@ -230,7 +233,7 @@ function readSettingsFile(text) {
   const values = {};
   for (const key of FILE_KEYS) {
     const value = given[key];
-    if (!Object.hasOwn(given, key) || typeof value !== typeof FORM_DEFAULTS[key] || FILE_CHECKS[key]?.(value) === false) continue;
+    if (key === 'sourceHints' || !Object.hasOwn(given, key) || typeof value !== typeof FORM_DEFAULTS[key] || FILE_CHECKS[key]?.(value) === false) continue;
     if (typeof value === 'number' && !(Number.isSafeInteger(value) && value >= 0)) continue;
     values[key] = value;
   }

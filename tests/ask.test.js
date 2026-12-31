@@ -54,6 +54,20 @@ test('a clicked message reuses an answer that was shown, but not one that was hi
   assert.equal(background.requests.length, 3);
 });
 
+test('clicking a message that an online service is busy with waits for that answer', async () => {
+  const world = createWorld({ sync: { priority1: 'official', priority2: 'none' }, local: { googleApiKey: 'k'.repeat(30) } });
+  const background = startBackground(world, () => ({ delay: 3000 }));
+  const first = background.translate('hola amigos', 1, { source: 'es' });
+  await world.run(1000);
+  // The page gives the row up before it asks again.
+  await background.send({ type: 'cancel_row', id: 1 }, { tab: { id: 1 } });
+  const answer = await settle(world, ask(background, 'hola amigos', { source: 'es' }));
+  assert.equal(answer.translation, 'EN hola amigos');
+  assert.equal(background.requests.length, 1);
+  assert.equal(world.local.usage.officialDailyChars, 'hola amigos'.length);
+  await first;
+});
+
 test('a clicked message that says the same in the reader’s language shows nothing', async () => {
   const world = createWorld();
   const background = startBackground(world, ({ text }) => ({ json: [[text.replace('gonna', 'going to'), 'en']] }));

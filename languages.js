@@ -68,7 +68,7 @@ function ownTarget(locale) {
 
 // Which way recent messages write Chinese, from everyday characters that differ. Twitch's Chinese
 // chat is mostly from Taiwan and Hong Kong, so that is the answer when nothing here tells.
-const TRADITIONAL = /[們這個說嗎麼來時會對開關實過還沒國學點錢電腦讓給聽覺樣為無愛東車馬門問間話語請謝買賣長張強歲歡樂練戰隊贏輸死氣頭發動機應該當經現見觀眾]/gu;
+const TRADITIONAL = /[們這個說嗎麼來時會對開關實過還沒國學點錢電腦讓給聽覺樣為無愛東車馬門問間話語請謝買賣長張強歲歡樂練戰隊贏輸氣頭發動機應該當經現見觀眾]/gu;
 const SIMPLIFIED = /[们这个说吗么来时会对开关实过还没国学点钱电脑让给听觉样为无爱东车马门问间话语请谢买卖长张强岁欢乐练战队赢输气头发动机应该当经现见观众]/gu;
 function writtenChinese(texts) {
   const all = texts.join('');

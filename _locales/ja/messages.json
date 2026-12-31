@@ -32,7 +32,7 @@
   "click_to_correct": { "message": "クリックして修正" },
   "translation_failed": { "message": "翻訳に失敗しました" },
   "retry_at_1": { "message": "$1に再試行" },
-  "check_settings": { "message": "設定を確認してください" },
+  "check_settings": { "message": "設定を確認" },
   "free_google": { "message": "Google無料版" },
   "local_llm": { "message": "ローカルLLM" },
   "on_device": { "message": "オンデバイス" },
@@ -422,7 +422,7 @@
   "translation_is_off_on_every_channel": { "message": "すべてのチャンネルで翻訳がオフです。" },
   "ready_1_2_of_3_requests_left_this_hour": { "message": "準備完了 · $1 · この1時間の残り $2 / $3 回" },
   "ready_1": { "message": "準備完了 · $1" },
-  "prepare_a_language_in_settings_to_translate_on_this_device": { "message": "このデバイスで使う言語がまだ準備されていません。" },
+  "prepare_a_language_in_settings_to_translate_on_this_device": { "message": "このデバイスで翻訳するには、設定で言語を準備してください。" },
   "paused_until_1_2": { "message": "$1まで一時停止中 · $2" },
   "not_translating_1": { "message": "翻訳停止中 · $1" },
   "none_chosen": { "message": "未選択" },
@@ -466,7 +466,6 @@
   "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "読める言語のメッセージに翻訳は必要ありません。選んでおくと、そのまま表示されます。" },
   "settings_file": { "message": "設定ファイル" },
   "save_your_settings_to_a_file": { "message": "設定をファイルに保存" },
-  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "コピーを残したり、別のブラウザに移したりできます。APIキー、「ローカルのみ」、オンライン翻訳についての回答は含まれません。" },
   "save_file": { "message": "ファイルを保存" },
   "load_settings_from_a_file": { "message": "ファイルから設定を読み込む" },
   "nothing_changes_until_you_choose_save_changes": { "message": "「変更を保存」を押すまで何も変わりません。" },
@@ -483,5 +482,6 @@
   "translation_is_on": { "message": "翻訳はオンです。" },
   "shortcut_1": { "message": "ショートカット：$1" },
   "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "使うには、「Google無料版」かこのデバイスで動くエンジンの後に、別のエンジンを追加してください。" },
-  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "チャットが混雑して、前のエンジンを長く待つことになるメッセージは、このエンジンに送られます。オンラインサービスの場合はオンラインで送信され、有料の利用枠を使うことがあります。「ローカルのみ」と上限は引き続き適用されます。この選択はこのデバイスだけに保存されます。" }
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "チャットが混雑して、前のエンジンを長く待つことになるメッセージは、このエンジンに送られます。オンラインサービスの場合はオンラインで送信され、有料の利用枠を使うことがあります。「ローカルのみ」と上限は引き続き適用されます。この選択はこのデバイスだけに保存されます。" },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_and": { "message": "コピーを残したり、別のブラウザに移したりできます。APIキーと、「ローカルのみ」などこのデバイスだけの設定は含まれません。" }
 }

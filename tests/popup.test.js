@@ -75,6 +75,16 @@ test('busy routing stays on this device and clears if the primary engine changes
   assert.equal(local.busyEngine, '');
 });
 
+test('a stored backup that shows as off stays off when the order changes', async () => {
+  // It was chosen here, then another computer synced an order it doesn't fit.
+  const { local, save, order, fields } = await openSettings({ sync: { priority1: 'official', priority2: 'gtx', priority3: 'local' }, local: { busyEngine: 'official' } });
+  // The page can't offer it, so its menu says Off.
+  fields.busyEngine.value = '';
+  order.splice(0, 3, 'local', 'gtx', 'official');
+  await save();
+  assert.equal(local.busyEngine, '');
+});
+
 test('a standalone settings page stays locked if migration or account storage failed', async () => {
   await assert.rejects(openSettings({ ready: false }), /Storage unavailable/);
   const manifest = JSON.parse(read('manifest.json'));
@@ -274,6 +284,11 @@ test('a settings file from elsewhere can only set what this version understands'
   await page.save();
   assert.equal(page.sync.priority2, 'azure');
   assert.equal('sourceHints' in page.sync, false);
+  // The page keeps this one as text, but a file has to spell it out.
+  for (const sourceHints of ['not json', '"text"', '[1,2]', 5]) assert.deepEqual(load({ sourceHints }), []);
+  assert.deepEqual(load({ sourceHints: { someone: 'ja', 'not a channel': 'ja', other: 'tlh' } }), ['sourceHints']);
+  await page.save();
+  assert.deepEqual(plain(page.sync.sourceHints), { someone: 'ja' });
 });
 
 test('a list that is too long is named before anything is saved', async () => {

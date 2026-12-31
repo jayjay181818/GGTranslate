@@ -32,7 +32,7 @@
   "click_to_correct": { "message": "클릭해서 고치기" },
   "translation_failed": { "message": "번역 실패" },
   "retry_at_1": { "message": "$1에 다시 시도" },
-  "check_settings": { "message": "설정을 확인하세요" },
+  "check_settings": { "message": "설정 확인" },
   "free_google": { "message": "무료 Google" },
   "local_llm": { "message": "로컬 LLM" },
   "on_device": { "message": "기기 내 번역" },
@@ -466,7 +466,6 @@
   "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "읽을 수 있는 언어의 메시지는 번역할 필요가 없어요. 선택해 두면 그대로 보여요." },
   "settings_file": { "message": "설정 파일" },
   "save_your_settings_to_a_file": { "message": "설정을 파일로 저장" },
-  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "사본을 보관하거나 다른 브라우저로 옮길 때 쓰세요. API 키, ‘로컬 전용’, 온라인 번역에 대한 답은 들어 있지 않아요." },
   "save_file": { "message": "파일 저장" },
   "load_settings_from_a_file": { "message": "파일에서 설정 불러오기" },
   "nothing_changes_until_you_choose_save_changes": { "message": "‘변경사항 저장’을 누르기 전에는 아무것도 바뀌지 않아요." },
@@ -483,5 +482,6 @@
   "translation_is_on": { "message": "번역이 켜져 있어요." },
   "shortcut_1": { "message": "단축키: $1" },
   "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "사용하려면 ‘무료 Google’이나 이 기기에서 작동하는 엔진 뒤에 다른 엔진을 추가하세요." },
-  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "채팅이 몰릴 때 앞선 엔진을 너무 오래 기다려야 하는 메시지는 이 엔진으로 보내요. 온라인 서비스라면 메시지가 온라인으로 전송되고 유료 사용량을 쓸 수 있어요. ‘로컬 전용’과 한도는 그대로 적용돼요. 이 선택은 이 기기에만 저장돼요." }
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "채팅이 몰릴 때 앞선 엔진을 너무 오래 기다려야 하는 메시지는 이 엔진으로 보내요. 온라인 서비스라면 메시지가 온라인으로 전송되고 유료 사용량을 쓸 수 있어요. ‘로컬 전용’과 한도는 그대로 적용돼요. 이 선택은 이 기기에만 저장돼요." },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_and": { "message": "사본을 보관하거나 다른 브라우저로 옮길 때 쓰세요. API 키와 ‘로컬 전용’처럼 이 기기에만 적용되는 설정은 들어 있지 않아요." }
 }

@@ -42,6 +42,13 @@ chrome.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
       if (onlineAllowed === undefined) return chrome.storage.local.set({ onlineAllowed: true });
     }).catch((error) => console.warn('Could not keep online translation on:', error));
   }
+  // Before 0.15.0 a busy chat backup only helped Free Google, and only from first place. Behind
+  // another engine it did nothing, so it mustn't start sending chat online without being chosen again.
+  if (reason === 'update' && /^0\.(?:\d|1[0-4])\./.test(previousVersion)) {
+    ensureReady().then((loaded) => {
+      if (loaded && device.busyEngine && engineOrder(settings)[0] !== 'gtx') return chrome.storage.local.set({ busyEngine: '' });
+    }).catch((error) => console.warn('Could not turn the unused backup off:', error));
+  }
   // Wait for an extension event before using storage. During an unpacked
   // reload the worker script can run before Chrome registers its APIs.
   const ready = ensureReady();
@@ -364,7 +371,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ skipped: 'invalid' });
       return;
     }
-    enqueue({ text, source: request.source, target: request.target, draft: true, game: readGame(request.game) }, {
+    enqueue({ text, source: request.source, target: request.target, guessed: request.guessed === true, draft: true, game: readGame(request.game) }, {
       tabId: sender.tab.id, documentId: sender.documentId, rowId: request.id, channel: request.channel || '', sendResponse });
     return true;
   }

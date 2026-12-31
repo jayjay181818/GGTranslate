@@ -32,7 +32,7 @@
   "click_to_correct": { "message": "Cliquer pour corriger" },
   "translation_failed": { "message": "Échec de la traduction" },
   "retry_at_1": { "message": "Nouvel essai à $1" },
-  "check_settings": { "message": "Vérifiez les paramètres" },
+  "check_settings": { "message": "Vérifier les paramètres" },
   "free_google": { "message": "Google gratuit" },
   "local_llm": { "message": "LLM local" },
   "on_device": { "message": "Sur l’appareil" },
@@ -422,7 +422,7 @@
   "translation_is_off_on_every_channel": { "message": "La traduction est désactivée sur toutes les chaînes." },
   "ready_1_2_of_3_requests_left_this_hour": { "message": "Prêt · $1 · reste $2 sur $3 pour cette heure" },
   "ready_1": { "message": "Prêt · $1" },
-  "prepare_a_language_in_settings_to_translate_on_this_device": { "message": "Aucune langue n’est encore prête sur cet appareil." },
+  "prepare_a_language_in_settings_to_translate_on_this_device": { "message": "Préparez une langue dans les paramètres pour traduire sur cet appareil." },
   "paused_until_1_2": { "message": "En pause (reprise : $1) · $2" },
   "not_translating_1": { "message": "Pas de traduction · $1" },
   "none_chosen": { "message": "Aucun" },
@@ -445,7 +445,7 @@
   "no_engine_can_translate_yet_the_notes_above_say_what_each_one_needs": { "message": "Aucun moteur ne peut encore traduire. Les notes ci-dessus indiquent ce qu’il manque à chacun." },
   "connected_but_this_server_refuses_browser_extensions_if_it_is_ollama_a": { "message": "Connecté, mais ce serveur refuse les extensions de navigateur. S’il s’agit d’Ollama, ajoutez cette variable d’environnement, puis relancez Ollama :" },
   "none_of_your_engines_has_a_limit": { "message": "Aucun de vos moteurs n’a de limite." },
-  "offline_packs_only_translate_into_english_to_translate_into_1_on_this_": { "message": "Les packs hors ligne ne traduisent que vers l’anglais. Pour traduire dans cette langue sur cet ordinateur, configurez un LLM local : $1." },
+  "offline_packs_only_translate_into_english_to_translate_into_1_on_this_": { "message": "Les packs hors ligne ne traduisent que vers l’anglais. Pour votre langue de traduction ($1), configurez un LLM local sur cet ordinateur." },
   "to_keep_the_ggtranslate_button_in_view_pin_it_from_your_browser_s_exte": { "message": "Pour garder le bouton GGTranslate visible, épinglez-le depuis le menu des extensions de votre navigateur." },
   "set_up_local_llm": { "message": "Configurer le LLM local" },
   "lower_free_quota_used_up_or_the_api_key_was_refused": { "message": "quota gratuit épuisé ou clé API refusée" },
@@ -466,7 +466,6 @@
   "messages_in_languages_you_read_don_t_need_a_translation_choose_them_an": { "message": "Les messages dans les langues que vous lisez n’ont pas besoin de traduction. Choisissez-les, et ils resteront tels quels." },
   "settings_file": { "message": "Fichier de paramètres" },
   "save_your_settings_to_a_file": { "message": "Enregistrer vos paramètres dans un fichier" },
-  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_loc": { "message": "Pour garder une copie ou changer de navigateur. Vos clés API, « Local uniquement » et votre réponse sur la traduction en ligne n’y sont pas." },
   "save_file": { "message": "Enregistrer le fichier" },
   "load_settings_from_a_file": { "message": "Charger des paramètres depuis un fichier" },
   "nothing_changes_until_you_choose_save_changes": { "message": "Rien ne change tant que vous n’avez pas choisi « Enregistrer »." },
@@ -483,5 +482,6 @@
   "translation_is_on": { "message": "La traduction est activée." },
   "shortcut_1": { "message": "Raccourci : $1" },
   "to_use_this_add_another_engine_after_free_google_or_after_one_that_wor": { "message": "Pour l’utiliser, ajoutez un autre moteur après « Google gratuit » ou après un moteur qui fonctionne sur cet appareil." },
-  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Quand le chat s’emballe, les messages qui attendraient trop longtemps un moteur précédent passent à celui-ci. Si c’est un service en ligne, ils sont envoyés en ligne et peuvent utiliser un quota payant. « Local uniquement » et les limites s’appliquent toujours. Ce choix reste sur cet appareil." }
+  "in_busy_chat_messages_that_would_wait_too_long_for_an_earlier_engine_g": { "message": "Quand le chat s’emballe, les messages qui attendraient trop longtemps un moteur précédent passent à celui-ci. Si c’est un service en ligne, ils sont envoyés en ligne et peuvent utiliser un quota payant. « Local uniquement » et les limites s’appliquent toujours. Ce choix reste sur cet appareil." },
+  "keep_a_copy_or_move_to_another_browser_it_leaves_out_your_api_keys_and": { "message": "Pour garder une copie ou changer de navigateur. Vos clés API et ce qui ne vaut que pour cet appareil, comme « Local uniquement », n’y sont pas." }
 }

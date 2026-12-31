@@ -60,7 +60,7 @@ These stay on each computer:
 2. In the new one, open the same page, press **Choose file** and pick that file.
 3. Look through your settings, then press **Save changes**. Nothing changes until you do.
 
-The file has your languages, engine order, limits, channel rules, ignored chatters, corrections and Local LLM settings. It leaves out your API keys, **Local only** and your answer about online translation, so set those again. Download your language packs again too.
+The file has your languages, engine order, limits, channel rules, ignored chatters, corrections and Local LLM settings. It leaves out your API keys and the choices that stay on one device: **Local only**, **Busy chat backup**, the DeepL helper and your answer about online translation. Set those again, and download your language packs again too.
 
 ![The settings file panel, with a button to save a file and a button to choose one](images/settings-file.webp)
 
