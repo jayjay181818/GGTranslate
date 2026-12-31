@@ -110,7 +110,10 @@ function removeCompose() {
   draft = offered = placed = original = dismissed = '';
 }
 
-function startComposing() { composing = true; }
+function startComposing() {
+  composing = true;
+  clearTimeout(draftTimer);
+}
 function endComposing() {
   composing = false;
   setTimeout(() => draftChanged(undefined, true), 0);
@@ -259,6 +262,7 @@ function draftChanged(event, force = false) {
   // Leave the text alone after putting it in the box, until it is changed.
   if (placed && text === placed) return;
   placed = original = '';
+  undoButton.hidden = true;
   dropDraft();
   if (!text) return show('hidden');
   // An older translation no longer matches, so Tab must not use it.
@@ -280,7 +284,7 @@ function splitDraft(text) {
 }
 
 function translateDraft() {
-  if (!bar || !chrome.runtime?.id) return;
+  if (!bar || composing || !chrome.runtime?.id) return;
   // The address can change to a channel with other rules before the next check.
   if (path !== (globalThis.location?.pathname || '')) {
     watchChat();
@@ -339,6 +343,7 @@ async function place() {
 
 function undo() {
   const text = original;
+  if (!text) return;
   // Treat the restored draft as already seen, so it isn't translated again at once.
   placed = draft = text;
   original = '';

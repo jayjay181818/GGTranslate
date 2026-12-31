@@ -19,6 +19,7 @@ test('short lines in other languages are not taken for English', () => {
 test('ordinary English chat stays on this device', () => {
   const plan = loadContent()(`(text) => planLanguage(text, ${CHOICES}, '')`);
   assert.deepEqual(ENGLISH.filter((text) => ![null, 'en'].includes(plan(text))), []);
+  for (const text of ['lol lmao', 'gg wp lol', 'LMAO WTF', 'gg']) assert.equal(plan(text), null, text);
 });
 
 test('the browser calling a foreign line English is not believed over its own words or the channel', async () => {

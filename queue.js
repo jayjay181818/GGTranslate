@@ -50,7 +50,8 @@ function accept(job, waiter) {
 function enqueue(input, waiter) {
   // Only a local model hears about the game, so other engines can share answers.
   const game = !settings || engineOrder(settings).includes('local') ? input.game?.id || '' : '';
-  const key = `${input.source}:${input.target || ''}:${game}:${input.text}`;
+  // An answer for a line whose language had to be guessed isn't one for a line whose language is known.
+  const key = `${input.source}${input.assume ? '!' : ''}:${input.target || ''}:${game}:${input.text}`;
   if (!accept(input, waiter)) return;
   if (!input.test) {
     if (settings && dictionaryResponse(input, waiter.sendResponse)) return;
@@ -169,8 +170,11 @@ function reportProblem(job) {
   const message = shown ? `${ENGINE_NAMES[shown.engine]}: ${shown.reason}` : t('No translation engine selected');
   const engine = shown?.engine;
   const pauseEnd = pausedUntil[engine] > Date.now() ? pausedUntil[engine] : undefined;
+  // The first engine to come back can translate again, whichever problem is shown.
+  const times = job.problems.map((problem) => problem.retryAt || (pausedUntil[problem.engine] > Date.now() ? pausedUntil[problem.engine] :
+    problem.brief && Date.now() + BRIEF_RESTS[1])).filter(Boolean);
+  const retryAt = times.length ? Math.min(...times) : undefined;
   // A countdown changes on every minute tick, but represents the same outage.
-  const retryAt = shown?.retryAt || pauseEnd || (shown?.brief ? Date.now() + BRIEF_RESTS[1] : undefined);
   const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.retryAt ? 'limit' : shown.reason) : 'setup';
   if (!job.test) count('failed', job.waiters.length);
   finish(job, { success: false, error: message, issue, retryAt, routeToken });
@@ -258,6 +262,8 @@ function collect(engine, first) {
     if (jobs.length >= size) break;
     // One request has one language, and a draft never waits for the rest of chat.
     if (other.test || targetOf(other) !== targetOf(first)) continue;
+    // A line that just failed waits a little before its second try.
+    if (other.again > Date.now()) continue;
     // A paid engine can be asked again at once for lines from a channel with another language.
     if (isOnline(engine) && engine !== 'gtx' && other.assume !== first.assume) continue;
     const next = nextEngine(other);

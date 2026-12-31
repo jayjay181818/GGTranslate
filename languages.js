@@ -341,6 +341,7 @@ function planLanguage(text, settings, hintSource = '') {
   const hint = languageHint(sample, hintSource);
   if (hint) return hint;
   const words = sample.match(/\p{L}+/gu) || [];
+  if (words.every((word) => CHAT_WORDS.has(word.toLowerCase()))) return null;
   // Accents also appear in English, as in Pokémon, but one English word in a
   // short line does not outweigh them.
   const latin = /^[\p{Script=Latin}\P{L}]+$/u.test(sample);

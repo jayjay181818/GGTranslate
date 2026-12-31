@@ -12,12 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 In chat:
 
 - Short messages in other languages were often taken for English and skipped, because many everyday words look the same. German “was”, Spanish “he” and Polish “to” are examples. The language you set for a channel now helps to decide too.
-- **One brief connection error no longer loses messages.** GGTranslate tries once more before it moves to your next engine. When an engine is back after a pause, the newest messages it missed are tried again.
+- **One brief connection error no longer loses messages.** GGTranslate tries once more before it moves to your next engine. When an engine is back after a pause, the newest messages it missed are tried again, up to twice each.
 - A Local LLM that stops answering no longer holds up the whole chat. Other messages go to your next engine while it’s stuck.
 - Typing with **Translate what I type** could use up **Free Google** for chat. Typing now has its own share of the hourly limit, and chat slows down a little instead of stopping.
 - Deleted messages, and lines Twitch uses again for another message, could keep an old translation.
 - Your chat dictionary now covers every line, even when chat moves too fast to translate everything.
 - The language you choose for a channel is now sent to Google, Azure and DeepL, so they no longer have to guess it. Norwegian and Serbian use the codes each service knows.
+- Lines of nothing but abbreviations, such as “gg wp lol”, are no longer sent for translation.
 - Punctuation in Arabic and Hebrew translations was on the wrong side.
 - The pop-out Mod View used the wrong channel’s rules.
 - A chat hidden by 7TV could be read instead of the one on screen.
@@ -49,6 +50,7 @@ In settings:
 - The correction box closes when you click elsewhere, unless you’ve typed something in it.
 - Offline packs translate more of a busy chat on slower computers.
 - Someone who installs GGTranslate in another language starts with an empty chat dictionary, because the example entries are in English.
+- GGTranslate now needs Chrome 105 or later, or a browser based on it. Chrome 105 came out in August 2022.
 - The guide explains that Google Cloud needs billing turned on, and that recent translations are forgotten after about half a minute without chat.
 
 ## [0.14.1] - 2026-12-31

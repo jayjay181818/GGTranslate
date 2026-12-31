@@ -149,7 +149,10 @@ function pause(engine, ms = PROVIDERS[engine].maxPause) {
 }
 
 function resume(engine) {
-  if (stats[engine]) stats[engine].failures = 0;
+  if (stats[engine]?.failures) {
+    stats[engine].failures = 0;
+    chrome.storage.session?.set({ engineStats: stats }).catch(() => {});
+  }
   if (!pausedUntil[engine]) return;
   delete pausedUntil[engine];
   return chrome.storage.local.set({ pausedUntil }).catch(() => console.warn('Could not save pause'));

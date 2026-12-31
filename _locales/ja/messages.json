@@ -452,5 +452,7 @@
   "set_up_local_llm": { "message": "ローカルLLMを設定" },
   "lower_free_quota_used_up_or_the_api_key_was_refused": { "message": "無料枠を使い切ったか、APIキーが拒否されました" },
   "lower_request_refused_check_the_api_key_and_billing": { "message": "リクエストが拒否されました。APIキーと課金の設定を確認してください" },
-  "lower_request_refused_it_may_not_support_this_language": { "message": "リクエストが拒否されました。この言語に対応していない可能性があります" }
+  "lower_request_refused_it_may_not_support_this_language": { "message": "リクエストが拒否されました。この言語に対応していない可能性があります" },
+  "another_settings_tab_is_downloading_a_pack_try_again_when_it_has_finis": { "message": "別の設定タブがパックをダウンロードしています。終わってからもう一度お試しください。" },
+  "the_list_of_services_has_changed_read_it_again_before_you_answer": { "message": "サービスの一覧が変わりました。もう一度確認してから答えてください。" }
 }
