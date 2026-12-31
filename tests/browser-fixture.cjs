@@ -19,7 +19,8 @@ async function launch(name, extension = root, options = {}) {
   const branded = name === 'chrome';
   const context = await chromium.launchPersistentContext('', {
     executablePath: binaries[name], headless: true,
-    args: ['--no-first-run', ...(options.args || []),
+    // With the screen asleep, Windows tells browsers to draw once a second. The tests shouldn't wait for that.
+    args: ['--no-first-run', '--disable-gpu-vsync', '--disable-frame-rate-limit', ...(options.args || []),
       ...(!options.downloads ? ['--disable-background-networking', '--disable-component-update', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] : []),
       ...(branded ? ['--enable-unsafe-extension-debugging'] : ['--disable-extensions-except=' + extension, '--load-extension=' + extension])],
     ignoreDefaultArgs: ['--disable-extensions', ...(options.downloads ? ['--disable-background-networking', '--disable-component-update'] : [])],

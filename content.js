@@ -406,7 +406,8 @@ function recoverRows(token, skipped = false, automatic = false) {
   const rows = [...new Set([...chatContainer.querySelectorAll(adapter.line)].map(canonical))].slice(-CATCH_UP);
   for (const node of rows) {
     const text = seen.get(node);
-    const times = retried.get(node)?.text === text ? retried.get(node).times : 0;
+    const last = retried.get(node);
+    const times = last && last.text === text ? last.times : 0;
     if (automatic && failed.has(node)) {
       if (times >= MAX_RETRIES) continue;
       retried.set(node, { text, times: times + 1 });
