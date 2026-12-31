@@ -18,24 +18,26 @@ let dismissed = '', paused = false;
 // The draft last read, its translation while one is offered, and the text put in the box.
 let draft = '', offered = '', placed = '', original = '';
 
-// Languages of recent messages, for channels that don't say what they speak.
+// Languages of recent messages, for channels that don't say what they speak, and what the Chinese
+// ones look like. Kept in this page only.
 const heard = [];
-function noteLanguage(source) {
+let chinese = [];
+function noteLanguage(source, text = '') {
   if (!Object.hasOwn(LANGUAGES, source || '')) return;
   heard.push(source);
   if (heard.length > 40) heard.shift();
+  if (source === 'zh') chinese = [...chinese, text].slice(-20);
 }
 
 function channelLanguage() {
   const tags = [...document.querySelectorAll(STREAM_TAGS)].map((tag) => tag.getAttribute('data-a-target') || tag.textContent);
-  const known = channelSource(sourceHints, channel) || tagLanguage(tags);
-  if (known) return known;
   const counts = new Map();
   for (const source of heard) counts.set(source, (counts.get(source) || 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  const found = channelSource(sourceHints, channel) || tagLanguage(tags) || [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  return found === 'zh' ? writtenChinese(chinese) : found;
 }
 
-const composeTarget = () => Object.hasOwn(LANGUAGES, settings.composeLanguage) ? settings.composeLanguage : channelLanguage();
+const composeTarget = () => isTarget(settings.composeLanguage) ? settings.composeLanguage : channelLanguage();
 
 // Twitch's box is a Slate editor. Emotes in it are pictures named after their code.
 function readBox(box) {
@@ -178,8 +180,8 @@ function makeBar(box) {
   languageButton.setAttribute('aria-expanded', 'false');
   languageButton.addEventListener('click', () => openLanguages({
     anchor: languageButton, label: t('Translate what I type into'), value: settings.composeLanguage,
-    choices: [{ code: '', name: t('Channel’s language'), note: languageName(channelLanguage()) || t('Not known yet') },
-      ...languageChoices().map(([code, name]) => ({ code, name }))],
+    choices: [{ code: '', name: t('Channel’s language'), note: targetName(channelLanguage()) || t('Not known yet') },
+      ...targetChoices().map(([code, name]) => ({ code, name }))],
     pick: (code) => chrome.runtime?.id && chrome.storage.sync.set({ composeLanguage: code })
   }));
   line.append(languageButton);
@@ -206,7 +208,7 @@ function showTarget() {
   const changed = targetShown !== target;
   targetShown = target;
   dismissed = '';
-  const name = languageName(target);
+  const name = targetName(target);
   const code = document.createElement('span');
   code.textContent = target ? languageCode(target) : t('Choose a language');
   languageButton.replaceChildren(t('Type in') + ' ', flagIcon(target), code);
@@ -287,8 +289,8 @@ function translateDraft() {
   if (document.hidden) return pauseDraft();
   const target = composeTarget();
   const [names, text, emotes] = splitDraft(draft);
-  const source = draftLanguage(text, settings.targetLanguage);
-  if (source === null || source === target || text.length > CHAT_LIMIT) return show('hidden');
+  const source = draftLanguage(text, baseLanguage(settings.targetLanguage));
+  if (source === null || source === baseLanguage(target) || text.length > CHAT_LIMIT) return show('hidden');
   if (!target) return show('problem', { note: t('Choose a language to translate what you type.') });
   const id = draftRequest = ++sequence;
   if (preview.hidden) show('waiting', { note: t('Translating…') });

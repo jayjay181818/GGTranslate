@@ -22,6 +22,10 @@ const LANGUAGES = {
   sl: 'Slovenian', es: 'Spanish', sv: 'Swedish', th: 'Thai', tr: 'Turkish',
   uk: 'Ukrainian', vi: 'Vietnamese'
 };
+// Chinese is written in two ways. That only matters for a translation: the same people read both,
+// and browsers and services rarely say which one a short message uses. "zh" is Simplified here.
+const TARGETS = { ...LANGUAGES, 'zh-Hant': 'Traditional Chinese' };
+const isTarget = (code) => Object.hasOwn(TARGETS, code || '');
 
 // Chromium ships limited locale data. For these languages DisplayNames can
 // silently return the browser's UI language instead of the native name.
@@ -50,6 +54,23 @@ const SAMPLES = {
 function baseLanguage(code) {
   const language = String(code || '').toLowerCase().split(/[-_]/)[0];
   return ({ nb: 'no', iw: 'he', in: 'id' })[language] || language;
+}
+
+// The target for someone whose browser is in this language, or nothing.
+function ownTarget(locale) {
+  if (/^zh[-_](?:hant|tw|hk|mo)\b/i.test(locale || '')) return 'zh-Hant';
+  const own = baseLanguage(locale);
+  return isTarget(own) ? own : '';
+}
+
+// Which way recent messages write Chinese, from everyday characters that differ. Twitch's Chinese
+// chat is mostly from Taiwan and Hong Kong, so that is the answer when nothing here tells.
+const TRADITIONAL = /[們這個說嗎麼來時會對開關實過還沒國學點錢電腦讓給聽覺樣為無愛東車馬門問間話語請謝買賣長張強歲歡樂練戰隊贏輸死氣頭發動機應該當經現見觀眾]/gu;
+const SIMPLIFIED = /[们这个说吗么来时会对开关实过还没国学点钱电脑让给听觉样为无爱东车马门问间话语请谢买卖长张强岁欢乐练战队赢输气头发动机应该当经现见观众]/gu;
+function writtenChinese(texts) {
+  const all = texts.join('');
+  const count = (pattern) => (all.match(pattern) || []).length;
+  return count(SIMPLIFIED) > count(TRADITIONAL) ? 'zh' : 'zh-Hant';
 }
 
 const HBS_LANGUAGES = ['bs', 'hr', 'sr'];
@@ -100,7 +121,8 @@ function tagLanguage(tags) {
 function skipLanguage(settings, source) {
   if (!source) return false;
   const skipped = parseNames(settings.skippedLanguages);
-  const skip = (code) => code === settings.targetLanguage || skipped.has(code);
+  const target = baseLanguage(settings.targetLanguage);
+  const skip = (code) => code === target || skipped.has(code);
   // A shared phrase may be in any of the three languages the reader skips.
   return source === 'hbs' ? HBS_LANGUAGES.some(skip) : skip(source);
 }
@@ -128,7 +150,7 @@ function correctDictionary(settings, text, translation) {
     // The examples are English. Start again in the reader's language, but never
     // mix languages in a dictionary that somebody has written or switched on.
     if (settings.slangEnabled || list !== CONTENT_DEFAULTS.slangDictionary) {
-      return { error: t('Your chat dictionary is for $1. Change its language in settings first.', languageName(settings.slangTarget)) };
+      return { error: t('Your chat dictionary is for $1. Change its language in settings first.', targetName(settings.slangTarget)) };
     }
     list = '';
   }

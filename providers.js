@@ -84,7 +84,7 @@ function post(body, headers = {}) {
 }
 
 // The services name some languages differently, and only write Norwegian as Bokmål.
-const GOOGLE_CODES = { zh: 'zh-CN', nn: 'no' };
+const GOOGLE_CODES = { zh: 'zh-CN', 'zh-Hant': 'zh-TW', nn: 'no' };
 const AZURE_CODES = { zh: 'zh-Hans', no: 'nb', nn: 'nb', sr: 'sr-Cyrl' };
 const DEEPL_CODES = { en: 'EN-US', pt: 'PT-BR', no: 'NB', nn: 'NB', zh: 'ZH-HANS' };
 // DeepL can be told that a line is in one of these.
@@ -139,7 +139,7 @@ async function translateDeepL(jobs, signal) {
 
 function localMessages(job) {
   const { text, source, game } = job;
-  const target = LANGUAGES[targetOf(job)];
+  const target = TARGETS[targetOf(job)];
   if (settings.localPreset === 'translategemma') {
     const from = LANGUAGES[source];
     if (!from) throw new EngineError(t('source language unknown'));

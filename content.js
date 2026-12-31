@@ -204,7 +204,7 @@ function append(node, text, response) {
   const span = document.createElement('span');
   const details = { text: seen.get(node), translation: text, source: response.source };
   shown.set(span, details);
-  noteLanguage(response.source);
+  noteLanguage(response.source, details.text);
   if (response.engine) {
     const name = details.engine = { official: 'Google Cloud', gtx: t('Free Google'), local: t('Local LLM'), browser: t('On-device'), offline: t('Offline packs'),
       azure: 'Azure', deepl: 'DeepL', dictionary: t('Dictionary') }[response.engine];
@@ -423,7 +423,7 @@ function watchChat() {
   closeCorrection();
   if (chatContainer) cancelPending();
   clearNotices();
-  if (channel !== nextChannel) heard.length = 0;
+  if (channel !== nextChannel) heard.length = chinese.length = 0;
   channel = nextChannel;
   path = nextPath;
   adapter = nextAdapter;

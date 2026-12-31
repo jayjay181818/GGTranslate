@@ -128,8 +128,9 @@ get('order').addEventListener('click', () => openSettings('engines'));
 get('clear').addEventListener('click', () => showEngines('toolbar_clear'));
 
 async function load() {
-  for (const [code, name] of languageChoices()) {
-    for (const id of ['targetLanguage', 'source', 'composeLanguage']) get(id).add(new Option(name, code));
+  for (const [code, name] of languageChoices()) get('source').add(new Option(name, code));
+  for (const [code, name] of targetChoices()) {
+    for (const id of ['targetLanguage', 'composeLanguage']) get(id).add(new Option(name, code));
   }
   addPicker(get('targetLanguage'), t('Translate into'));
   addPicker(get('source'), t('If the language is unclear, assume'));

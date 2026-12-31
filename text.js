@@ -18,12 +18,17 @@ function t(english, ...values) {
 // Language names as this browser's user knows them. Prompts for AI models keep the English ones.
 const uiNames = UI_LANGUAGE !== 'en' && new Intl.DisplayNames([UI_LANGUAGE], { type: 'language' });
 function languageName(code) {
+  if (code === 'zh-Hant') return t('Chinese (Traditional)');
   if (!uiNames || !Object.hasOwn(LANGUAGES, code)) return LANGUAGES[code];
   const name = uiNames.of(code === 'no' ? 'nb' : code);
   return name.charAt(0).toLocaleUpperCase(UI_LANGUAGE) + name.slice(1);
 }
-const languageChoices = () => Object.keys(LANGUAGES).map((code) => [code, languageName(code)])
+// Chinese needs saying which one only where someone can choose between the two.
+const targetName = (code) => code === 'zh' ? t('Chinese (Simplified)') : languageName(code);
+const namedLanguages = (languages, name) => Object.keys(languages).map((code) => [code, name(code)])
   .sort((a, b) => a[1].localeCompare(b[1], UI_LANGUAGE));
+const languageChoices = () => namedLanguages(LANGUAGES, languageName);
+const targetChoices = () => namedLanguages(TARGETS, targetName);
 
 // A sentence with links or bold parts in it is one piece of text, marked data-text. Its parts are
 // numbered, as in "Read the <1>privacy policy</1>.", because their order can change too.

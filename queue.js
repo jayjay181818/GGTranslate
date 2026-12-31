@@ -39,7 +39,7 @@ function accept(job, waiter) {
     return false;
   }
   // The languages someone reads say nothing about the one they write in.
-  const readable = job.draft ? job.source === job.target : skipLanguage(settings, job.source);
+  const readable = job.draft ? job.source === baseLanguage(job.target) : skipLanguage(settings, job.source);
   if (!job.test && (!allowedChannel(settings, waiter.channel) || readable)) {
     waiter.sendResponse({ skipped: 'filtered' });
     return false;
@@ -197,7 +197,7 @@ function nextEngine(job) {
     // The first messages can arrive while preferences are still loading.
     job.waiters = job.waiters.filter((waiter) => accept(job, waiter));
     if (!job.waiters.length) return;
-    if (!Object.hasOwn(LANGUAGES, targetOf(job))) {
+    if (!isTarget(targetOf(job))) {
       finish(job, { success: false, error: t('Choose a supported target language') });
       return;
     }
@@ -325,18 +325,18 @@ function waitForSlot(delay) {
 // knows. Keep any line with letters from another script, as it may be mixed.
 function alreadyReadable(job, detected) {
   const source = baseLanguage(detected);
-  if (job.draft) return source === job.target;
+  if (job.draft) return source === baseLanguage(job.target);
   if (job.test || !skipLanguage(settings, source)) return false;
   // Someone who reads another alphabet has nothing to gain from their own language "translated".
   if (OTHER_SCRIPTS.has(source)) return true;
-  return source !== settings.targetLanguage || !/(?!\p{Script=Latin})\p{L}/u.test(chatSample(job.text));
+  return source !== baseLanguage(settings.targetLanguage) || !/(?!\p{Script=Latin})\p{L}/u.test(chatSample(job.text));
 }
 
 // The provider's answer beats the guess made here. Some report the language
 // they translated into, which says nothing about the original.
 function sourceOf(job, detected) {
   const found = baseLanguage(detected);
-  return Object.hasOwn(LANGUAGES, found) && found !== targetOf(job) ? found : job.source;
+  return Object.hasOwn(LANGUAGES, found) && found !== baseLanguage(targetOf(job)) ? found : job.source;
 }
 
 function deliver(job, answer, engine, ms) {

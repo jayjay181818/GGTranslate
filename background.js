@@ -55,8 +55,8 @@ async function welcome(ready) {
   if (!ready) return;
   const synced = await chrome.storage.sync.get(null);
   // Start with the browser's language, unless there are settings from another computer.
-  const own = baseLanguage(chrome.i18n?.getUILanguage());
-  const target = Object.keys(synced).length || !Object.hasOwn(LANGUAGES, own) ? settings.targetLanguage : own;
+  const own = ownTarget(chrome.i18n?.getUILanguage());
+  const target = Object.keys(synced).length || !own ? settings.targetLanguage : own;
   // The example dictionary is in English, so someone reading another language starts an empty one.
   if (target !== settings.targetLanguage) await chrome.storage.sync.set({ targetLanguage: target, slangTarget: target, slangDictionary: '' });
   const { supported } = synced.priority1 !== undefined ? {} :
@@ -352,7 +352,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   // The unsent draft in the chat box, only while "Translate what I type" is on.
   if (request.type === 'translate_draft' && typeof request.text === 'string' && sender.tab) {
     const text = request.text.trim().normalize('NFC');
-    if (!text || text.length > 500 || !Object.hasOwn(LANGUAGES, request.target) || !Object.hasOwn(LANGUAGES, request.source)) {
+    if (!text || text.length > 500 || !isTarget(request.target) || !Object.hasOwn(LANGUAGES, request.source)) {
       sendResponse({ skipped: 'invalid' });
       return;
     }
@@ -404,7 +404,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (settings.offlineOnly && !staysOnDevice(engine, settings.localUrl)) return sendResponse({ error: t('Blocked by Local only') });
     if (request.retry && engine !== 'gtx') await resume(engine);
     const source = Object.hasOwn(SAMPLES, request.source) ? request.source : 'ja';
-    if (source === settings.targetLanguage) return sendResponse({ error: t('Choose a different source language') });
+    if (source === baseLanguage(settings.targetLanguage)) return sendResponse({ error: t('Choose a different source language') });
     enqueue({ text: SAMPLES[source], source, test: engine }, { tabId: sender.tab?.id, sendResponse });
   }).catch(() => sendResponse({ error: t('Could not run diagnostics') }));
   return true;

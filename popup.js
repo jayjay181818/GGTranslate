@@ -166,6 +166,7 @@ const preparedFor = (target) => browserPairs.some((pair) => pair.endsWith(':' + 
 
 function preview() {
   const target = byId('targetLanguage').value;
+  const read = baseLanguage(target);
   const offline = byId('offlineOnly').checked;
   const route = order.filter((e) => !blockedHere(e) && !unavailable(e) &&
     (e !== 'offline' || target === 'en'));
@@ -180,7 +181,7 @@ function preview() {
   result.style.color = byId('color').value;
   result.className = 'pink-translation' + (below ? ' gg-below' : '');
   byId('preview-line').className = original ? '' : 'gg-only-line';
-  result.textContent = (below || !original ? SAMPLES[target] : `(${SAMPLES[target]})`) +
+  result.textContent = (below || !original ? SAMPLES[read] : `(${SAMPLES[read]})`) +
     (byId('showEngine').checked && route.length ? ' · ' + ENGINE_NAMES[route[0]] : '');
   if (byId('languageBadge').checked) {
     const badge = element('span', undefined, 'gg-language');
@@ -206,23 +207,26 @@ function preview() {
   const list = [...skipped].map(languageName).filter(Boolean);
   byId('skip-summary').textContent = list.length > 2 ? t('$1 selected', list.length) : list.join(', ') || t('None selected');
   for (const source of [byId('pack-source'), byId('test-source')]) {
-    for (const opt of source.options) opt.disabled = opt.value === target;
-    if (source.value === target) source.value = target === 'ja' ? 'en' : 'ja';
+    for (const opt of source.options) opt.disabled = opt.value === read;
+    if (source.value === read) source.value = target === 'ja' ? 'en' : 'ja';
   }
-  document.querySelector('.pair-target').textContent = '→ ' + languageName(target);
-  byId('pack-typing-text').textContent = t('Also prepare $1 → $2, for what I type', languageName(target), languageName(byId('pack-source').value));
+  document.querySelector('.pair-target').textContent = '→ ' + targetName(target);
+  byId('pack-typing-text').textContent = t('Also prepare $1 → $2, for what I type', targetName(target), languageName(byId('pack-source').value));
   showPicked();
 }
 
 function fillLanguages() {
   for (const [code, name] of languageChoices()) {
-    for (const id of ['targetLanguage', 'composeLanguage', 'slangTarget', 'test-source', 'pack-source']) byId(id).add(new Option(name, code));
+    for (const id of ['test-source', 'pack-source']) byId(id).add(new Option(name, code));
     const check = element('input');
     check.type = 'checkbox';
     check.value = code;
     const label = element('label');
     label.append(check, flagIcon(code), name);
     byId('language-list').append(label);
+  }
+  for (const [code, name] of targetChoices()) {
+    for (const id of ['targetLanguage', 'composeLanguage', 'slangTarget']) byId(id).add(new Option(name, code));
   }
   byId('test-source').value = 'ja';
   byId('pack-source').value = 'ja';
@@ -268,7 +272,7 @@ async function checkSample() {
   const source = await resolveLanguage(plan, detectLocally);
   if (source === null) return show(t('Skipped because the language is uncertain.'));
   const label = packNames[source] || source || t('Unknown source');
-  if (source === prefs.targetLanguage) return show(t('$1 is the target language.', label));
+  if (source === baseLanguage(prefs.targetLanguage)) return show(t('$1 is the target language.', label));
   if (skipLanguage(prefs, source)) return show(t('$1 is in Languages I read.', label));
   if (entry) return show(t('Local dictionary → $1', entry));
   const engines = order.filter((key) => !blockedHere(key) && !notAgreed(key) &&
@@ -387,7 +391,7 @@ async function listPairs() {
 // What someone types goes the other way, which the browser counts as another pair.
 function packPairs() {
   const [from, to] = [byId('pack-source').value, byId('targetLanguage').value];
-  return [[from, to], ...(byId('pack-typing').checked ? [[to, from]] : [])]
+  return [[from, to], ...(byId('pack-typing').checked ? [[baseLanguage(to), from]] : [])]
     .map(([sourceLanguage, targetLanguage]) => ({ sourceLanguage, targetLanguage }));
 }
 const pairKey = ({ sourceLanguage, targetLanguage }) => `pair:${sourceLanguage}:${targetLanguage}`;
@@ -424,7 +428,7 @@ async function checkPack() {
     btn.disabled = ready || current === 'unavailable' || blocked;
     text.textContent = ready ? t('Ready on this device.') : current === 'unavailable' ? t('This language pair is unavailable.') :
       blocked ? t('Downloads are blocked by Local only.') : current === 'available' ? t('Confirm this installed pack to use it.') : t('A language pack may need to be downloaded.');
-    const prepared = browserPairs.map((key) => key.split(':').map(languageName).join(' → '));
+    const prepared = browserPairs.map((key) => key.split(':').map(targetName).join(' → '));
     byId('pack-list').textContent = prepared.length ? t('Prepared in this browser · $1', prepared.join(', ')) : '';
   } catch {
     text.textContent = t('Could not check this language pair.');
@@ -553,7 +557,7 @@ function renderOffline() {
   }
   const note = byId('offline-note');
   note.textContent = [
-    target !== 'en' && t('These packs only translate into English. Your target is $1.', languageName(target)),
+    target !== 'en' && t('These packs only translate into English. Your target is $1.', targetName(target)),
     offlineBlocked() && t('Local only blocks new downloads. Installed packs still work.')
   ].filter(Boolean).join(' ');
   note.hidden = !note.textContent;
@@ -908,7 +912,7 @@ function showNextStep() {
       t('Your browser can also translate on this computer. Pick a language you often see in chat and choose Prepare pack.'),
       onlineAllowed ? t('Until then, and for other languages, messages are sent online.') : t('Other languages are not translated.')
     ] : next === 'local' ? [
-      t('Offline packs only translate into English. To translate into $1 on this computer, set up a Local LLM.', languageName(byId('targetLanguage').value))
+      t('Offline packs only translate into English. To translate into $1 on this computer, set up a Local LLM.', targetName(byId('targetLanguage').value))
     ] : [
       t('To translate into English on this computer, download the languages you need under Offline packs. Add Offline packs to your engine order, move it to the top and save.'),
       !onlineAllowed && t('For other languages, set up a Local LLM.')

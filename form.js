@@ -125,7 +125,7 @@ function readForm() {
   if (form.slangEnabled && form.slangDictionary.split(/\r?\n/).some((s) => s.trim() && !/^[^=]*[^=\s]\s*=\s*\S/.test(s))) {
     throw new Error(t('Each dictionary entry needs a phrase and a translation separated by =.'));
   }
-  if (!Object.hasOwn(LANGUAGES, form.targetLanguage)) throw new Error(t('Choose a language to translate into.'));
+  if (!isTarget(form.targetLanguage)) throw new Error(t('Choose a language to translate into.'));
 
   const edited = editedFields();
   for (const [key, name] of Object.entries(LONG_FIELDS)) {

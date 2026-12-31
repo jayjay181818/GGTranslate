@@ -22,6 +22,8 @@ const FLAG_SHAPES = (() => {
     // Arabic is shared by more than twenty countries, so it gets its own letter.
     ar: tile('ع', 12),
     hbs: tile('BCS', 8.5),
+    // More than one place writes Chinese this way, so it gets a character too.
+    'zh-Hant': tile('繁', 11),
     sq: [all('#e41e20'), area('M12 2.4l1.1 1.3 2-1-.6 1.6 3.7.7-2.1 1 2.7 1.4-2.8.4 1.6 2-2.4-.6.5 2-1.9-1L12 13.7l-1.8-3.5-1.9 1 .5-2-2.4.6 1.6-2-2.8-.4L7.9 6l-2.1-1 3.7-.7L8.9 2.7l2 1z', '#111')],
     az: [...rows('#0092bc', '#e4002b', '#00ae65'), circle(11.2, 8, 2, '#fff'), circle(11.9, 8, 1.6, '#e4002b'), star(13.8, 8, 1.2, '#fff')],
     eu: [all('#d52b1e'), line('M0 0L24 16M24 0L0 16', '#009b48', 2.6), line('M12 0V16M0 8H24', '#fff', 2.4)],
@@ -70,7 +72,7 @@ const FLAG_SHAPES = (() => {
   };
 })();
 
-const languageCode = (code) => code === 'hbs' ? 'BCS' : code.toUpperCase();
+const languageCode = (code) => code === 'hbs' ? 'BCS' : baseLanguage(code).toUpperCase();
 
 // Without a language it draws a speech bubble, for "the channel's language".
 function flagIcon(code) {

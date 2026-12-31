@@ -12,6 +12,9 @@ function closeLanguages(focus = true) {
   if (focus === true && anchor.isConnected) anchor.focus();
 }
 
+// Other words people search for.
+const ALSO_KNOWN = { az: 'azeri', zh: 'mandarin zh-cn zh-hans', 'zh-Hant': 'mandarin cantonese taiwan hong kong zh-tw zh-hk' };
+
 // Each choice is { code, name, disabled }. A choice without a code comes first,
 // such as "Auto-detect" or "Channel’s language".
 function openLanguages({ anchor, label, choices, value, pick }) {
@@ -62,7 +65,7 @@ function openLanguages({ anchor, label, choices, value, pick }) {
     }
     row.append(flagIcon(code), text);
     list.append(row);
-    return { row, code, disabled, keys: searchKey(`${name} ${native} ${code === 'az' ? 'azeri' : ''} ${code === 'zh' ? 'mandarin' : ''}`) };
+    return { row, code, disabled, keys: searchKey(`${name} ${native} ${ALSO_KNOWN[code] || ''}`) };
   });
 
   let shown = rows, active;
