@@ -222,32 +222,53 @@ function languageHint(text, hintSource = '') {
 const FOREIGN_LETTER = /(?![A-Za-z])\p{L}/u;
 
 // The browser detector calls ordinary English chat Welsh, Danish or Hausa. Look
-// for common English words first. Words that other languages share count half.
+// for common English words first. These appear in hardly any other language.
 const ENGLISH_WORDS = new Set((
-  'the this that these those there they them their then than what when where which who whos why how with without ' +
-  'would wont wouldnt was were wasnt isnt arent aint dont doesnt didnt cant couldnt shouldnt im ive ill its youre ' +
-  'youve hes shes theyre thats whats lets gonna wanna gotta gimme kinda i you your yours he she we my mine our his ' +
-  'her is are am be been being have has had having does could should must and but of to from by about into after ' +
-  'before again off out up down just really very too only even still already never always ever now here back like ' +
-  'love need know think see look watch play playing played games streamer streaming dude guys guy boys girl lmao ' +
-  'omg wtf idk tbh ngl imo rn pls plz please thanks thank hello yes yeah yep nope not got getting going coming ' +
-  'came make made makes take took say said says tell told give let keep feel win won winning lose losing killed ' +
-  'dead good bad best better worst worse nice great clean crazy insane sick awesome amazing funny sad happy hard ' +
-  'easy new old first last next time today tomorrow tonight day night music more most much many some any every ' +
-  'everyone anyone someone nobody something anything nothing thing things people two way actually literally ' +
-  'imagine skill issue high low health right top window').split(' '));
+  'the this that these those there they them their then what when where which who whos why how with without would ' +
+  'wont wouldnt were wasnt isnt arent aint dont doesnt didnt cant couldnt shouldnt ive youre youve hes shes theyre ' +
+  'thats whats lets gonna wanna gotta gimme kinda you your yours she it have had having does could should and from ' +
+  'about into after before again off out up down just really very too only still already never always ever now here ' +
+  'back need know think look watch thank hello yes yeah yep nope not got getting going coming came makes said says ' +
+  'tell told give let keep feel losing better worse worst everyone anyone someone nobody something anything nothing ' +
+  'things people actually literally right today tomorrow tonight get him well honest tired year years').split(' '));
+// Real English words that other languages also have, such as German "was", Spanish "he"
+// and Polish "to", or that people mix into their own language, such as "insane". They
+// count half, and prove nothing alone.
 const SHARED_WORDS = new Set((
-  'no a me on in at do did done can will one for or so over go gone come game song chat bro man boss die kill lost ' +
-  'hate want hi hey lol stream clip old cool fr top all sub raid level mid fight gun').split(' '));
+  'a i am are be been being but by can did do done even for has he her his if im in ill is its me mine more most much ' +
+  'many must my no of old on one or our over own see so some than to two us was we will at any all every him made make ' +
+  'take say as go gone come way thing time times day night new first last next lose lost left same ten off end ' +
+  'love like want hope hate please thanks hi hey oh god bye sorry sure ok okay course wait stop help idk tbh ngl imo rn good bad best great nice cool hot big huge clean close free hard easy ' +
+  'high low mid top fair funny happy sad sick crazy insane awesome amazing imagine dead kill killed die play playing ' +
+  'played plays game games gaming win won wins winning streamer streaming stream streams song music chat clip sub raid ' +
+  'level boss fight gun shot aim clutch carry luck skill issue health team dude guy guys boy boys girl bro man men fan ' +
+  'hat ass shit fuck fucking damn hell life work sleep moon cooked window late live real pokémon pokemon').split(' '));
+// Chat everywhere uses these, so a line of nothing else has no language to translate.
+const CHAT_WORDS = new Set('lol lmao lmfao omg wtf pls plz gg ggs wp ez'.split(' '));
+// Everyday words of other languages that English chat never uses. Each cancels an English one.
+const OTHER_WORDS = new Set((
+  'ist das der dem und nicht ich du er sie wir ihr mich dich mir dir ein eine wie wer wo warum noch heute auch mal aber ' +
+  'mit ja nein hast bin bist sind wird kommt zu zum que el la los las un una es esto eso esta muy pero por para mi tu su ' +
+  'se lo le al del yo mas como donde cuando ha fue ser todo bien tio mano esse essa isso uma um os nao muito ele ela foi ' +
+  'tem vai demais bom les des une est il elle je nous vous pas et ou qui dans sur avec ce va trop gli di che non per ' +
+  'sono anche questo het een ik jij hij zij wij niet geen maar wat hoe waar dat zo voor ook nog nu naar zijn hebben ' +
+  'gaan jest nie co jak kto tak ale czy na za jsem jsme sme ne kdo kaj si sa ti ni nije sto cu este asta mai mult det ' +
+  'og och ett jag jeg han hun hon vi har inte ikke hva hvad hvor til att bir bu ve cok yok sen az ez nem egy ini itu ' +
+  'yang aku kamu apa lagi mau dia ei mis kus je dit fost bylo').split(' '));
 
 // A hint for one of these can't explain a line written only in Latin letters.
 const OTHER_SCRIPTS = new Set(['ar', 'be', 'bg', 'zh', 'el', 'he', 'hi', 'ja', 'ko', 'ru', 'th', 'uk']);
 
-function looksEnglish(text, share) {
-  const words = text.toLowerCase().replace(/[’']/g, '').match(/\p{L}+/gu) || [];
-  const strong = words.filter((word) => ENGLISH_WORDS.has(word)).length;
-  const weak = words.filter((word) => SHARED_WORDS.has(word)).length;
-  return strong > 0 && (strong + weak / 2) / words.length >= share;
+// A line made only of shared words, such as "easy win", is English too, unless the
+// channel is known to speak another language with this alphabet.
+const plainWords = (text) => text.toLowerCase().replace(/[’']/g, '').match(/\p{L}+/gu) || [];
+const usesOwnLatin = (code) => Boolean(code) && code !== 'en' && !OTHER_SCRIPTS.has(code);
+function looksEnglish(text, share, hintSource = '') {
+  const words = plainWords(text);
+  const among = (list) => words.filter((word) => list.has(word)).length;
+  const strong = among(ENGLISH_WORDS), weak = among(SHARED_WORDS), chat = among(CHAT_WORDS);
+  if (strong > 0 && (strong + (weak + chat) / 2 - among(OTHER_WORDS)) / words.length >= share) return true;
+  return !usesOwnLatin(hintSource) && strong + weak > 0 && strong + weak + chat === words.length;
 }
 
 // Helium exposes chrome.i18n even where Chrome's newer models aren't present.
@@ -301,7 +322,7 @@ function planLanguage(text, settings, hintSource = '') {
   // Accents also appear in English, as in Pokémon, but one English word in a
   // short line does not outweigh them.
   const latin = /^[\p{Script=Latin}\P{L}]+$/u.test(sample);
-  if (latin && looksEnglish(sample, foreign ? 0.55 : 0.3)) return 'en';
+  if (latin && looksEnglish(sample, foreign ? 0.4 : 0.3, hintSource)) return 'en';
   // One plain word is usually a name, an emote or slang.
   if (!foreign && (words.length < 2 || words.join('').length < 6)) return null;
   // An empty source leaves an uncertain line to the engine. Providers report the
@@ -320,11 +341,16 @@ function detectSample(sample, foreign, fallback, detect) {
     const best = languages?.[0];
     if (!best || best.language === 'und') return fallback;
     const code = baseLanguage(best.language);
+    // The browser calls short lines such as "to je easy" English too. Believe that only
+    // when nothing here says otherwise.
+    if (code === 'en' && (usesOwnLatin(fallback) || plainWords(sample).some((word) => OTHER_WORDS.has(word)))) return fallback;
     if (isReliable && best.percentage >= 75) return code;
     if (!foreign && code === 'en' && best.percentage >= 90) return 'en';
     // An explicit channel hint can break a tie within the same language family.
     if ((code === 'no' && fallback === 'nn') || (code === 'tr' && fallback === 'az') ||
         (['bs', 'hr', 'sr', 'sl', 'mk'].includes(code) && HBS_LANGUAGES.includes(fallback))) return fallback;
+    // Someone said what an unclear line on this channel is.
+    if (usesOwnLatin(fallback)) return fallback;
     // CLD marks almost all chat as unreliable. Its best guess is still useful
     // for choosing between languages that share a script.
     if (best.percentage >= 90 &&
@@ -341,5 +367,5 @@ function draftLanguage(text, own) {
   if (!sample) return null;
   const hint = languageHint(sample, own);
   if (hint) return hint;
-  return /^[\p{Script=Latin}\P{L}]+$/u.test(sample) && looksEnglish(sample, 0.3) ? 'en' : own;
+  return /^[\p{Script=Latin}\P{L}]+$/u.test(sample) && looksEnglish(sample, 0.3, own) ? 'en' : own;
 }
