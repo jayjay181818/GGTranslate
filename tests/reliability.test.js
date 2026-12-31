@@ -21,7 +21,8 @@ function chat(world, worker, settings = {}) {
     settings = { ...CONTENT_DEFAULTS, ...prefs };
   }`)((message, reply) => worker.send(message, { tab: { id: 1 }, documentId: 'test' }).then(reply), settings, container);
   const mutate = run('handleMutations');
-  function add(texts) {
+  // `unseen` lines are on the page, but the script hasn't looked at them yet.
+  function add(texts, unseen = false) {
     const rows = texts.map((text) => ({
       text, isConnected: true, nodeType: 1, getAttribute: () => null,
       closest(q) { return q === run('adapter.line') ? this : null; },
@@ -31,7 +32,7 @@ function chat(world, worker, settings = {}) {
       appendChild(span) { rendered.push(span.textContent); }
     }));
     all.push(...rows);
-    mutate([{ target: container, addedNodes: rows }]);
+    if (!unseen) mutate([{ target: container, addedNodes: rows }]);
     return rows;
   }
   function remove(rows) {
@@ -274,6 +275,20 @@ test('new and extended legacy prompt templates follow non-English targets', asyn
     assert.doesNotMatch(prompt, /English|\{target\}/);
     if (localPrompt.includes('Keep')) assert.match(prompt, /Keep names/);
   }
+});
+
+test('a line that was never looked at does not stop failed ones from being tried again', async () => {
+  const world = createWorld();
+  let blocked = true;
+  const worker = startBackground(world, () => blocked ? { status: 429 } : {});
+  const page = chat(world, worker);
+  page.add(['こんばんは']);
+  await world.run(1000);
+  page.add(['おやすみなさい'], true);
+  assert.equal(page.rendered.length, 0);
+  blocked = false;
+  await world.run(16 * 60000);
+  assert.deepEqual(page.rendered.map((text) => text.trim()).sort(), ['(EN おやすみなさい)', '(EN こんばんは)']);
 });
 
 test('an engine that keeps refusing does not get the same messages again and again', async () => {
