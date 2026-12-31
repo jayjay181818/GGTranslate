@@ -5,6 +5,52 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.2] - Unreleased
+
+### Fixed
+
+In chat:
+
+- Short messages in other languages were often taken for English and skipped, because many everyday words look the same. German “was”, Spanish “he” and Polish “to” are examples. The language you set for a channel now helps to decide too.
+- **One brief connection error no longer loses messages.** GGTranslate tries once more before it moves to your next engine. When an engine is back after a pause, the newest messages it missed are tried again.
+- A Local LLM that stops answering no longer holds up the whole chat. Other messages go to your next engine while it’s stuck.
+- Typing with **Translate what I type** could use up **Free Google** for chat. Typing now has its own share of the hourly limit, and chat slows down a little instead of stopping.
+- Deleted messages, and lines Twitch uses again for another message, could keep an old translation.
+- Your chat dictionary now covers every line, even when chat moves too fast to translate everything.
+- The language you choose for a channel is now sent to Google, Azure and DeepL, so they no longer have to guess it. Norwegian and Serbian use the codes each service knows.
+- Punctuation in Arabic and Hebrew translations was on the wrong side.
+- The pop-out Mod View used the wrong channel’s rules.
+- A chat hidden by 7TV could be read instead of the one on screen.
+
+While typing:
+
+- **Tab** finishes a 7TV emote first. Before, it could replace your message with the translation instead.
+- You can select and copy the translation. Emotes at the start or end of your message stay as they are.
+- GGTranslate now tells you if Twitch cut the translation short in the chat box.
+- Typing in Japanese, Chinese or Korean waits until you’ve finished a word.
+- Nothing you type is sent for translation while the tab is out of sight.
+- The Google label was cut off.
+
+In settings:
+
+- **An old settings tab can no longer turn Local only off** or bring back other old choices. **Save changes** now saves only what you changed in that tab.
+- The agreement about online translation could name the wrong company. It now names every service in your list.
+- Typing an address for a Local LLM lost the cursor after one letter.
+- Every language in the list can be reached with the arrow keys after a search.
+- **Check server** now notices when Ollama refuses browser extensions, and shows the setting that fixes it.
+- Stopping an offline pack download by closing the tab left the permission to download in place. It’s now given back.
+- Saying that something is too long to save now names the setting.
+- The DeepL text and guide explain where to get the helper. The new helper also passes on the message’s language.
+- **Escape** no longer closes the whole settings tab.
+
+### Changed
+
+- The toolbar menu fits in every language, also with **Translate what I type** on. Click an engine in it to open its settings.
+- The correction box closes when you click elsewhere, unless you’ve typed something in it.
+- Offline packs translate more of a busy chat on slower computers.
+- Someone who installs GGTranslate in another language starts with an empty chat dictionary, because the example entries are in English.
+- The guide explains that Google Cloud needs billing turned on, and that recent translations are forgotten after about half a minute without chat.
+
 ## [0.14.1] - 2026-12-31
 
 ### Fixed
