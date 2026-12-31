@@ -72,6 +72,39 @@ async function check(name) {
     page.once('dialog', (dialog) => dialog.accept());
     await open();
 
+    // The browser counts the size of an item the way we do, to the byte.
+    const limits = await worker.evaluate(async () => {
+      const results = [];
+      for (const filler of ['a', '<', 'é', '猫', '😀', '\u2028', '"', '\n', '\u0001', '&>']) {
+        let text = '';
+        while (syncBytes('slangDictionary6', text + filler) <= SYNC_ITEM_BYTES) text += filler;
+        while (syncBytes('slangDictionary6', text + 'a') <= SYNC_ITEM_BYTES) text += 'a';
+        const write = (value) => chrome.storage.sync.set({ slangDictionary6: value }).then(() => 'saved', (error) => error.message);
+        results.push([filler, await write(text), /quota_?bytes_?per_?item/i.test(await write(text + 'a'))]);
+      }
+      await chrome.storage.sync.remove('slangDictionary6');
+      return results;
+    });
+    for (const [filler, fits, over] of limits) assert.deepEqual([filler, fits, over], [filler, 'saved', true]);
+    // A long dictionary takes several items, and is one list here and in chat.
+    const long = Array.from({ length: 900 }, (_, i) => `いい試合 <${i}> = good match ${i}`).join('\n');
+    await page.locator('nav [data-page="chat"]').click();
+    await page.fill('#slangDictionary', long);
+    await page.locator('#slangEnabled').check();
+    await page.click('#save');
+    await status('Settings saved');
+    assert.ok((await saved('sync', 'slangDictionary4')).slangDictionary4);
+    await open();
+    assert.equal(await page.inputValue('#slangDictionary'), long);
+    assert.ok(await page.isDisabled('#save'));
+    assert.equal(await worker.evaluate(() => dictionaryEntries(settings).get('いい試合 <899>')), 'good match 899');
+    await page.locator('nav [data-page="chat"]').click();
+    await page.fill('#slangDictionary', long + '\n' + long.replaceAll('good', 'very good'));
+    await page.click('#save');
+    await page.locator('#notice').getByText('Custom translations is too long').waitFor();
+    page.once('dialog', (dialog) => dialog.accept());
+    await open();
+
     assert.deepEqual(errors, []);
     console.log(name, 'settings page passed');
   } finally {

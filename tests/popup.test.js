@@ -209,10 +209,29 @@ test('the engines in use are known while another order is being edited', async (
   assert.deepEqual(Array.from(order), ['gtx', 'local']);
 });
 
+test('a long dictionary is spread over several items, and is one list on the page', async () => {
+  const long = Array.from({ length: 900 }, (_, i) => `こんにちは ${i} = hello <3 ${i}`).join('\n');
+  const { fields, sync, writes, save } = await openSettings({ sync: { slangEnabled: true } });
+  fields.slangDictionary.value = long;
+  await save();
+  assert.equal(writes.length, 1);
+  const parts = ['', 2, 3, 4, 5, 6].map((n) => sync['slangDictionary' + n]);
+  assert.equal(parts.filter(Boolean).join('\n'), long);
+  assert.ok(parts.filter(Boolean).length > 3);
+  // Chrome counts each < as six bytes.
+  parts.forEach((part, i) => assert.ok(Buffer.byteLength(JSON.stringify(part).replaceAll('<', '\\u003C')) + 15 + (i > 0) <= 8192));
+  const again = await openSettings({ sync });
+  assert.equal(again.fields.slangDictionary.value, long);
+  assert.deepEqual(await again.refresh(), []);
+  again.fields.slangDictionary.value = 'gg = good game';
+  await again.save();
+  assert.deepEqual(['', 2, 3, 4, 5, 6].map((n) => again.sync['slangDictionary' + n]), ['gg = good game', '', '', '', '', '']);
+});
+
 test('a list that is too long is named before anything is saved', async () => {
   const { fields, writes, save } = await openSettings();
   fields.enabled.checked = false;
-  fields.slangDictionary.value = '配信 = stream\n'.repeat(600);
+  fields.slangDictionary.value = '配信 = stream\n'.repeat(3000);
   await assert.rejects(save(), /Custom translations is too long/);
   assert.equal(writes.length, 0);
   // One saved by another version must not stop other changes from being saved.

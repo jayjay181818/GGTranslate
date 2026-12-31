@@ -11,7 +11,9 @@ const NUMBER_FIELDS = {
 };
 // Kept on this device only.
 const DEVICE_DEFAULTS = { offlineOnly: false, busyEngine: '', googleApiKey: '', azureApiKey: '', relayEnabled: false };
-const FORM_DEFAULTS = { ...Object.fromEntries(Object.entries(DEFAULTS).filter(([key]) => !ENGINE_SLOTS.includes(key))), ...DEVICE_DEFAULTS };
+// The dictionary is one field here, however many items it takes in storage.
+const FORM_DEFAULTS = { ...Object.fromEntries(Object.entries(DEFAULTS).filter(([key]) =>
+  !ENGINE_SLOTS.includes(key) && !DICTIONARY_PARTS.slice(1).includes(key))), ...DEVICE_DEFAULTS };
 // Fields that only make sense together, or lists where replacing one loses entries.
 const TOGETHER = {
   [t('Engine order')]: ['order', 'busyEngine'],
@@ -20,8 +22,7 @@ const TOGETHER = {
   [t('Ignored chatters')]: ['ignoredUsers'],
   [t('Chat dictionary entries')]: ['slangEnabled', 'slangTarget', 'slangDictionary']
 };
-// Browser sync refuses an item over this size, together with everything saved beside it.
-const SYNC_ITEM_BYTES = 8192;
+// Browser sync refuses an item that is too long, together with everything saved beside it.
 const LONG_FIELDS = {
   channels: t('Channel logins'), ignoredUsers: t('Ignored chatters'), slangDictionary: t('Custom translations'), localPrompt: t('System prompt')
 };
@@ -50,6 +51,7 @@ async function readSaved() {
     values[key] = Object.hasOwn(DEVICE_DEFAULTS, key) && key !== 'offlineOnly' ?
       (isSwitch(key) ? local[key] === true : local[key] || '') : settings[key];
   }
+  values.slangDictionary = dictionaryText(settings);
   return { values, answer: local.onlineAllowed };
 }
 
@@ -135,8 +137,9 @@ function readForm() {
   if (!isTarget(form.targetLanguage)) throw new Error(t('Choose a language to translate into.'));
 
   const edited = editedFields();
+  const dictionary = edited.includes('slangDictionary') && splitDictionary(form.slangDictionary);
   for (const [key, name] of Object.entries(LONG_FIELDS)) {
-    if (edited.includes(key) && new TextEncoder().encode(key + JSON.stringify(form[key])).length > SYNC_ITEM_BYTES) {
+    if (edited.includes(key) && (key === 'slangDictionary' ? !dictionary : syncBytes(key, form[key]) > SYNC_ITEM_BYTES)) {
       throw new Error(t('$1 is too long to save. Shorten it and try again.', name));
     }
   }
@@ -149,7 +152,7 @@ function readForm() {
       local.legacyLocalFallback = false;
     } else (Object.hasOwn(DEVICE_DEFAULTS, key) ? local : settings)[key] = form[key];
   }
-  return { settings, local, edited };
+  return { settings: { ...settings, ...dictionary }, local, edited };
 }
 
 // A list edited here and changed elsewhere would lose one of the two versions.
@@ -184,6 +187,7 @@ async function storeForm({ settings, local, edited }) {
   }
   const values = { ...settings, ...local, order: order.join() };
   if (edited.includes('order')) savedOrder = values.order;
+  if (edited.includes('slangDictionary')) values.slangDictionary = dictionaryText(settings);
   showSaved(edited, values);
   rememberShown(edited);
 }

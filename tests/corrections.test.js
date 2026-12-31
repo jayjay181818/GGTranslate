@@ -117,6 +117,30 @@ test('a correction is added or replaced, and the reader keeps other entries', ()
   assert.match(correct({ targetLanguage: 'de', slangEnabled: true }, 'bora', 'los').error, /for English/);
 });
 
+test('corrections go on in the next item when one is full, and only the changed ones are written', () => {
+  const run = loadContent();
+  const correct = run('(saved, text, value) => correctDictionary({ ...CONTENT_DEFAULTS, ...saved }, text, value)');
+  const entries = (saved) => run('(saved) => dictionaryEntries({ ...CONTENT_DEFAULTS, ...saved })')(saved);
+  const line = (i) => [`いい試合だった ${i}`, `what a good match ${i}`];
+  let saved = {}, count = 0, result;
+  while (!(result = correct(saved, ...line(count))).error && count < 5000) {
+    assert.ok(Object.keys(result.changes).length <= 4);
+    saved = { ...saved, ...result.changes };
+    count++;
+  }
+  assert.match(result.error, /dictionary is full/);
+  assert.ok(count > 700, String(count));
+  assert.equal(entries(saved).size, count + 3);
+  assert.equal(entries(saved).get('いい試合だった 0'), 'what a good match 0');
+  // Changing one still works when all is full, and so does using a gap.
+  result = correct(saved, 'いい試合だった 5', 'good one').changes;
+  assert.ok('slangDictionary' in result);
+  assert.equal('slangDictionary3' in result, false);
+  saved = { ...saved, ...result };
+  assert.equal(entries(saved).get('いい試合だった 5'), 'good one');
+  assert.equal(entries(saved).size, count + 3);
+});
+
 test('a correction neither clears answers that were paid for nor cancels waiting lines', async () => {
   const world = createWorld({ sync: { gtxRpm: 60 } });
   const worker = startBackground(world, () => ({ delay: 2000 }));

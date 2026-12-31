@@ -97,7 +97,7 @@ function startBackground(world, respond) {
     Date: FakeDate,
     setTimeout: world.setTimeout,
     clearTimeout: world.clearTimeout,
-    URL,
+    URL, TextEncoder,
     crypto: require('node:crypto').webcrypto,
     AbortController,
     console: { log() {}, warn() {}, error() {} },
@@ -196,7 +196,7 @@ function startBackground(world, respond) {
 function loadContent(overrides = {}) {
   const event = { addListener() {}, addEventListener() {} };
   const context = vm.createContext({
-    window: event,
+    TextEncoder, window: event,
     document: { ...event, hidden: false },
     chrome: { storage: { onChanged: event, sync: { get() {} } }, runtime: { onMessage: event } },
     ...overrides

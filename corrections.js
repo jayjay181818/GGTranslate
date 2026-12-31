@@ -59,7 +59,7 @@ function openCorrection(span) {
       chrome.storage.sync.set(changes, () => {
         const problem = chrome.runtime.lastError?.message;
         if (!problem) return panel === correctionPanel && closeCorrection();
-        fail(/quota_?bytes/i.test(problem) ? t('Your chat dictionary is full. Remove some entries in settings.') : t('Could not save. Try again.'));
+        fail(/quota_?bytes/i.test(problem) ? DICTIONARY_FULL : t('Could not save. Try again.'));
       });
     });
   };

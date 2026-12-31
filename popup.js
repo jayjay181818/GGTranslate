@@ -284,7 +284,7 @@ async function checkSample() {
   };
   const text = byId('sample-text').value.trim().normalize('NFC').replace(/\s+/g, ' ');
   if (!text) return show(t('Enter a message first.'));
-  const prefs = Object.fromEntries(Object.entries(CONTENT_DEFAULTS).map(([key, value]) =>
+  const prefs = Object.fromEntries(Object.entries(CONTENT_DEFAULTS).filter(([key]) => byId(key)).map(([key, value]) =>
     [key, typeof value === 'boolean' ? byId(key).checked : byId(key).value]));
   if (!prefs.enabled) return show(t('Translation is switched off.'));
   if (currentChannel && !allowedChannel(prefs, currentChannel)) return show(t('This channel is excluded.'));

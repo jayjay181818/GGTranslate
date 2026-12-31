@@ -260,8 +260,8 @@ function settingsChanged(changes, changed, area, refresh = invalidate) {
   if (different.some((key) => ['localUrl', 'localModel', 'localPrompt', 'localPreset'].includes(key))) resume('local');
   if (different.includes('relayEnabled')) resume('deepl');
   // The dictionary is read for every line, so a correction needs no fresh start.
-  if (different.some((key) => ![...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'askButton', 'legacyLocalFallback', 'channels', 'channelMode',
-    'slangEnabled', 'slangDictionary', 'slangTarget'].includes(key))) {
+  if (different.some((key) => !key.startsWith('slang') &&
+    ![...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'askButton', 'legacyLocalFallback', 'channels', 'channelMode'].includes(key))) {
     refresh();
   } else if (different.some((key) => ['channels', 'channelMode'].includes(key))) {
     cancelJobs((waiter) => waiter.channel !== undefined && !allowedChannel(settings, waiter.channel));

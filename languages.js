@@ -1,5 +1,8 @@
 // Shared language and channel rules. No network calls or downloaded code.
+// Browser sync limits the size of each item, so a long chat dictionary is kept in several.
+const DICTIONARY_PARTS = ['slangDictionary', 'slangDictionary2', 'slangDictionary3', 'slangDictionary4', 'slangDictionary5', 'slangDictionary6'];
 const CONTENT_DEFAULTS = {
+  ...Object.fromEntries(DICTIONARY_PARTS.map((key) => [key, ''])),
   enabled: true, color: '#ff69b4', ignoredUsers: '', channelMode: 'exclude', channels: '',
   detectLatin: true, targetLanguage: 'en', skippedLanguages: '', showEngine: false,
   slangEnabled: false, slangDictionary: '草 = lol\nㅋㅋㅋ = hahaha\n8888 = applause', slangTarget: 'en',
@@ -127,10 +130,35 @@ function skipLanguage(settings, source) {
   return source === 'hbs' ? HBS_LANGUAGES.some(skip) : skip(source);
 }
 
+const DICTIONARY_FULL = t('Your chat dictionary is full. Remove some entries in settings.');
+const SYNC_ITEM_BYTES = 8192;
+// What an item takes up in browser sync, which writes a few characters in a longer way.
+const syncBytes = (key, value) => {
+  const json = JSON.stringify(value);
+  return new TextEncoder().encode(key + json).length + 5 * (json.match(/</g) || []).length + 3 * (json.match(/[\u2028\u2029]/g) || []).length;
+};
+
+const dictionaryText = (settings) => DICTIONARY_PARTS.map((key) => settings[key]).filter(Boolean).join('\n');
+
+// Spread a dictionary over its items, whole lines at a time. Null means it doesn't fit.
+function splitDictionary(text) {
+  const parts = Object.fromEntries(DICTIONARY_PARTS.map((key) => [key, '']));
+  let index = 0, lines = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (syncBytes(DICTIONARY_PARTS[index], [...lines, line].join('\n')) > SYNC_ITEM_BYTES) {
+      lines = [];
+      if (++index === DICTIONARY_PARTS.length || syncBytes(DICTIONARY_PARTS[index], line) > SYNC_ITEM_BYTES) return null;
+    }
+    lines.push(line);
+    parts[DICTIONARY_PARTS[index]] = lines.join('\n');
+  }
+  return parts;
+}
+
 function dictionaryEntries(settings) {
   const entries = new Map();
   if (!settings.slangEnabled || settings.slangTarget !== settings.targetLanguage) return entries;
-  for (const line of settings.slangDictionary.split(/\r?\n/)) {
+  for (const line of dictionaryText(settings).split(/\r?\n/)) {
     const split = line.indexOf('=');
     if (split < 1) continue;
     const key = line.slice(0, split).trim().toLowerCase();
@@ -140,24 +168,34 @@ function dictionaryEntries(settings) {
   return entries;
 }
 
-// Add one correction to the saved dictionary, replacing any entry for that message.
+// Add one correction to the saved dictionary, replacing any entry for that message. Only the
+// items that change are written again.
 function correctDictionary(settings, text, translation) {
   const key = text.trim(), value = translation.replace(/\s+/g, ' ').trim();
   if (!value) return { error: t('Write a translation first.') };
   if (key.includes('=')) return { error: t('A message containing = can’t be saved in the dictionary.') };
-  let list = settings.slangDictionary;
+  let parts = DICTIONARY_PARTS.map((name) => settings[name] || '');
   if (settings.slangTarget !== settings.targetLanguage) {
     // The examples are English. Start again in the reader's language, but never
     // mix languages in a dictionary that somebody has written or switched on.
-    if (settings.slangEnabled || list !== CONTENT_DEFAULTS.slangDictionary) {
+    if (settings.slangEnabled || dictionaryText(settings) !== CONTENT_DEFAULTS.slangDictionary) {
       return { error: t('Your chat dictionary is for $1. Change its language in settings first.', targetName(settings.slangTarget)) };
     }
-    list = '';
+    parts = parts.map(() => '');
   }
-  const lines = list.split(/\r?\n/).filter((line) =>
-    line.trim() && line.split('=')[0].trim().toLowerCase() !== key.toLowerCase());
-  return { changes: { slangEnabled: true, slangTarget: settings.targetLanguage,
-    slangDictionary: [...lines, `${key} = ${value}`].join('\n') } };
+  parts = parts.map((part) => part.split(/\r?\n/).filter((line) =>
+    line.trim() && line.split('=')[0].trim().toLowerCase() !== key.toLowerCase()).join('\n'));
+  // The end of the list comes first, then the space after it, then any gap before it.
+  const last = Math.max(0, parts.findLastIndex(Boolean));
+  const place = [...parts.keys()].map((i) => (last + i) % parts.length).find((i) => {
+    const longer = [parts[i], `${key} = ${value}`].filter(Boolean).join('\n');
+    if (syncBytes(DICTIONARY_PARTS[i], longer) > SYNC_ITEM_BYTES) return false;
+    parts[i] = longer;
+    return true;
+  });
+  if (place === undefined) return { error: DICTIONARY_FULL };
+  const changed = DICTIONARY_PARTS.map((name, i) => [name, parts[i]]).filter(([name, part]) => part !== (settings[name] || ''));
+  return { changes: { slangEnabled: true, slangTarget: settings.targetLanguage, ...Object.fromEntries(changed) } };
 }
 
 // The letters і, ы, э and ё also occur in Belarusian. A lone one is not
