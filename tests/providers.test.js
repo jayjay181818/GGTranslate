@@ -242,7 +242,7 @@ test('refusals and ambiguous failures have distinct accounting and pauses surviv
       assert.equal((await send('123'))[0].success, false);
       const count = world.local.providerUsage[engine === 'azure' ? 'azureMonthlyChars' : 'deeplTotalChars'];
       // A server error gets one more try, which may be charged as well.
-      assert.equal(count, [403, 429].includes(status) ? 0 : status === 500 && engine === 'azure' ? 6 : 3);
+      assert.equal(count, [403, 429].includes(status) ? 0 : status === 500 ? 6 : 3);
       const worker = startBackground(world, () => ({}));
       const attempt = worker.translate('hello');
       await world.run();

@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const { createWorld, startBackground, loadContent, read } = require('./helpers');
 
 function chat(world, worker, settings = {}) {
-  const notices = [], rendered = [];
-  const container = { contains: (node) => node.isConnected, nodeType: 1, closest: () => null };
+  const notices = [], rendered = [], all = [];
+  const container = { contains: (node) => node.isConnected, nodeType: 1, closest: () => null, querySelectorAll: () => all.filter((row) => row.isConnected) };
   const run = loadContent({
     location: { pathname: '' }, Node: { ELEMENT_NODE: 1 }, Date: class extends Date { static now() { return world.now; } },
     setTimeout: world.setTimeout, clearTimeout: world.clearTimeout,
@@ -23,13 +23,14 @@ function chat(world, worker, settings = {}) {
   const mutate = run('handleMutations');
   function add(texts) {
     const rows = texts.map((text) => ({
-      text, isConnected: true, nodeType: 1,
+      text, isConnected: true, nodeType: 1, getAttribute: () => null,
       closest(q) { return q === run('adapter.line') ? this : null; },
       matches(q) { return Boolean(this.closest(q)); },
       querySelector() { return null; },
       querySelectorAll() { return [this.text].flat().map((textContent) => ({ textContent })); },
       appendChild(span) { rendered.push(span.textContent); }
     }));
+    all.push(...rows);
     mutate([{ target: container, addedNodes: rows }]);
     return rows;
   }
@@ -77,16 +78,26 @@ test('a low hourly cap is spread over long shared waits, shows one notice and re
   assert.equal(page.rendered.length, before + 1);
 });
 
-test('one block produces one notice across all countdown minutes, then a new block can notify', async () => {
+test('one block produces one notice across all countdown minutes and new tries, then a new block can notify', async () => {
   const world = createWorld();
-  const worker = startBackground(world, () => ({ status: 429 }));
+  let blocked = true;
+  const worker = startBackground(world, () => blocked ? { status: 429 } : {});
   const page = chat(world, worker);
-  for (let i = 0; i < 91; i++) {
+  for (let i = 0; i < 88; i++) {
     page.add(['こんばんは ' + i]);
     await world.run(10000);
   }
   assert.equal(worker.requests.length, 1);
   assert.equal(page.notices.length, 1);
+  // Nobody writes anything new. The newest failed lines are tried again when the pause ends.
+  await world.run(30000);
+  assert.equal(worker.requests.length, 2);
+  assert.equal(page.notices.length, 1);
+  assert.equal(page.rendered.length, 0);
+  blocked = false;
+  await world.run(16 * 60000);
+  assert.deepEqual(page.rendered.map((text) => text.trim()), Array.from({ length: 10 }, (_, i) => `(EN こんばんは ${i + 78})`));
+  blocked = true;
   page.add(['こんばんは 再び']);
   await world.run(500);
   assert.equal(page.notices.length, 2);

@@ -361,6 +361,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       (request.type === 'cancel' || request.id === waiter.rowId));
     return;
   }
+  // A pause or a limit has ended. Nothing else would tell the toolbar.
+  if (request.type === 'check_routes' && sender.tab) {
+    ensureReady().then((ready) => ready && updateBadge());
+    return;
+  }
   if (request.type === 'pack_ready' && sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL('popup.html')) {
     scheduleRecovery();
     sendResponse(true);

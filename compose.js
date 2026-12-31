@@ -7,8 +7,14 @@ const STREAM_TAGS = ':is(#live-channel-stream-information, .channel-info-content
 const CHAT_LIMIT = 500;
 const TYPING_PAUSE = 700;
 let chatBox, boxObserver;
-let bar, preview, previewText, previewNote, languageButton, undoButton;
+let bar, preview, previewText, previewNote, languageButton, undoButton, copyButton;
 let draftTimer, draftRequest;
+// Typing with an input method, such as Japanese, isn't finished until it says so.
+let composing = false;
+// While GGTranslate changes the box, its own changes are not a new draft.
+let placing = false;
+// A draft whose translation was closed with Escape, and one that waits for the tab to be seen again.
+let dismissed = '', paused = false;
 // The draft last read, its translation while one is offered, and the text put in the box.
 let draft = '', offered = '', placed = '', original = '';
 
@@ -40,8 +46,25 @@ function readBox(box) {
 
 const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const compact = (text) => text.replace(/\s+/g, '');
+
+async function selectBox(box) {
+  // The editor follows the selection with a short delay. Until then a key would
+  // replace everything, and Enter would send the old text.
+  writing = true;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    getSelection().selectAllChildren(box);
+    await after(130);
+    // A click meanwhile moves the caret, and the text would only be added to the draft.
+    if (!box.isConnected || (!getSelection().isCollapsed && box.contains(getSelection().anchorNode))) break;
+  }
+  writing = false;
+  return box.isConnected && !getSelection().isCollapsed && box.contains(getSelection().anchorNode);
+}
+
 // Replace the text the way a paste does, so Twitch keeps its own copy in step.
-// Changing the page directly would leave Twitch sending the old text.
+// Changing the page directly would leave Twitch sending the old text. Returns true,
+// false if nothing changed, or null if something else is in the box now.
 let writing = false;
 async function writeBox(box, text) {
   const before = readBox(box);
@@ -60,17 +83,13 @@ async function writeBox(box, text) {
     () => new InputEvent('beforeinput', { inputType: 'insertText', data: text, bubbles: true, cancelable: true })
   ];
   for (const event of events) {
-    // The editor follows the selection with a short delay. Until then a key would
-    // replace everything, and Enter would send the old text.
-    writing = true;
-    getSelection().selectAllChildren(box);
-    await after(130);
-    writing = false;
-    if (!box.isConnected) return false;
+    if (!await selectBox(box)) return false;
     box.dispatchEvent(event());
     await after(60);
-    // Any change means it worked. The viewer may already have typed more, or sent it.
-    if (readBox(box) !== before) return true;
+    const now = readBox(box);
+    // The viewer may already have typed more, or sent it.
+    if (!now.trim() || compact(now).startsWith(compact(text))) return true;
+    if (now !== before) return null;
   }
   return false;
 }
@@ -79,11 +98,33 @@ function removeCompose() {
   clearTimeout(draftTimer);
   boxObserver?.disconnect();
   chatBox?.removeEventListener('input', draftChanged);
+  chatBox?.removeEventListener('compositionstart', startComposing);
+  chatBox?.removeEventListener('compositionend', endComposing);
+  composing = paused = false;
   if (languageList?.anchor === languageButton) closeLanguages(false);
   bar?.remove();
   dropDraft();
   bar = chatBox = boxObserver = undefined;
-  draft = offered = placed = original = '';
+  draft = offered = placed = original = dismissed = '';
+}
+
+function startComposing() { composing = true; }
+function endComposing() {
+  composing = false;
+  setTimeout(() => draftChanged(undefined, true), 0);
+}
+
+// Nothing typed is sent while the tab is out of sight.
+function pauseDraft() {
+  if (!bar || !draft || offered || placed || preview.dataset.state === 'problem') return;
+  clearTimeout(draftTimer);
+  dropDraft();
+  paused = true;
+}
+
+function resumeDraft() {
+  if (paused && bar) draftChanged(undefined, true);
+  paused = false;
 }
 
 // Runs every second with the chat check, because Twitch rebuilds its chat box.
@@ -111,14 +152,24 @@ function makeBar(box) {
   bar = make('div', 'ggtranslate-compose');
   preview = make('div', 'gg-preview');
   preview.hidden = true;
-  previewText = make('button', 'gg-draft');
-  previewText.addEventListener('click', () => offered && place());
+  // A real button would keep people from selecting the text to copy it.
+  previewText = make('div', 'gg-draft');
+  previewText.dir = 'auto';
+  previewText.addEventListener('click', () => offered && getSelection().isCollapsed && place());
+  previewText.addEventListener('keydown', (event) => {
+    if (!offered || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    place();
+  });
   previewNote = make('span', 'gg-note');
   previewNote.setAttribute('role', 'status');
   undoButton = make('button', 'gg-undo', t('Undo'));
   undoButton.addEventListener('click', undo);
+  copyButton = make('button', 'gg-undo', t('Copy'));
+  copyButton.addEventListener('click', () => navigator.clipboard.writeText(previewText.textContent)
+    .then(() => { copyButton.textContent = t('Copied'); }).catch(() => getSelection().selectAllChildren(previewText)));
   const foot = make('div', 'gg-foot');
-  foot.append(previewNote, undoButton);
+  foot.append(previewNote, copyButton, undoButton);
   preview.append(previewText, foot);
 
   const line = make('div', 'gg-line');
@@ -135,8 +186,8 @@ function makeBar(box) {
   bar.append(preview, line);
   // Keep clicks and keys on these buttons away from Twitch's own shortcuts.
   for (const type of ['keydown', 'keypress', 'keyup', 'click', 'mousedown']) bar.addEventListener(type, (event) => event.stopPropagation());
-  // A click here must not take the caret out of the chat box.
-  bar.addEventListener('mousedown', (event) => event.preventDefault());
+  // A click here must not take the caret out of the chat box, but the text can be selected.
+  bar.addEventListener('mousedown', (event) => previewText.contains(event.target) || event.preventDefault());
 
   const home = box.closest('.chat-input');
   if (home) home.prepend(bar);
@@ -144,6 +195,8 @@ function makeBar(box) {
   boxObserver = new MutationObserver(() => draftChanged());
   boxObserver.observe(box, { childList: true, subtree: true, characterData: true });
   box.addEventListener('input', draftChanged);
+  box.addEventListener('compositionstart', startComposing);
+  box.addEventListener('compositionend', endComposing);
 }
 
 let targetShown;
@@ -152,6 +205,7 @@ function showTarget() {
   if (targetShown === target && languageButton.firstChild) return;
   const changed = targetShown !== target;
   targetShown = target;
+  dismissed = '';
   const name = languageName(target);
   const code = document.createElement('span');
   code.textContent = target ? languageCode(target) : t('Choose a language');
@@ -168,13 +222,16 @@ function dropDraft() {
   draftRequest = undefined;
 }
 
-function show(state, { text = '', note = '', engine } = {}) {
+function show(state, { text = '', note = '', engine, undoable = false } = {}) {
   offered = state === 'ready' ? text : '';
   preview.hidden = state === 'hidden';
   preview.dataset.state = state;
   previewText.textContent = text;
   previewText.hidden = !text;
-  previewText.disabled = state !== 'ready';
+  for (const [name, value] of [['role', 'button'], ['tabindex', '0']]) {
+    if (state === 'ready') previewText.setAttribute(name, value);
+    else previewText.removeAttribute(name);
+  }
   previewText.title = state === 'ready' ? t('Put this in the chat box') : '';
   if (text && targetShown) previewText.lang = targetShown;
   previewNote.replaceChildren(note);
@@ -183,15 +240,18 @@ function show(state, { text = '', note = '', engine } = {}) {
     key.textContent = 'Tab';
     previewNote.replaceChildren(key, note);
   }
-  undoButton.hidden = state !== 'placed';
+  undoButton.hidden = !(state === 'placed' || undoable);
+  copyButton.hidden = state !== 'problem' || !text;
+  copyButton.textContent = t('Copy');
   bar.querySelector('.gg-google')?.remove();
   if (engine === 'gtx' || engine === 'official') preview.lastChild.append(googleBadge());
 }
 
 function draftChanged(event, force = false) {
-  if (!bar) return;
+  if (!bar || composing || placing) return;
   const text = readBox(chatBox).trim();
-  if (text === draft && !force) return;
+  if (text === draft && (!force || text === dismissed)) return;
+  dismissed = '';
   draft = text;
   clearTimeout(draftTimer);
   // Leave the text alone after putting it in the box, until it is changed.
@@ -204,12 +264,29 @@ function draftChanged(event, force = false) {
   draftTimer = setTimeout(translateDraft, force ? 0 : TYPING_PAUSE);
 }
 
+// Names at the start say who a message is for, and aren't part of it. Emotes at either
+// end stay as they are, so a service can't change their names.
+function splitDraft(text) {
+  const pictures = [chatBox, chatContainer].flatMap((place) => place ? [...place.querySelectorAll('img[alt]')] : []);
+  const emotes = new Set(pictures.map((image) => image.alt));
+  const words = text.split(/(\s+)/);
+  const keep = (word) => !word.trim() || emotes.has(word);
+  let start = 0, end = words.length;
+  while (start < end && (keep(words[start]) || /^@\S/.test(words[start]))) start++;
+  while (end > start && keep(words[end - 1])) end--;
+  return [words.slice(0, start).join(''), words.slice(start, end).join(''), words.slice(end).join('')];
+}
+
 function translateDraft() {
   if (!bar || !chrome.runtime?.id) return;
+  // The address can change to a channel with other rules before the next check.
+  if (path !== (globalThis.location?.pathname || '')) {
+    watchChat();
+    if (!bar) return;
+  }
+  if (document.hidden) return pauseDraft();
   const target = composeTarget();
-  // A name at the start says who the message is for. It isn't part of it.
-  const [names] = /^(?:@\S+\s+)*/.exec(draft);
-  const text = draft.slice(names.length);
+  const [names, text, emotes] = splitDraft(draft);
   const source = draftLanguage(text, settings.targetLanguage);
   if (source === null || source === target || text.length > CHAT_LIMIT) return show('hidden');
   if (!target) return show('problem', { note: t('Choose a language to translate what you type.') });
@@ -221,11 +298,24 @@ function translateDraft() {
     draftRequest = undefined;
     if (failed || !response) return show('problem', { note: t('Extension error. Refresh this tab.') });
     if (response.skipped || (response.success && !response.translation)) return show('hidden');
-    if (!response.success) return show('problem', { note: t('Not translated · $1', response.error) });
-    const result = names + response.translation;
+    if (!response.success) {
+      const time = response.retryAt && new Date(response.retryAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return show('problem', { note: t('Not translated · $1', response.error) + (time ? ' · ' + t('Retry at $1', time) : '') });
+    }
+    const result = names + response.translation + emotes;
     const over = result.length > CHAT_LIMIT ? ' · ' + t('too long for chat ($1 of $2)', result.length, CHAT_LIMIT) : '';
-    show('ready', { text: result, note: t('to use it') + over, engine: response.engine });
+    show('ready', { text: result, note: t('or click to use it') + over, engine: response.engine });
   });
+}
+
+// 7TV and similar extensions complete a half-written emote with Tab. Let them see the key
+// first, and only use the translation if the draft is still the same.
+async function acceptWithTab() {
+  const before = draft, text = offered;
+  writing = true;
+  await after(60);
+  writing = false;
+  if (bar && offered === text && readBox(chatBox).trim() === before) place();
 }
 
 async function place() {
@@ -233,10 +323,16 @@ async function place() {
   original = draft;
   placed = draft = text;
   show('placed', { note: t('In the chat box. Press Enter to send it.') });
+  placing = true;
+  const written = await writeBox(chatBox, text).finally(() => { placing = false; });
+  if (!bar) return;
+  const now = readBox(chatBox).trim();
+  if (written && compact(now) !== compact(text)) return draftChanged();
+  // Treat what is in the box as seen, so it isn't translated again.
+  placed = draft = now;
   // Twitch may change its editor one day. Say so instead of pretending it worked.
-  if (await writeBox(chatBox, text) || !bar || placed !== text || readBox(chatBox).trim() !== original) return;
-  placed = draft = original;
-  show('problem', { text, note: t('Couldn’t change the chat box. Copy this text instead.') });
+  if (!written) show('problem', { text, undoable: written === null, note: written === null ? t('Check the chat box before you send. This is the whole translation.') :
+    t('Couldn’t change the chat box. Copy this text instead.') });
 }
 
 function undo() {
@@ -244,8 +340,12 @@ function undo() {
   // Treat the restored draft as already seen, so it isn't translated again at once.
   placed = draft = text;
   original = '';
-  writeBox(chatBox, text);
   show('hidden');
+  placing = true;
+  writeBox(chatBox, text).finally(() => {
+    placing = false;
+    draftChanged();
+  });
 }
 
 document.addEventListener('keydown', (event) => {
@@ -256,14 +356,15 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'Tab' && offered && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
     // Tab completes emotes and names in Twitch, 7TV and similar extensions.
     if (/(?:^|\s)[:@]\S*$/.test(readBox(chatBox))) return;
+    // Without this, Tab would also move to the next button.
     event.preventDefault();
-    event.stopImmediatePropagation();
-    place();
+    acceptWithTab();
   } else if (event.key === 'Escape' && !preview.hidden) {
     event.preventDefault();
     event.stopImmediatePropagation();
     clearTimeout(draftTimer);
     dropDraft();
+    dismissed = draft;
     show('hidden');
   }
 }, true);

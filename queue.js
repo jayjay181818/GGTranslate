@@ -57,7 +57,7 @@ function enqueue(input, waiter) {
     const cached = translationCache.get(key);
     if (cached) {
       remember(key, cached);
-      count('cached');
+      if (cached.translation) count('cached');
       return waiter.sendResponse({ ...cached, cached: true });
     }
     const match = [...runningJobs(), ...requestQueue].find((job) => !job.test && job.key === key && (job.waiters.length || job.sent));
@@ -171,7 +171,7 @@ function reportProblem(job) {
   const pauseEnd = pausedUntil[engine] > Date.now() ? pausedUntil[engine] : undefined;
   // A countdown changes on every minute tick, but represents the same outage.
   const retryAt = shown?.retryAt || pauseEnd || (shown?.brief ? Date.now() + BRIEF_RESTS[1] : undefined);
-  const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.reason) : 'setup';
+  const issue = engine ? engine + ':' + (pauseEnd ? 'paused' : shown.retryAt ? 'limit' : shown.reason) : 'setup';
   if (!job.test) count('failed', job.waiters.length);
   finish(job, { success: false, error: message, issue, retryAt, routeToken });
   updateBadge();
@@ -316,6 +316,8 @@ function alreadyReadable(job, detected) {
   const source = baseLanguage(detected);
   if (job.draft) return source === job.target;
   if (job.test || !skipLanguage(settings, source)) return false;
+  // Someone who reads another alphabet has nothing to gain from their own language "translated".
+  if (OTHER_SCRIPTS.has(source)) return true;
   return source !== settings.targetLanguage || !/(?!\p{Script=Latin})\p{L}/u.test(chatSample(job.text));
 }
 
@@ -340,9 +342,11 @@ function deliver(job, answer, engine, ms) {
   const response = { success: true, translation, engine, ms, ...(source && { source }) };
   if (!job.test) {
     remember(job.key, response);
-    count('translated');
-    // Everyone else who asked for this line shares the same answer.
-    count('cached', job.waiters.length - 1);
+    if (translation) {
+      count('translated');
+      // Everyone else who asked for this line shares the same answer.
+      count('cached', job.waiters.length - 1);
+    }
   }
   finish(job, { ...response, ...(job.test && { thinks: answer.thinks }), waitMs: Math.max(0, Date.now() - job.queuedAt - ms) });
 }

@@ -5,8 +5,11 @@ let correctionPanel;
 // Chrome can't translate this once it applies.
 const UPDATED = t('GGTranslate was updated. Refresh this tab first.');
 
-function closeCorrection() {
-  correctionPanel?.remove();
+// Something typed into it stays, unless the person closes it.
+const edited = () => correctionPanel?.querySelector('textarea').value !== correctionPanel?.dataset.translation;
+function closeCorrection(keepEdited = false) {
+  if (!correctionPanel || (keepEdited && edited())) return;
+  correctionPanel.remove();
   correctionPanel = undefined;
 }
 
@@ -23,7 +26,8 @@ function openCorrection(span) {
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', t('Correct this translation'));
   const input = make('textarea', '');
-  input.value = translation;
+  panel.dataset.translation = input.value = translation;
+  input.dir = 'auto';
   input.rows = 2;
   input.maxLength = 500;
   input.setAttribute('aria-label', t('Correct translation'));
@@ -34,7 +38,9 @@ function openCorrection(span) {
   save.type = cancel.type = 'button';
   const buttons = make('div', 'gg-buttons');
   buttons.append(cancel, save);
-  panel.append(make('p', '', text), input, note, buttons);
+  const message = make('p', '', text);
+  message.dir = 'auto';
+  panel.append(message, input, note, buttons);
 
   const fail = (message) => {
     note.textContent = message;
@@ -58,7 +64,7 @@ function openCorrection(span) {
     });
   };
   save.addEventListener('click', submit);
-  cancel.addEventListener('click', closeCorrection);
+  cancel.addEventListener('click', () => closeCorrection());
   panel.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
     if (event.key === 'Escape') closeCorrection();
@@ -80,6 +86,13 @@ function openCorrection(span) {
   input.focus();
   input.select();
 }
+
+document.addEventListener('pointerdown', (event) => {
+  if (!correctionPanel?.contains(event.target)) closeCorrection(true);
+}, true);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !correctionPanel?.contains(event.target)) closeCorrection(true);
+}, true);
 
 document.addEventListener('click', (event) => {
   const span = event.target?.closest?.('.pink-translation');

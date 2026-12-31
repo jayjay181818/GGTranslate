@@ -2,7 +2,7 @@
   /* Used for the default colour. A chosen colour is set inline. */
   color: #ff69b4;
   font-weight: bold !important;
-  margin-left: 5px;
+  margin-inline-start: 5px;
   cursor: pointer;
 }
 
@@ -24,12 +24,13 @@
 }
 
 .pink-translation.gg-only:not(.gg-below) {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
-/* Only the words are hidden. Emotes, names and links stay in the message. */
+/* Only the words are hidden. Emotes, names and links stay in the message, also when
+   another extension put them inside the text. */
 :is([data-a-target="chat-line-message-body"], .seventv-chat-message-body, .video-chat__message, .chat-line__message, .vod-message, .seventv-message):has(> .gg-only)
-  :is(.text-fragment, [data-a-target="chat-message-text"], .text-token) {
+  :is(.text-fragment, [data-a-target="chat-message-text"], .text-token):not(:has(a, img)) {
   display: none;
 }
 
@@ -40,12 +41,19 @@
   margin-right: 6px;
   padding: 1px 5px 1px 4px;
   border-radius: 4px;
-  background: #8883;
+  color: #f3eaf6;
+  background: #0007;
   font-size: 0.8em;
   font-weight: 600;
   line-height: 1.3;
   vertical-align: 0.08em;
   white-space: nowrap;
+}
+
+.tw-root--theme-light .gg-language {
+  color: #3b2030;
+  background: #fffc;
+  box-shadow: inset 0 0 0 1px #0002;
 }
 
 .gg-language .gg-flag {
@@ -57,6 +65,7 @@
   content: " · " attr(data-gg-engine);
   font-size: 0.88em;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .ggtranslate-notice {
@@ -236,8 +245,8 @@
   user-select: text;
 }
 
-.ggtranslate-compose .gg-draft:disabled {
-  cursor: default;
+.ggtranslate-compose .gg-draft[role] {
+  cursor: pointer;
 }
 
 .ggtranslate-compose .gg-preview[data-state="waiting"] .gg-draft {
@@ -246,8 +255,9 @@
 
 .ggtranslate-compose .gg-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   color: #c3bac9;
   font-size: 12px;
 }

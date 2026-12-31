@@ -47,6 +47,7 @@ function chatFixture({ failedRead = false } = {}) {
     hidden: false,
     addEventListener(name, handler) { events[name] = handler; },
     querySelector: () => container,
+    querySelectorAll: (selector) => selector.includes('chat-scrollable-area') ? [container] : [],
     createElement: () => ({ style: {} })
   };
   const runtime = {

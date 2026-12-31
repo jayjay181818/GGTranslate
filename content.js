@@ -11,6 +11,8 @@ const AUTHORS = ['.chat-author__display-name', '.chat-author__intl-login', '[dat
   '.chat-line__username', '.seventv-chat-user-username'];
 const OUTPUT = '.pink-translation, .translation-failure';
 const REJECTED_TEXT = 'a, .mention-fragment, .chat-line__message--emote, .seventv-chat-user, .emote-token, ' + OUTPUT;
+// Another extension can put links and emotes inside a message's own text.
+const INSIDE_TEXT = REJECTED_TEXT + ', img, :has(img), [class*="tooltip"]';
 const CATCH_UP = 10;
 // Matches the worker's queue, so a raid or a hype moment reaches one request.
 const LIVE_BURST = 40;
@@ -20,10 +22,14 @@ let dictionary = new Map();
 let channel = '';
 let sourceHints = {};
 let path = '';
+let pathSince = 0, lastOwner = '';
 let observer, chatCheck, chatContainer, adapter;
 let seen = new WeakMap();
 const pending = new Map();
 let failed = new WeakMap();
+// Lines that already had a second try after the extension's worker went away.
+const lost = new WeakSet();
+let retryTimer, retryTime;
 let noticeRoute;
 let rendered = new WeakMap();
 // What each translation on screen says, so its look can change later.
@@ -31,6 +37,7 @@ const shown = new WeakMap();
 let sequence = 0;
 let notice, noticeTimer;
 const outages = new Map();
+const SAME_OUTAGE_MS = 5 * 60000;
 
 function parseIgnoredUsers(list) {
   return parseNames(list);
@@ -40,7 +47,7 @@ function getChannel() {
   const parts = (globalThis.location?.pathname || '').toLowerCase().split('/').filter(Boolean);
   let login = parts[0];
   if (login === 'u') login = parts[1];
-  else if (login === 'popout' && parts[1] === 'u') login = parts[2];
+  else if (login === 'popout' && ['u', 'moderator'].includes(parts[1])) login = parts[2];
   else if (['embed', 'popout', 'moderator'].includes(login)) login = parts[1];
   else if (login === 'videos') {
     // The first generic link can be the game category rather than the owner.
@@ -72,7 +79,7 @@ chrome.runtime.onMessage.addListener((request, sender, reply) => {
 function isFromIgnoredUser(node) {
   if (!ignoredUsers.size) return false;
   const names = [
-    node.getAttribute('data-a-user'), node.querySelector('[data-a-user]')?.getAttribute('data-a-user'),
+    node.getAttribute('data-a-user'), node.getAttribute('data-user'), node.querySelector('[data-a-user]')?.getAttribute('data-a-user'),
     ...AUTHORS.map((selector) => node.querySelector(selector)?.textContent)
   ];
   return names.some((name) => name && name.split(/[()]/).some((s) => ignoredUsers.has(s.trim().toLowerCase())));
@@ -82,12 +89,19 @@ function lineBody(node) {
   return node.querySelector(adapter.body) || node;
 }
 
+function ownText(part) {
+  if (!part.querySelector?.(INSIDE_TEXT)) return part.textContent;
+  const copy = part.cloneNode(true);
+  copy.querySelectorAll(INSIDE_TEXT).forEach((inside) => inside.remove());
+  return copy.textContent;
+}
+
 function messageText(node) {
   if (node.querySelector('.seventv-user-message.deleted, .seventv-chat-message-moderated, [data-a-target="chat-deleted-message-placeholder"]')) return '';
   const body = lineBody(node);
   return [...body.querySelectorAll(adapter.text)]
     .filter((part) => !part.closest?.(REJECTED_TEXT) && !part.querySelector?.(adapter.text))
-    .map((part) => part.textContent).join(' ').replace(/\s+/g, ' ').trim().normalize('NFC');
+    .map(ownText).join(' ').replace(/\s+/g, ' ').trim().normalize('NFC');
 }
 
 function rowLanguage(text) {
@@ -117,6 +131,8 @@ function showNotice(text) {
   document.body.appendChild(notice);
 }
 
+const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+
 // Apply the display settings. This can run again on a finished translation, so
 // it never needs the engine.
 function dress(span) {
@@ -125,8 +141,11 @@ function dress(span) {
   const below = settings.layout === 'below';
   span.className = ['pink-translation', below && 'gg-below', !settings.showOriginal && 'gg-only',
     engine && settings.showEngine && 'gg-show-engine'].filter(Boolean).join(' ');
+  // Keep punctuation on the right side of Arabic and Hebrew, whatever the page around it.
+  const words = RIGHT_TO_LEFT.test(translation) ? `\u2068${translation}\u2069` : translation;
   // The brackets set a translation apart from the message it follows.
-  span.textContent = below || !settings.showOriginal ? translation : ` (${translation})`;
+  span.textContent = below || !settings.showOriginal ? words : ` (${words})`;
+  span.lang = settings.targetLanguage;
   if (settings.languageBadge && source) span.prepend(languageBadge(source));
   if (credit) creditGoogle(span);
   // The stylesheet picks a readable default for the light and dark themes.
@@ -148,9 +167,12 @@ function showProblem(response) {
   const error = response?.error || t('Translation failed');
   const key = response?.issue || error;
   const now = Date.now();
-  if (outages.get(key) > now) return;
   const retry = response?.retryAt;
+  retryFailed(retry);
+  // One notice for each outage. Failing again soon after a new try is still the same one.
+  const known = outages.get(key) + SAME_OUTAGE_MS > now;
   outages.set(key, retry || Infinity);
+  if (known) return;
   noticeRoute = response?.routeToken;
   if (!document.body) return;
   const time = retry && new Date(retry).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -207,6 +229,34 @@ function cancelRow(node) {
   }
 }
 
+// When their engine is back, try the newest failed lines again and let the toolbar know.
+function retryFailed(time) {
+  const now = Date.now();
+  if (!(time > now) || (retryTimer && retryTime <= time)) return;
+  clearTimeout(retryTimer);
+  retryTime = time;
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined;
+    if (!chrome.runtime?.id) return stop();
+    chrome.runtime.sendMessage({ type: 'check_routes' }, () => void chrome.runtime.lastError);
+    recoverRows(null);
+  }, time - now + 500);
+}
+
+function forget(node) {
+  cancelRow(node);
+  rendered.delete(node);
+  failed.delete(node);
+  node.querySelector(OUTPUT)?.remove();
+}
+
+// Twitch reuses and deletes rows while translation is paused or the tab is hidden too.
+function clearStale(node) {
+  if (!seen.has(node) || seen.get(node) === messageText(node)) return;
+  forget(node);
+  seen.delete(node);
+}
+
 function prepareRow(node) {
   if (!active() || !node.isConnected) return;
   const text = isFromIgnoredUser(node) ? '' : messageText(node);
@@ -216,10 +266,7 @@ function prepareRow(node) {
     return;
   }
   // VOD seeks and virtualised lists may reuse a row or fill it after insertion.
-  cancelRow(node);
-  rendered.delete(node);
-  failed.delete(node);
-  node.querySelector(OUTPUT)?.remove();
+  forget(node);
   seen.set(node, text);
   if (!text) return;
   const plan = rowLanguage(text);
@@ -229,9 +276,6 @@ function prepareRow(node) {
 
 function processMessageNode({ node, text, plan }) {
   if (!chrome.runtime?.id) return stop();
-  const known = dictionary.get(text.toLowerCase());
-  if (known) return append(node, known, { engine: 'dictionary', ms: 0, source: typeof plan === 'string' ? plan : '' });
-
   const ticket = { id: ++sequence, sent: false };
   pending.set(node, ticket);
   const valid = () => pending.get(node) === ticket && node.isConnected && active() &&
@@ -244,7 +288,8 @@ function processMessageNode({ node, text, plan }) {
     }
     if (!chrome.runtime?.id) return stop();
     ticket.sent = true;
-    chrome.runtime.sendMessage({ type: 'translate', id: ticket.id, text, channel, source, game: getGame() }, (response) => {
+    chrome.runtime.sendMessage({ type: 'translate', id: ticket.id, text, channel, source, game: getGame(),
+      ...(source && source === channelSource(sourceHints, channel) && { assume: true }) }, (response) => {
       const error = chrome.runtime.lastError;
       if (pending.get(node) !== ticket) return;
       const current = valid();
@@ -252,11 +297,17 @@ function processMessageNode({ node, text, plan }) {
       if (!current) return;
       if (!error && response?.success) {
         if (response.engine && !response.cached) {
-          for (const key of outages.keys()) if (key.startsWith(response.engine + ':')) outages.delete(key);
+          // A limit that leaves room for one more request hasn't gone away.
+          for (const key of outages.keys()) if (key.startsWith(response.engine + ':') && !key.endsWith(':limit')) outages.delete(key);
         }
         if (response.translation) append(node, response.translation, response);
       } else if (response?.skipped) {
         if (response.skipped === 'cancelled') seen.delete(node);
+      } else if (error && !lost.has(node)) {
+        // The browser stopped the worker in the middle of this. It starts again when asked.
+        lost.add(node);
+        seen.delete(node);
+        setTimeout(() => active() && node.isConnected && scan([node]), 1000);
       } else {
         failed.set(node, response?.routeToken);
         showProblem(error ? { error: t('Extension error') } : response);
@@ -280,7 +331,15 @@ function scan(nodes, catchingUp = false) {
   // Joining still looks back exactly ten rows. During live bursts, ineligible
   // lines must not push translations out. Also clear stale output on reused rows.
   const candidates = catchingUp ? rows.slice(-CATCH_UP) : rows;
-  candidates.map(prepareRow).filter(Boolean).slice(-LIVE_BURST).forEach(processMessageNode);
+  const waiting = candidates.map(prepareRow).filter((row) => row && !useDictionary(row));
+  waiting.slice(-LIVE_BURST).forEach(processMessageNode);
+}
+
+// The dictionary costs nothing, so it covers every line however busy chat is.
+function useDictionary({ node, text, plan }) {
+  const known = dictionary.get(text.toLowerCase());
+  if (known) append(node, known, { engine: 'dictionary', ms: 0, source: typeof plan === 'string' ? plan : '' });
+  return known;
 }
 
 function catchUp() {
@@ -292,26 +351,27 @@ function applyDictionary() {
   const before = dictionary;
   dictionary = dictionaryEntries(settings);
   if (!chatContainer) return;
-  const rows = [...new Set([...chatContainer.querySelectorAll(adapter.line)].map(canonical))].filter((node) => {
+  const rows = [...new Set([...chatContainer.querySelectorAll(adapter.line)].map(canonical))].filter((node, index, all) => {
     const key = seen.get(node)?.toLowerCase();
-    return key && before.get(key) !== dictionary.get(key);
+    // Without an entry a line needs an engine again. Older ones keep what they show.
+    return key && before.get(key) !== dictionary.get(key) && (dictionary.has(key) || index >= all.length - CATCH_UP);
   });
   for (const node of rows) seen.delete(node);
   if (active()) scan(rows);
 }
 
-function recoverRows(token) {
+function recoverRows(token, skipped = false) {
   if (!chatContainer) return;
   const rows = [...new Set([...chatContainer.querySelectorAll(adapter.line)].map(canonical))].slice(-CATCH_UP);
   for (const node of rows) {
     // Avoid retrying a fresh failure that arrived during the save debounce.
-    if (failed.has(node) && failed.get(node) !== token) seen.delete(node);
+    if ((failed.has(node) && failed.get(node) !== token) || (skipped && !rendered.has(node) && !pending.has(node))) seen.delete(node);
   }
   if (active()) scan(rows);
 }
 
 function handleMutations(mutations) {
-  if (!active() || path !== globalThis.location.pathname) return;
+  const live = active() && path === globalThis.location.pathname;
   if (mutations.some((m) => m.removedNodes?.length)) {
     for (const node of pending.keys()) {
       if (!node.isConnected || !chatContainer.contains(node)) cancelRow(node);
@@ -329,7 +389,8 @@ function handleMutations(mutations) {
       else if (!row) node.querySelectorAll(adapter.line).forEach((line) => rows.add(line));
     }
   }
-  scan(rows);
+  if (live) scan(rows);
+  else rows.forEach(clearStale);
 }
 
 function cancelPending() {
@@ -338,22 +399,28 @@ function cancelPending() {
   if (chrome.runtime?.id) chrome.runtime.sendMessage({ type: 'cancel' }, () => void chrome.runtime.lastError);
 }
 
+// 7TV and Twitch can both have a chat on the page, with one of them hidden.
+function findChat() {
+  const found = ADAPTERS.flatMap((candidate) => [...document.querySelectorAll(candidate.container)].map((node) => [node, candidate]));
+  return (found.length > 1 && found.find(([node]) => node.checkVisibility?.({ visibilityProperty: true }))) || found[0] || [];
+}
+
 function watchChat() {
   if (!chrome.runtime?.id) return stop();
   if (document.hidden) return;
-  updateCompose();
   const nextPath = globalThis.location?.pathname || '';
-  const nextChannel = getChannel();
-  let found, nextAdapter;
-  for (const candidate of ADAPTERS) {
-    found = document.querySelector(candidate.container);
-    if (found) {
-      nextAdapter = candidate;
-      break;
-    }
+  if (nextPath !== path) {
+    pathSince = path && Date.now();
+    lastOwner = channel;
   }
-  if (found === chatContainer && path === nextPath && channel === nextChannel) return;
+  let nextChannel = getChannel();
+  // A replay's address changes before its page does. Don't use the last owner's rules for it.
+  if (nextChannel && nextChannel === lastOwner && Date.now() - pathSince < 2000 && nextPath.startsWith('/videos/') &&
+      parseNames(settings.channels).size) nextChannel = '';
+  const [found, nextAdapter] = findChat();
+  if (found === chatContainer && path === nextPath && channel === nextChannel) return updateCompose();
   observer?.disconnect();
+  closeCorrection();
   if (chatContainer) cancelPending();
   clearNotices();
   if (channel !== nextChannel) heard.length = 0;
@@ -361,8 +428,8 @@ function watchChat() {
   path = nextPath;
   adapter = nextAdapter;
   chatContainer = found;
-  if (!found) return;
   updateCompose();
+  if (!found) return;
   observer = new MutationObserver(handleMutations);
   observer.observe(found, { childList: true, subtree: true, characterData: true });
   catchUp();
@@ -378,6 +445,8 @@ function stop() {
   clearNotices();
   observer?.disconnect();
   clearInterval(chatCheck);
+  clearTimeout(retryTimer);
+  closeCorrection(true);
   pending.clear();
   removeCompose();
   if (stopped || !settings.enabled || !chatContainer || !document.body) return;
@@ -400,7 +469,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (channelSource(sourceHints, channel) !== old && !changed.length) {
       // Keep successful translations and avoid resending already billed text.
       clearNotices();
-      recoverRows(null);
+      recoverRows(null, true);
       updateCompose(true);
       return;
     }
@@ -409,7 +478,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changed.some((key) => DISPLAY_FIELDS.includes(key))) {
     document.querySelectorAll('.pink-translation').forEach((span) => shown.has(span) && dress(span));
   }
-  updateCompose(changed.length > 0);
+  if (changed.includes('targetLanguage')) closeCorrection();
+  updateCompose(changed.some((key) => COMPOSE_FIELDS.includes(key) || key === 'targetLanguage'));
   // None of these change what a message says.
   const unchanged = [...DISPLAY_FIELDS, ...COMPOSE_FIELDS, 'channels', 'channelMode'];
   if (wasAllowed === allowedChannel(settings, channel) && changed.every((key) => unchanged.includes(key))) return;
@@ -428,10 +498,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 document.addEventListener('visibilitychange', () => {
   if (stopped) return;
-  if (document.hidden) cancelPending();
-  else {
+  if (document.hidden) {
+    cancelPending();
+    pauseDraft();
+  } else {
     watchChat();
     catchUp();
+    resumeDraft();
   }
 });
 
