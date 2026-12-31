@@ -198,6 +198,39 @@ test('toolbar changes preserve other channel rules in both modes', () => {
   }
 });
 
+test('Traditional Chinese is a language to translate into, while messages are only ever Chinese', () => {
+  const run = loadContent();
+  const all = (list) => JSON.parse(run(`JSON.stringify(${list})`));
+  assert.equal(all('Object.keys(LANGUAGES)').includes('zh-Hant'), false);
+  assert.deepEqual(all('Object.keys(TARGETS).filter((code) => !Object.hasOwn(LANGUAGES, code))'), ['zh-Hant']);
+  // Someone who reads one also reads the other, so neither is translated for them.
+  for (const target of ['zh', 'zh-Hant']) {
+    assert.equal(run(`skipLanguage({ targetLanguage: '${target}', skippedLanguages: '' }, 'zh')`), true, target);
+    assert.equal(run(`skipLanguage({ targetLanguage: '${target}', skippedLanguages: '' }, 'ja')`), false, target);
+  }
+  // The choice is named everywhere someone picks between the two, and nowhere else.
+  assert.deepEqual(all("['zh', 'zh-Hant', 'ja'].map(targetName)"), ['Chinese (Simplified)', 'Chinese (Traditional)', 'Japanese']);
+  assert.equal(run("languageName('zh')"), 'Chinese');
+  assert.deepEqual(all("['zh-TW', 'zh-HK', 'zh_MO', 'zh-Hant-SG', 'zh-CN', 'zh', 'zh-SG', 'pt-BR', 'sw', ''].map(ownTarget)"),
+    ['zh-Hant', 'zh-Hant', 'zh-Hant', 'zh-Hant', 'zh', 'zh', 'zh', 'pt', '', '']);
+});
+
+test('what someone types follows the way a channel writes Chinese', () => {
+  const run = loadContent();
+  // A character in both lists would tell nothing.
+  const [traditional, simplified] = ['TRADITIONAL', 'SIMPLIFIED'].map((name) => [...run(name + '.source').slice(1, -1)]);
+  assert.deepEqual(traditional.filter((character) => simplified.includes(character)), []);
+  assert.equal(new Set(traditional).size, traditional.length);
+  assert.equal(new Set(simplified).size, simplified.length);
+  const written = (...texts) => run(`writtenChinese(${JSON.stringify(texts)})`);
+  assert.equal(written('這個主播好強', '什麼時候開始'), 'zh-Hant');
+  assert.equal(written('这个主播好强', '什么时候开始'), 'zh');
+  assert.equal(written('这个主播好强', '這個', '什么时候开始'), 'zh');
+  // Nothing to go by, as in "good" or "ha ha".
+  assert.equal(written('好', '哈哈'), 'zh-Hant');
+  assert.equal(written(), 'zh-Hant');
+});
+
 test('a disabled or differently targeted dictionary never substitutes a translation', () => {
   const entries = loadContent()('dictionaryEntries');
   const options = { slangEnabled: true, slangTarget: 'en', targetLanguage: 'en', slangDictionary: ' hola = hi\n GG = Good Game\nx = y = 1' };

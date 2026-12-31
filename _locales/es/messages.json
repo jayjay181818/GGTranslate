@@ -454,5 +454,6 @@
   "lower_request_refused_check_the_api_key_and_billing": { "message": "solicitud rechazada, revisa la clave de API y la facturación" },
   "lower_request_refused_it_may_not_support_this_language": { "message": "solicitud rechazada, puede que no admita este idioma" },
   "another_settings_tab_is_downloading_a_pack_try_again_when_it_has_finis": { "message": "Otra pestaña de configuración está descargando un paquete. Vuelve a intentarlo cuando termine." },
-  "the_list_of_services_has_changed_read_it_again_before_you_answer": { "message": "La lista de servicios ha cambiado. Vuelve a leerla antes de responder." }
+  "the_list_of_services_has_changed_read_it_again_before_you_answer": { "message": "La lista de servicios ha cambiado. Vuelve a leerla antes de responder." },
+  "chinese_traditional": { "message": "Chino (tradicional)" }
 }

@@ -52,6 +52,31 @@ test('a draft goes into its own language with every engine, and chat keeps its o
   }
 });
 
+test('every service is asked for Traditional Chinese by its own name', async () => {
+  const sent = {
+    gtx: ({ url }) => new URL(url).searchParams.get('tl'),
+    official: ({ options }) => JSON.parse(options.body).target,
+    azure: ({ url }) => new URL(url).searchParams.get('to'),
+    deepl: ({ options }) => JSON.parse(options.body).target_lang,
+    local: ({ options }) => /Translate the user's message into ([\w ]+)\./.exec(JSON.parse(options.body).messages[0].content)[1]
+  };
+  const expected = { gtx: ['zh-TW', 'zh-CN'], official: ['zh-TW', 'zh-CN'], azure: ['zh-Hant', 'zh-Hans'], deepl: ['ZH-HANT', 'ZH-HANS'],
+    local: ['Traditional Chinese', 'Chinese'] };
+  for (const [engine, target] of Object.entries(sent)) {
+    const world = createWorld({ sync: { ...typing, ...only(engine), localModel: 'fixture', targetLanguage: 'zh-Hant' },
+      local: { googleApiKey: 'test-key-not-real-000000', azureApiKey: 'test-key-not-real-000000', relayEnabled: true } });
+    world.azureAllowed = true;
+    const background = startBackground(world, () => {});
+    await background.settingsReady();
+    const chat = await finish(world, background.translate('こんにちは', 1, { source: 'ja' }));
+    assert.equal(chat.success, true, engine);
+    assert.equal((await finish(world, draft(background, 'hello friends', { target: 'zh' }))).success, true, engine);
+    assert.deepEqual(background.requests.map(target), expected[engine], engine);
+    // A message that is already Chinese needs no engine.
+    assert.equal((await finish(world, background.translate('你好', 1, { source: 'zh' }))).skipped, 'filtered', engine);
+  }
+});
+
 test('Local only, a missing agreement and a used-up limit stop a draft like any message', async () => {
   for (const [local, sync, reason] of [
     [{ offlineOnly: true }, {}, /Local only/], [{ onlineAllowed: undefined }, {}, /agreement/],

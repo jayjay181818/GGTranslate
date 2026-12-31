@@ -40,7 +40,7 @@ function scriptText(file) {
 /** Every English text, as [key, English, the files it's in]. */
 export function interfaceText() {
   const places = new Map();
-  for (const file of readdirSync(ROOT).filter((name) => /\.(?:js|html)$/.test(name) && !['text.js', 'models.html'].includes(name))) {
+  for (const file of readdirSync(ROOT).filter((name) => /\.(?:js|html)$/.test(name) && name !== 'models.html')) {
     for (const text of file.endsWith('.js') ? scriptText(file) : pageText(read(file))) {
       if (!/[a-z]/i.test(text) || UNCHANGED.has(text)) continue;
       places.set(text, (places.get(text) || new Set()).add(file));
