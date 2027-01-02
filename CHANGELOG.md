@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Translate a message that was missed.** Point at it in chat and click the small button at its end. This also works for languages you read, and for messages a filter skipped. You can turn the button off under **Translation**.
+- **Translate a message that was missed.** Point at it in chat and click the small button at its end, or get there with <kbd>Tab</kbd>. This also works for languages you read, and for messages a filter skipped. You can turn the button off under **Translation**.
 - **Traditional Chinese** is now a language you can translate into. For what you type, GGTranslate looks at how a channel writes Chinese. If you use the on-device translator for that, prepare Chinese again to add Traditional.
 - **Save your settings to a file** under **Translation**, and load them in another browser. The file leaves out your API keys and the choices that stay on one device, such as **Local only**.
 - A keyboard shortcut turns translation on or off while you’re on Twitch. It’s <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>G</kbd> unless something else already uses it, and you can change it.
@@ -35,7 +35,7 @@ In chat:
 - Typing with **Translate what I type** could use up **Free Google** for chat. Typing now has its own share of the hourly limit, and chat slows down a little instead of stopping.
 - Deleted messages, and lines Twitch uses again for another message, could keep an old translation.
 - Your chat dictionary now covers every line, even when chat moves too fast to translate everything.
-- The language you choose for a channel is now sent to Google, Azure and DeepL, so they no longer have to guess it. Norwegian and Serbian use the codes each service knows.
+- The language you choose for a channel is now sent to Google, Azure and DeepL, so they no longer have to guess it. Free Google is told when all messages in a request need the same language. Norwegian and Serbian use the codes each service knows.
 - Lines of nothing but abbreviations, such as “gg wp lol”, are no longer sent for translation.
 - Punctuation in Arabic and Hebrew translations was on the wrong side.
 - The pop-out Mod View used the wrong channel’s rules.

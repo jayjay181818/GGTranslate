@@ -13,7 +13,7 @@ const NUMBER_FIELDS = {
 const DEVICE_DEFAULTS = { offlineOnly: false, busyEngine: '', googleApiKey: '', azureApiKey: '', relayEnabled: false };
 // The dictionary is one field here, however many items it takes in storage.
 const FORM_DEFAULTS = { ...Object.fromEntries(Object.entries(DEFAULTS).filter(([key]) =>
-  !ENGINE_SLOTS.includes(key) && !DICTIONARY_PARTS.slice(1).includes(key))), sourceHints: '{}', ...DEVICE_DEFAULTS };
+  !ENGINE_SLOTS.includes(key) && !DICTIONARY_PARTS.slice(1).includes(key) && !Object.values(SCRIPT_FIELDS).includes(key))), sourceHints: '{}', ...DEVICE_DEFAULTS };
 // Fields that only make sense together, or lists where replacing one loses entries.
 const TOGETHER = {
   [t('Engine order')]: ['order', 'busyEngine'],
@@ -26,11 +26,11 @@ const TOGETHER = {
 // Browser sync refuses an item that is too long, together with everything saved beside it.
 const LONG_FIELDS = {
   channels: t('Channel logins'), ignoredUsers: t('Ignored chatters'), slangDictionary: t('Custom translations'), localPrompt: t('System prompt'),
-  sourceHints: t('Channel languages')
+  sourceHints: t('Channel languages'), localModel: t('Model identifier'), localUrl: t('Chat completions URL')
 };
 // The languages set for channels, always written the same way. People choose them in the toolbar menu.
 const hintsText = (hints) => JSON.stringify(Object.fromEntries(Object.entries(hints || {})
-  .filter(([channel, source]) => /^[a-z0-9_]{1,25}$/.test(channel) && Object.hasOwn(LANGUAGES, source)).sort()));
+  .filter(([channel, source]) => /^[a-z0-9_]{1,25}$/.test(channel) && typeof source === 'string' && Object.hasOwn(LANGUAGES, source)).sort()));
 
 const isSwitch = (key) => typeof FORM_DEFAULTS[key] === 'boolean';
 const fieldFor = (key) => byId(key === 'googleApiKey' ? 'apiKey' : key);
@@ -185,9 +185,13 @@ async function storeForm({ settings, local, edited }) {
       await chrome.storage.local.set({ offlineOnly: true });
       guardSaved = true;
     }
-    if (saved.busyEngine && 'busyEngine' in local) await chrome.storage.local.set({ busyEngine: '' });
+    if (saved.busyEngine && 'busyEngine' in local) {
+      await chrome.storage.local.set({ busyEngine: '' });
+      // If the next write fails, trying again must not take this for a change from elsewhere.
+      saved.busyEngine = shown.busyEngine = '';
+    }
     if (Object.keys(settings).length) {
-      await chrome.storage.sync.set(settings);
+      await chrome.storage.sync.set(toSync(settings));
       syncSaved = true;
     }
     if (Object.keys(local).length) await chrome.storage.local.set(local);
@@ -204,13 +208,21 @@ async function storeForm({ settings, local, edited }) {
   rememberShown(edited);
 }
 
+// Some servers take a key as part of their address.
+function withoutQuery(value) {
+  if (!isAllowedLocalUrl(value)) return '';
+  const url = new URL(value);
+  url.search = url.hash = '';
+  return url.href;
+}
+
 // A copy of the saved settings for another browser. API keys and everything else that belongs to
 // this device stay here.
 const FILE_KEYS = Object.keys(FORM_DEFAULTS).filter((key) => !Object.hasOwn(DEVICE_DEFAULTS, key));
 async function settingsFile(version) {
   const { values } = await readSaved();
   const settings = { engines: values.order.split(',').filter(Boolean), ...Object.fromEntries(FILE_KEYS.map((key) => [key, values[key]])),
-    sourceHints: JSON.parse(values.sourceHints) };
+    localUrl: withoutQuery(values.localUrl), sourceHints: JSON.parse(values.sourceHints) };
   return JSON.stringify({ app: 'GGTranslate', version, settings }, null, 2);
 }
 
@@ -238,7 +250,7 @@ function readSettingsFile(text) {
     values[key] = value;
   }
   if (values.skippedLanguages) values.skippedLanguages = [...parseNames(values.skippedLanguages)].filter((code) => Object.hasOwn(LANGUAGES, code)).join();
-  if (Array.isArray(given.engines)) values.order = [...new Set(given.engines)].filter((engine) => Object.hasOwn(ENGINE_NAMES, engine)).join();
+  if (Array.isArray(given.engines)) values.order = [...new Set(given.engines)].filter((engine) => typeof engine === 'string' && Object.hasOwn(ENGINE_NAMES, engine)).join();
   if (given.sourceHints && typeof given.sourceHints === 'object' && !Array.isArray(given.sourceHints)) values.sourceHints = hintsText(given.sourceHints);
   return values;
 }

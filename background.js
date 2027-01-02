@@ -65,7 +65,7 @@ async function welcome(ready) {
   const own = ownTarget(chrome.i18n?.getUILanguage());
   const target = Object.keys(synced).length || !own ? settings.targetLanguage : own;
   // The example dictionary is in English, so someone reading another language starts an empty one.
-  if (target !== settings.targetLanguage) await chrome.storage.sync.set({ targetLanguage: target, slangTarget: target, slangDictionary: '' });
+  if (target !== settings.targetLanguage) await chrome.storage.sync.set(toSync({ targetLanguage: target, slangTarget: target, slangDictionary: '' }));
   const { supported } = synced.priority1 !== undefined ? {} :
     await askModels({ type: 'model_support', target }, new AbortController().signal).catch(() => ({}));
   await chrome.storage.local.set({ browserPairs: [], ...(supported && { onDeviceFirst: true }) });
@@ -360,8 +360,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ skipped: 'invalid' });
       return;
     }
-    enqueue({ text, source, assume: request.assume === true ? source : '', asked: request.asked === true, game: readGame(request.game) }, { tabId: sender.tab.id, documentId: sender.documentId,
-      rowId: request.id, channel: request.channel || '', sendResponse });
+    enqueue({ text, source, assume: request.assume === true ? source : '', game: readGame(request.game) }, { tabId: sender.tab.id, documentId: sender.documentId,
+      rowId: request.id, channel: request.channel || '', asked: request.asked === true, sendResponse });
     return true;
   }
   // The unsent draft in the chat box, only while "Translate what I type" is on.
@@ -378,6 +378,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (sender.tab && (request.type === 'cancel' || (request.type === 'cancel_row' && Number.isSafeInteger(request.id)))) {
     cancelJobs((waiter) => waiter.tabId === sender.tab.id && waiter.documentId === sender.documentId &&
       (request.type === 'cancel' || request.id === waiter.rowId));
+    return;
+  }
+  // A burst was too long for the page to send all of it. Only the number of lines gets here.
+  if (request.type === 'left_out' && sender.tab && Number.isSafeInteger(request.lines) && request.lines > 0) {
+    noteLeftOut(request.lines);
     return;
   }
   // Someone clicked the notice in chat.

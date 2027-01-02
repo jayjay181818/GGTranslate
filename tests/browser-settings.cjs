@@ -86,6 +86,19 @@ async function check(name) {
     page.once('dialog', (dialog) => dialog.accept());
     await open();
 
+    // Another computer changes the order and changes it back. The backup works again, so it has to show.
+    const kept = await saved('sync', ...[1, 2, 3, 4, 5, 6, 7].map((n) => 'priority' + n));
+    await worker.evaluate(() => Promise.all([chrome.storage.local.set({ busyEngine: 'gtx' }), chrome.storage.sync.set({ ...Object.fromEntries(ENGINE_SLOTS.map((slot) => [slot, 'none'])), priority1: 'local', priority2: 'gtx' })]));
+    const backup = (value) => page.waitForFunction((value) => order.length === 2 && document.querySelector('#busyEngine').value === value, value);
+    await backup('gtx');
+    await worker.evaluate(() => chrome.storage.sync.set({ priority1: 'gtx', priority2: 'local' }));
+    await backup('');
+    await worker.evaluate(() => chrome.storage.sync.set({ priority1: 'local', priority2: 'gtx' }));
+    await backup('gtx');
+    assert.ok(await page.isDisabled('#save'));
+    await worker.evaluate((kept) => Promise.all([chrome.storage.local.set({ busyEngine: '' }), chrome.storage.sync.set(kept)]), kept);
+    await page.waitForFunction((first) => order[0] === first && document.querySelector('#busyEngine').value === '', kept.priority1);
+
     // Someone who writes in a Chinese channel needs both ways of writing it.
     const pairs = (source, typing) => page.evaluate(([source, typing]) => {
       byId('pack-source').value = source;

@@ -8,7 +8,9 @@ const CONTENT_DEFAULTS = {
   slangEnabled: false, slangDictionary: '草 = lol\nㅋㅋㅋ = hahaha\n8888 = applause', slangTarget: 'en',
   layout: 'beside', showOriginal: true, languageBadge: false, askButton: true,
   // An empty language follows the channel.
-  composeEnabled: false, composeLanguage: ''
+  composeEnabled: false, composeLanguage: '',
+  // Only for Chinese. See fromSync.
+  targetScript: '', slangScript: '', composeScript: ''
 };
 // These change how a finished translation looks, so chat is never sent again.
 const DISPLAY_FIELDS = ['color', 'showEngine', 'layout', 'showOriginal', 'languageBadge'];
@@ -29,6 +31,27 @@ const LANGUAGES = {
 // and browsers and services rarely say which one a short message uses. "zh" is Simplified here.
 const TARGETS = { ...LANGUAGES, 'zh-Hant': 'Traditional Chinese' };
 const isTarget = (code) => Object.hasOwn(TARGETS, code || '');
+
+// Before 0.15.0 there was only "zh", and a browser that still has such a version translates nothing
+// into a language it doesn't know. So browser sync holds "zh", and the way it's written beside it.
+const SCRIPT_FIELDS = { targetLanguage: 'targetScript', slangTarget: 'slangScript', composeLanguage: 'composeScript' };
+function toSync(values) {
+  const items = { ...values };
+  for (const [key, script] of Object.entries(SCRIPT_FIELDS)) {
+    if (!['zh', 'zh-Hant'].includes(values[key])) continue;
+    items[key] = 'zh';
+    items[script] = values[key] === 'zh-Hant' ? 'Hant' : '';
+  }
+  return items;
+}
+function fromSync(items) {
+  const values = { ...items };
+  for (const [key, script] of Object.entries(SCRIPT_FIELDS)) {
+    if (values[key] === 'zh' && values[script] === 'Hant') values[key] = 'zh-Hant';
+    delete values[script];
+  }
+  return values;
+}
 
 // Chromium ships limited locale data. For these languages DisplayNames can
 // silently return the browser's UI language instead of the native name.
@@ -100,7 +123,7 @@ function channelRule(settings, channel, enabled) {
 
 function channelSource(hints, channel) {
   const source = hints?.[channel];
-  return Object.hasOwn(LANGUAGES, source) ? source : '';
+  return typeof source === 'string' && Object.hasOwn(LANGUAGES, source) ? source : '';
 }
 
 // Twitch gives each stream a tag with its language, written in that language and

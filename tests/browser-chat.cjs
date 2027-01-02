@@ -172,9 +172,12 @@ async function check(name) {
     const [end, offer] = [await chat.locator('#english .text-fragment').boundingBox(), await ask.boundingBox()];
     assert.ok(offer.x >= end.x + end.width && Math.abs(offer.y + offer.height / 2 - end.y - end.height / 2) < 4, 'the button is not at the end of the message');
     await chat.screenshot({ path: path.join(output, `${name}-chat-ask.png`) });
-    // New lines move the others, so the offer goes away before it can cover the wrong one.
+    // A new line below leaves this one where it is. When lines move, the offer goes away before it can cover the wrong one.
     await add(live('gg'));
-    assert.equal(await ask.count(), 0);
+    await pause(100);
+    assert.equal(await ask.count(), 1, 'the button went away although nothing moved');
+    await chat.evaluate((row) => document.querySelector('main').insertAdjacentHTML('afterbegin', row), live('gg'));
+    await ask.waitFor({ state: 'detached' });
     await chat.locator('#same .text-fragment').hover();
     await chat.locator('#english .text-fragment').hover();
     await ask.locator('button').click();
@@ -192,6 +195,37 @@ async function check(name) {
     await pause(500);
     assert.equal(await ask.count(), 0, 'the button appeared while it was turned off');
     await sync({ askButton: true });
+
+    // The same with the keyboard. Twitch's rows and the names in them can have the focus.
+    await chat.mouse.move(2, 2);
+    const row = (id, text) => live(text, { id }).replace('<div ', '<div tabindex="0" role="group" ').replace('<strong ', '<strong tabindex="0" role="button" ')
+      .replace(/<\/div>$/, '<button>Reply</button></div>');
+    await add(row('key-one', 'nothing wrong with this one') + row('key-two', 'and this is the next one'));
+    const focus = () => chat.evaluate(() => { const node = document.activeElement; return (node.closest('[id^=key]')?.id || node.closest('.ggtranslate-ask')?.className || '') + ' ' + node.tagName; });
+    await chat.evaluate(() => { const before = document.createElement('button'); document.querySelector('#key-one').before(before); before.focus(); });
+    const hit = async (keys, expected) => { await chat.keyboard.press(keys); assert.equal(await focus(), expected, keys); };
+    await hit('Tab', 'key-one DIV');
+    await ask.waitFor();
+    await hit('Tab', 'key-one STRONG');
+    await hit('Tab', 'key-one BUTTON');
+    await hit('Tab', 'ggtranslate-ask BUTTON');
+    // It stays with its row when chat moves, and keeps the focus.
+    const placed = (await ask.boundingBox()).y;
+    await chat.evaluate((row) => document.querySelector('main').insertAdjacentHTML('afterbegin', row), live('gg'));
+    await pause(100);
+    assert.ok((await ask.boundingBox()).y > placed);
+    assert.equal(await focus(), 'ggtranslate-ask BUTTON');
+    await chat.screenshot({ path: path.join(output, `${name}-chat-ask-keys.png`) });
+    await hit('Shift+Tab', 'key-one BUTTON');
+    await hit('Tab', 'ggtranslate-ask BUTTON');
+    await hit('Tab', 'key-two DIV');
+    await hit('Shift+Tab', 'key-one BUTTON');
+    await hit('Tab', 'ggtranslate-ask BUTTON');
+    await hit('Enter', 'key-one DIV');
+    await translated('Result nothingwrongwiththisone').waitFor();
+    assert.equal(await ask.count(), 0);
+    assert.equal(await focus(), 'key-one DIV');
+    await chat.evaluate(() => document.activeElement.blur());
 
     // The correction box closes on a click elsewhere, unless something was typed into it.
     const box = chat.locator('.ggtranslate-correction');

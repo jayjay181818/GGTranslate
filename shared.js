@@ -111,7 +111,7 @@ function resolveSettings(saved, local = {}, offlineOnly = false) {
   };
   // The form saves every field, so an unedited old default is not a custom prompt.
   if ([CASUAL_PROMPT, PLAIN_PROMPT, LEGACY_PROMPT].includes(resolved.localPrompt)) resolved.localPrompt = DEFAULT_PROMPT;
-  return resolved;
+  return fromSync(resolved);
 }
 
 // Free Google and the daily Google Cloud limit reset at local midnight.

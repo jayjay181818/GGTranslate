@@ -42,6 +42,18 @@ function chat(world, worker, settings = {}) {
   return { add, remove, rendered, notices, showing: () => nodes.filter((node) => !node.gone).map((node) => node.textContent) };
 }
 
+test('a burst that is too long for a page shows in the toolbar, unless the lines may be in the reader’s language', async () => {
+  for (const [line, behind] of [['こんにちは ', true], ['mi perro duerme siempre ', false]]) {
+    const world = createWorld();
+    const worker = startBackground(world, () => ({}));
+    await world.run(100);
+    chat(world, worker).add(Array.from({ length: 60 }, (_, i) => line + i));
+    await world.run(1000);
+    const status = await worker.send({ type: 'route_status' }, { id: 'fixture', url: 'chrome-extension://fixture/quick.html' });
+    assert.equal(Boolean(status.behind), behind, line);
+  }
+});
+
 test('one hour of steady chat shares paced requests and stays under the cap', async () => {
   const world = createWorld();
   const worker = startBackground(world, () => ({}));

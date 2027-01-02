@@ -74,7 +74,9 @@ function chatFixture({ failedRead = false } = {}) {
       getAttribute: () => name,
       querySelector: () => null,
       querySelectorAll: () => [{ textContent: text }],
-      appendChild(span) { this.spans.push(span); }
+      appendChild(span) { this.spans.push(span); },
+      // The fixture finds its rows whatever is asked for.
+      remove() {}
     };
     messages.push(line);
     return line;
@@ -90,9 +92,24 @@ function chatFixture({ failedRead = false } = {}) {
   return {
     line, requests, timers, addLine,
     show(visible) { document.hidden = !visible; events.visibilitychange(); },
-    enable(enabled) { events.changed({ enabled: { newValue: enabled } }, 'sync'); }
+    enable(enabled) { events.changed({ enabled: { newValue: enabled } }, 'sync'); },
+    change(items) { events.changed(Object.fromEntries(Object.entries(items).map(([key, newValue]) => [key, { newValue }])), 'sync'); }
   };
 }
+
+test('a page follows a change between the two ways to write Chinese', () => {
+  const chat = chatFixture();
+  const texts = () => chat.requests.splice(0).filter((m) => m.text === '草').length;
+  const say = () => { chat.requests.find((m) => m.text === '草').reply({ success: true, translation: 'x' }); return chat.line.spans.at(-1).lang; };
+  texts();
+  for (const [items, lang] of [[{ targetLanguage: 'zh', targetScript: 'Hant' }, 'zh-Hant'], [{ targetScript: '' }, 'zh'], [{ targetScript: 'Hant' }, 'zh-Hant']]) {
+    chat.change(items);
+    assert.equal(say(), lang);
+    assert.equal(texts(), 1);
+  }
+  chat.change({ targetScript: 'Hant' });
+  assert.equal(texts(), 0);
+});
 
 test('quick hide/show and off/on requeue pending lines once and ignore older callbacks', () => {
   for (const toggle of ['show', 'enable']) {

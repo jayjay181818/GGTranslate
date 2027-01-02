@@ -17,6 +17,8 @@ const CATCH_UP = 10;
 // Matches the worker's queue, so a raid or a hype moment reaches one request.
 const LIVE_BURST = 40;
 let settings = { ...CONTENT_DEFAULTS, enabled: false };
+// The same settings as browser sync holds them.
+let synced = { ...settings };
 let ignoredUsers = new Set();
 let dictionary = new Map();
 let channel = '';
@@ -126,7 +128,9 @@ function messageText(node) {
 function rowLanguage(text) {
   const source = dictionary.has(text.trim().toLowerCase()) ? languageHint(text) :
     planLanguage(text, settings, channelSource(sourceHints, channel));
-  return typeof source === 'string' && skipLanguage(settings, source) ? null : source;
+  if (typeof source !== 'string' || !skipLanguage(settings, source)) return source;
+  noteChinese(source, text);
+  return null;
 }
 
 function active() {
@@ -389,6 +393,9 @@ function scan(nodes, catchingUp = false) {
   // lines must not push translations out. Also clear stale output on reused rows.
   const candidates = catchingUp ? rows.slice(-CATCH_UP) : rows;
   const waiting = candidates.map(prepareRow).filter((row) => row && !useDictionary(row));
+  // The toolbar says when chat is too fast. Lines that may be in the reader's own language don't count.
+  const lines = waiting.slice(0, -LIVE_BURST).filter(({ plan }) => typeof plan === 'string').length;
+  if (lines && chrome.runtime?.id) chrome.runtime.sendMessage({ type: 'left_out', lines }, () => void chrome.runtime.lastError);
   waiting.slice(-LIVE_BURST).forEach(processMessageNode);
 }
 
@@ -526,9 +533,11 @@ function stop() {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync') return;
   const wasAllowed = allowedChannel(settings, channel);
-  const changed = Object.keys(CONTENT_DEFAULTS).filter((key) =>
-    changes[key] && settings[key] !== (changes[key].newValue ?? CONTENT_DEFAULTS[key]));
-  for (const key of changed) settings[key] = changes[key].newValue ?? CONTENT_DEFAULTS[key];
+  synced = { ...synced };
+  for (const key of Object.keys(CONTENT_DEFAULTS)) if (changes[key]) synced[key] = changes[key].newValue ?? CONTENT_DEFAULTS[key];
+  const next = fromSync(synced);
+  const changed = Object.keys(next).filter((key) => (changes[key] || changes[SCRIPT_FIELDS[key]]) && settings[key] !== next[key]);
+  for (const key of changed) settings[key] = next[key];
   if (changes.sourceHints) {
     const old = channelSource(sourceHints, channel);
     sourceHints = changes.sourceHints.newValue || {};
@@ -586,7 +595,8 @@ function startWatching() {
       return;
     }
     sourceHints = stored.sourceHints;
-    settings = stored;
+    synced = stored;
+    settings = fromSync(stored);
     ignoredUsers = parseIgnoredUsers(settings.ignoredUsers);
     dictionary = dictionaryEntries(settings);
     watchChat();

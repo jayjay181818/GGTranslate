@@ -69,6 +69,40 @@ test('Free Google shares one request, keeps answers in order and hides languages
   assert.equal(world.local.usage.gtxDaily, 1);
 });
 
+test('an answer from a shared Free Google request is not kept as one for the language of a channel', async () => {
+  const world = createWorld({ sync: { priority2: 'none' } });
+  const worker = startBackground(world, () => {});
+  const hinted = () => worker.translate('大丈夫', 1, { source: 'ja', assume: true });
+  const ask = async (...lines) => { await world.run(20000); await Promise.all(lines); return worker.requests.map(({ url }) => new URL(url).searchParams.get('sl')); };
+  assert.deepEqual(await ask(hinted(), worker.translate('안녕하세요', 1, { source: 'ko' })), ['auto']);
+  assert.deepEqual(await ask(hinted()), ['auto', 'ja']);
+  assert.deepEqual(await ask(hinted()), ['auto', 'ja']);
+});
+
+test('chat goes into Traditional Chinese when browser sync says so', async () => {
+  const world = createWorld({ sync: { targetLanguage: 'zh', targetScript: 'Hant' } });
+  const worker = startBackground(world, () => {});
+  const into = async (text) => { const line = worker.translate(text); await world.run(20000); await line; return new URL(worker.requests.at(-1).url).searchParams.get('tl'); };
+  assert.equal(await into('안녕'), 'zh-TW');
+  // An answer in one of the two is no answer in the other.
+  await worker.set({ targetScript: '' });
+  assert.equal(await into('안녕'), 'zh-CN');
+});
+
+test('the toolbar hears about lines that a page had to leave out', async () => {
+  const world = createWorld();
+  const worker = startBackground(world, () => {});
+  const behind = async () => Boolean((await worker.send({ type: 'route_status' }, { id: 'fixture', url: 'chrome-extension://fixture/quick.html' })).behind);
+  await world.run(100);
+  const tell = (lines) => worker.send({ type: 'left_out', lines }, { tab: { id: 1 } });
+  for (const lines of [0, -3, 1.5, '20', undefined, 2]) await tell(lines);
+  assert.equal(await behind(), false);
+  await tell(20);
+  assert.equal(await behind(), true);
+  await world.run(6 * 60000);
+  assert.equal(await behind(), false);
+});
+
 test('a short Free Google answer is rejected instead of being matched to the wrong lines', async () => {
   const { world, worker } = start({ sync: { priority2: 'none' }, respond: () => ({ json: [['one', 'ko']] }) });
   const results = await settle(world, Promise.all(['하나', '둘'].map((text) => worker.translate(text))));

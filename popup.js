@@ -862,7 +862,8 @@ async function refreshPage() {
   if (has('skippedLanguages')) tickSkipped();
   if (has('savedOrder')) renderConsent();
   if (has('order', 'busyEngine', 'onlineAllowed', 'offlineOnly', 'localUrl')) {
-    renderOrder(has('busyEngine') ? saved.busyEngine : undefined);
+    // A backup that didn't fit the last order can fit this one, and is in use again.
+    renderOrder(has('order', 'busyEngine') ? saved.busyEngine : undefined);
     if (has('order', 'busyEngine')) rememberShown(['order', 'busyEngine']);
   }
   if (has('order')) {

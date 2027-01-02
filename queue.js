@@ -40,7 +40,7 @@ function accept(job, waiter) {
   }
   // The languages someone reads say nothing about the one they write in.
   // Someone who clicks a message wants it translated, whatever the filters say.
-  const readable = job.draft ? job.source === baseLanguage(job.target) : !job.asked && skipLanguage(settings, job.source);
+  const readable = job.draft ? job.source === baseLanguage(job.target) : !waiter.asked && skipLanguage(settings, job.source);
   if (!job.test && (!allowedChannel(settings, waiter.channel) || readable)) {
     waiter.sendResponse({ skipped: 'filtered' });
     return false;
@@ -48,30 +48,40 @@ function accept(job, waiter) {
   return true;
 }
 
-function enqueue(input, waiter) {
+// What makes two lines the same. An answer for a line whose language had to be guessed isn't one
+// for a line whose language is known.
+function jobKey({ source, assume, target = '', guessed, game, text }) {
   // Only a local model hears about the game, so other engines can share answers.
-  const game = !settings || engineOrder(settings).includes('local') ? input.game?.id || '' : '';
-  // An answer for a line whose language had to be guessed isn't one for a line whose language is known.
-  const usual = `${input.source}${input.assume ? '!' : ''}:${input.target || ''}${input.guessed ? '?' : ''}:${game}:${input.text}`;
-  const key = input.asked ? '?' + usual : usual;
+  const playing = !settings || engineOrder(settings).includes('local') ? game?.id || '' : '';
+  return `${source}${assume ? '!' : ''}:${target}${guessed ? '?' : ''}:${playing}:${text}`;
+}
+// What a clicked message says is kept apart, because the filters may hide it everywhere else.
+const askedKey = (key) => '?' + key;
+const clicked = (job) => job.waiters.some((waiter) => waiter.asked);
+
+function enqueue(input, waiter) {
+  const key = jobKey(input);
   if (!accept(input, waiter)) return;
   if (!input.test) {
     if (settings && dictionaryResponse(input, waiter.sendResponse)) return;
     // An earlier answer only counts for a clicked message if it wasn't hidden.
-    const earlier = input.asked && translationCache.get(usual);
-    const cached = translationCache.get(key) || (earlier?.translation && earlier);
+    const earlier = translationCache.get(key);
+    const cached = !waiter.asked ? earlier : translationCache.get(askedKey(key)) || (earlier?.translation && earlier);
     if (cached) {
-      remember(key, cached);
+      remember(waiter.asked ? askedKey(key) : key, cached);
       if (cached.translation) count('cached');
       return waiter.sendResponse({ ...cached, cached: true });
     }
     // An online service may be busy with this very line. Its answer will do, so don't pay for another.
-    const underway = input.asked && runningJobs().find((job) => job.key === usual && job.sent);
-    if (underway) Object.assign(underway, { key, asked: true });
     const match = [...runningJobs(), ...requestQueue].find((job) => !job.test && job.key === key && (job.waiters.length || job.sent));
     if (match) {
       if (match.waiters.length >= MAX_WAITERS) match.waiters.shift().sendResponse(OVERFLOW);
       match.waiters.push(waiter);
+      if (waiter.asked && requestQueue.includes(match)) {
+        requestQueue.splice(requestQueue.indexOf(match), 1);
+        requestQueue.unshift(match);
+        wake?.();
+      }
       return;
     }
   }
@@ -84,7 +94,7 @@ function enqueue(input, waiter) {
   processQueue();
 }
 
-const urgent = (job) => Boolean(job.test || job.draft || job.asked);
+const urgent = (job) => Boolean(job.test || job.draft || clicked(job));
 const jobProblem = (engine, job, chars = job.text.length) => findProblem(engine, chars, job.source, engine === 'browser' ? pairTarget(job) : job.target, job.draft);
 // An engine that answers one line at a time can hang, and must not hold up the others.
 const stuck = (engine) => [...runs].some((run) => run.stuck && run.engine === engine);
@@ -121,8 +131,11 @@ function trimQueue() {
 const BEHIND_MS = 5 * 60000;
 const BEHIND_LINES = 5;
 let leftOut = [];
+function noteLeftOut(lines = 1) {
+  leftOut = [...leftOut, ...Array(Math.min(lines, BEHIND_LINES)).fill(Date.now())].slice(-BEHIND_LINES);
+}
 function leaveOut(job, response) {
-  if (!urgent(job) && job.waiters.length) leftOut = [...leftOut, Date.now()].slice(-BEHIND_LINES);
+  if (!urgent(job) && job.waiters.length) noteLeftOut();
   finish(job, response);
 }
 const fallingBehind = () => leftOut.length === BEHIND_LINES && leftOut[0] > Date.now() - BEHIND_MS;
@@ -334,7 +347,7 @@ function collect(engine, first) {
 }
 
 function slotDelay(job) {
-  if (job.test || job.asked) return gtxDelay(false);
+  if (job.test || clicked(job)) return gtxDelay(false);
   const settle = job.draft ? DRAFT_SETTLE_MS : GATHER_MS;
   return Math.max(gtxDelay(!job.draft), Math.min(settle, job.queuedAt + settle - Date.now()));
 }
@@ -382,10 +395,10 @@ function waitForSlot(delay) {
 
 // A line that looked foreign here can turn out to be in a language the reader
 // knows. Keep any line with letters from another script, as it may be mixed.
-function alreadyReadable(job, detected, translation) {
+function alreadyReadable(job, detected, translation, asked) {
   const source = baseLanguage(detected);
   if (job.draft) return source === baseLanguage(job.target);
-  if (job.asked) return source === baseLanguage(settings.targetLanguage) && repeats(job.text, translation);
+  if (asked) return source === baseLanguage(settings.targetLanguage) && repeats(job.text, translation);
   if (job.test || !skipLanguage(settings, source)) return false;
   // Someone who reads another alphabet has nothing to gain from their own language "translated".
   if (OTHER_SCRIPTS.has(source)) return true;
@@ -399,7 +412,8 @@ function sourceOf(job, detected) {
   return Object.hasOwn(LANGUAGES, found) && found !== baseLanguage(targetOf(job)) ? found : job.source;
 }
 
-function deliver(job, answer, engine, ms) {
+// `hinted` is whether the engine was told the language that was set for this line's channel.
+function deliver(job, answer, engine, ms, hinted = true) {
   if (!job.waiters.length && !job.sent) return;
   const raw = answer?.text;
   const result = typeof raw === 'string' && raw.trim().slice(0, 1000);
@@ -408,18 +422,23 @@ function deliver(job, answer, engine, ms) {
     return;
   }
   const same = result.toLowerCase() === job.text.toLowerCase();
-  const translation = same || alreadyReadable(job, answer.detected, result) ? '' : result;
   const source = sourceOf(job, answer.detected);
-  const response = { success: true, translation, engine, ms, ...(source && { source }) };
+  const responseFor = (asked) => ({ success: true, translation: same || alreadyReadable(job, answer.detected, result, asked) ? '' : result,
+    engine, ms, ...(source && { source }) });
+  // One tab may have clicked a line that the filters hide in another.
+  const usual = responseFor(false), asked = responseFor(true);
   if (!job.test) {
-    remember(job.key, response);
-    if (translation) {
-      count('translated');
-      // Everyone else who asked for this line shares the same answer.
-      count('cached', job.waiters.length - 1);
-    }
+    const key = hinted ? job.key : jobKey({ ...job, assume: '' });
+    remember(key, usual);
+    if (clicked(job)) remember(askedKey(key), asked);
+    const shown = job.waiters.length ? job.waiters.filter((waiter) => (waiter.asked ? asked : usual).translation).length : Number(Boolean(usual.translation));
+    // Everyone else who asked for this line shares the same answer.
+    count('translated', Math.min(1, shown));
+    count('cached', shown - 1);
   }
-  finish(job, { ...response, ...(job.test && { thinks: answer.thinks }), waitMs: Math.max(0, Date.now() - job.queuedAt - ms) });
+  const rest = { ...(job.test && { thinks: answer.thinks }), waitMs: Math.max(0, Date.now() - job.queuedAt - ms) };
+  for (const waiter of job.waiters) waiter.sendResponse({ ...(waiter.asked ? asked : usual), ...rest });
+  job.waiters.length = 0;
 }
 
 async function dispatch({ engine, jobs, controller: { signal } }) {
@@ -429,7 +448,9 @@ async function dispatch({ engine, jobs, controller: { signal } }) {
     const reply = await sendReserved(engine, jobs, signal);
     if (signal.aborted || !reply) return;
     const ms = Math.max(0, Date.now() - start);
-    reply.jobs.forEach((job, index) => deliver(job, reply.answers[index], engine, ms));
+    // Free Google shares a request between channels, and then has to find each language itself.
+    const told = engine !== 'gtx' || assumedSource(reply.jobs);
+    reply.jobs.forEach((job, index) => deliver(job, reply.answers[index], engine, ms, !job.assume || Boolean(told)));
     const incomplete = reply.answers.some((answer) => typeof answer?.text !== 'string' || !answer.text.trim());
     record(engine, reply.jobs.length, ms, incomplete ? t('Incomplete response') : '');
   } catch (error) {

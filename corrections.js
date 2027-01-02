@@ -54,9 +54,9 @@ function openCorrection(span) {
     // Read the saved copy again, since settings may have changed since this page loaded.
     chrome.storage.sync.get(CONTENT_DEFAULTS, (saved) => {
       if (chrome.runtime.lastError || !saved) return fail(t('Could not read your dictionary. Try again.'));
-      const { error, changes } = correctDictionary(saved, text, input.value);
+      const { error, changes } = correctDictionary(fromSync(saved), text, input.value);
       if (error) return fail(error);
-      chrome.storage.sync.set(changes, () => {
+      chrome.storage.sync.set(toSync(changes), () => {
         const problem = chrome.runtime.lastError?.message;
         if (!problem) return panel === correctionPanel && closeCorrection();
         fail(/quota_?bytes/i.test(problem) ? DICTIONARY_FULL : t('Could not save. Try again.'));

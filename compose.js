@@ -189,7 +189,7 @@ function makeBar(box) {
     anchor: languageButton, label: t('Translate what I type into'), value: settings.composeLanguage,
     choices: [{ code: '', name: t('Channel’s language'), note: targetName(channelLanguage()) || t('Not known yet') },
       ...targetChoices().map(([code, name]) => ({ code, name }))],
-    pick: (code) => chrome.runtime?.id && chrome.storage.sync.set({ composeLanguage: code })
+    pick: (code) => chrome.runtime?.id && chrome.storage.sync.set(toSync({ composeLanguage: code }))
   }));
   line.append(languageButton);
   bar.append(preview, line);

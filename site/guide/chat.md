@@ -27,7 +27,7 @@ Under **Translation**, open **Languages I read** and tick them. The language you
 
 ## Help with short messages
 
-A few letters can be too little to recognise. If a channel’s chat is mostly in one language, click the GGTranslate icon there and choose it under **If unclear, assume**. This helps with phrases shared by Norwegian Bokmål and Nynorsk, for example. Clear evidence in a message takes priority. For an unclear message, online engines are told the language you chose.
+A few letters can be too little to recognise. If a channel’s chat is mostly in one language, click the GGTranslate icon there and choose it under **If unclear, assume**. This helps with phrases shared by Norwegian Bokmål and Nynorsk, for example. Clear evidence in a message takes priority. For an unclear message, online engines are told the language you chose. **Free Google** puts several messages in one request, so it’s only told when they all need the same language.
 
 Bosnian, Croatian and Serbian have separate hints and filters even though they share an offline pack. If a phrase could be any of the three and you already read one of them, GGTranslate skips it. A channel hint can identify which language to use.
 
@@ -37,6 +37,8 @@ Bosnian, Croatian and Serbian have separate hints and filters even though they s
 2. Click the small button at its end.
 
 ![A French chat message that was skipped, with a small translate button at its end](images/ask.webp)
+
+With the keyboard, press <kbd>Tab</kbd> until you reach the message, and keep going past its name and buttons. The translate button comes next.
 
 This works for languages you read and for messages that a filter skipped. It goes to your engines like any other message, and ahead of the rest. If there’s nothing to show, a short note says why. Links, commands and lines with only emotes have no button, and neither do chatters you ignore.
 

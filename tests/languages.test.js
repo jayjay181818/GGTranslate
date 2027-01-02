@@ -24,6 +24,31 @@ test('short greetings and distinctive scripts are identified locally without an 
   assert.equal(calls(), 0);
 });
 
+test('a language saved for a channel has to be one language', () => {
+  const run = loadContent();
+  for (const [hint, source] of [['"es"', 'es'], ['["es"]', ''], ['{}', ''], ['null', ''], ['"xx"', '']]) assert.equal(run(`channelSource({ test: ${hint} }, 'test')`), source, hint);
+});
+
+test('browser sync holds Traditional Chinese in a way that older versions understand', () => {
+  const run = loadContent();
+  const plain = (code) => JSON.parse(run(`JSON.stringify(${code})`));
+  for (const [language, stored] of [['zh-Hant', { targetLanguage: 'zh', targetScript: 'Hant' }], ['zh', { targetLanguage: 'zh', targetScript: '' }], ['ja', { targetLanguage: 'ja' }]]) {
+    assert.deepEqual(plain(`toSync({ targetLanguage: '${language}' })`), stored);
+    assert.equal(run(`fromSync(${JSON.stringify(stored)}).targetLanguage`), language);
+  }
+  // An older version only ever changes the language.
+  assert.deepEqual(plain("fromSync({ targetLanguage: 'ja', targetScript: 'Hant', color: '#fff' })"), { targetLanguage: 'ja', color: '#fff' });
+  assert.deepEqual(plain("toSync({ enabled: false, slangTarget: 'zh-Hant', composeLanguage: '' })"), { enabled: false, slangTarget: 'zh', slangScript: 'Hant', composeLanguage: '' });
+});
+
+test('messages in Chinese that the reader skips still show how a channel writes it', () => {
+  const run = loadContent();
+  run("settings.skippedLanguages = 'zh'; channel = 'c'; sourceHints = { c: 'zh' }; document.querySelectorAll = () => []");
+  assert.equal(run('channelLanguage()'), 'zh-Hant');
+  for (const text of ['谢谢大家', '这是这个问题']) assert.equal(run('rowLanguage')(text), null);
+  assert.equal(run('channelLanguage()'), 'zh');
+});
+
 test('an English greeting does not suppress the foreign part of a message', async () => {
   const { classify } = classifier({ detectLatin: false, prediction: 'fr', reliable: true });
   for (const line of ['hello à tous', 'hello кто здесь', 'hello amigos ¿cómo están?', 'good night à demain']) {

@@ -40,7 +40,7 @@ Each message goes to the first engine in your list that can handle it. If that e
 
 When you click the button beside a message that was not translated, that message goes to your engines by the same rules, even if a filter had skipped it.
 
-If you set **If unclear, assume** for a channel, online engines are also told that language for unclear messages.
+If you set **If unclear, assume** for a channel, online engines are also told that language for unclear messages. Free Google is only told when every message in a request needs the same one.
 
 On a new installation, GGTranslate checks whether your browser has its own translator. If it does, the on-device translator is first, Free Google is second and Google Cloud is third. If it doesn't, Free Google is first and Google Cloud is second. Google Cloud, Azure and DeepL do nothing until you set them up. The on-device translator needs a language pack for each language. **If you agreed to online translation, messages are sent to Google through Free Google until you prepare one, and for any language you have not prepared.**
 
@@ -99,7 +99,7 @@ This part is about web pages, not the extension. None of it includes your chat, 
 | Memory, until about 30 seconds after GGTranslate last had something to do | Up to 500 recent translations, including of what you typed |
 | Memory, until the browser or extension restarts | Response times and error types, the last channel you opened settings from |
 
-**Save file** under **Translation** puts your preferences in a file on your computer. It includes the names in your channel rules and ignored chatters, your corrections and your Local LLM address and prompt. It leaves out your API keys, usage counts, **Local only**, **Busy chat backup**, the DeepL helper permission and your answer about online translation. GGTranslate does not send the file anywhere, and reads one only when you choose it.
+**Save file** under **Translation** puts your preferences in a file on your computer. It includes the names in your channel rules and ignored chatters, your corrections and your Local LLM address and prompt. It leaves out your API keys, anything after a question mark in that address, usage counts, **Local only**, **Busy chat backup**, the DeepL helper permission and your answer about online translation. GGTranslate does not send the file anywhere, and reads one only when you choose it.
 
 GGTranslate does not keep a history of chat or of what you type. **Clear** in the toolbar menu resets today’s totals and forgets recent translations. API keys are stored in your browser's extension storage, which is not a password vault, and are sent only to the service they belong to.
 

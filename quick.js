@@ -14,7 +14,7 @@ function feedback(text, failed = false) {
   get('feedback').textContent = text;
 }
 
-const readSettings = () => chrome.storage.sync.get({ ...CONTENT_DEFAULTS, sourceHints: {} });
+const readSettings = () => chrome.storage.sync.get({ ...CONTENT_DEFAULTS, sourceHints: {} }).then(fromSync);
 
 function display(settings) {
   for (const id of SWITCHES) get(id).checked = settings[id];
@@ -100,7 +100,7 @@ async function save({ target }) {
         if (!value) delete hints[channel];
         await chrome.storage.sync.set({ sourceHints: hints });
       }
-    } else await chrome.storage.sync.set({ [id]: value });
+    } else await chrome.storage.sync.set(toSync({ [id]: value }));
     display(await readSettings());
     if (channel) feedback('');
     await Promise.all([showRoute(), showEngines()]);

@@ -55,8 +55,8 @@ test('a new installation translates into the browser’s language, unless there 
   assert.deepEqual(await first('es-419'), start('es'));
   assert.deepEqual(await first('pt-BR'), start('pt'));
   assert.deepEqual(await first('nb'), start('no'));
-  assert.deepEqual(await first('zh-TW'), start('zh-Hant'));
-  assert.deepEqual(await first('zh-CN'), start('zh'));
+  assert.deepEqual(await first('zh-TW'), { ...start('zh'), targetScript: 'Hant', slangScript: 'Hant' });
+  assert.deepEqual(await first('zh-CN'), { ...start('zh'), targetScript: '', slangScript: '' });
   // English is already the default, and Swahili isn't one of the languages.
   for (const language of ['en-GB', 'sw', undefined]) assert.deepEqual(await first(language), {});
   assert.deepEqual(await first('ja', { sync: { color: '#ffffff' } }), { color: '#ffffff' });

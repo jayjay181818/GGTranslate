@@ -291,6 +291,39 @@ test('a settings file from elsewhere can only set what this version understands'
   assert.deepEqual(plain(page.sync.sourceHints), { someone: 'ja' });
 });
 
+test('a settings file with the wrong kind of value in a list sets nothing', async () => {
+  const page = await openSettings();
+  const load = (settings) => page.load(JSON.stringify({ app: 'GGTranslate', version: '9.0', settings }));
+  assert.deepEqual(load({ sourceHints: { someone: ['ja'] }, engines: ['gtx', ['gtx'], 'official', ['azure']] }), []);
+});
+
+test('a settings file leaves out a key in the address of a Local LLM', async () => {
+  const address = 'http://localhost:1234/v1/chat/completions';
+  for (const [localUrl, kept] of [[address + '?api_key=SECRET#SECRET', address], ['http://me:SECRET@localhost:1234/v1', ''], ['https://example.com/?key=SECRET', ''], ['', '']]) {
+    const text = await (await openSettings({ sync: { localUrl } })).file('0.15.0');
+    assert.equal(text.includes('SECRET'), false, localUrl);
+    assert.equal(JSON.parse(text).settings.localUrl, kept);
+  }
+});
+
+test('after a failed save, the same form can be saved again', async () => {
+  const page = await openSettings({ sync: { priority1: 'local', priority2: 'gtx' }, local: { busyEngine: 'gtx' }, failWrite: 'sync' });
+  page.order.reverse();
+  await assert.rejects(page.save(), /Not saved/);
+  assert.equal(page.local.busyEngine, '');
+  // Trying again fails for the same reason, and not because of what this page did itself.
+  await assert.rejects(page.save(), /Not saved/);
+});
+
+test('Traditional Chinese is saved as Chinese with its script, and shown again', async () => {
+  const page = await openSettings();
+  for (const id of ['targetLanguage', 'slangTarget', 'composeLanguage']) page.fields[id].value = 'zh-Hant';
+  await page.save();
+  assert.deepEqual(page.sync, { targetLanguage: 'zh', targetScript: 'Hant', slangTarget: 'zh', slangScript: 'Hant', composeLanguage: 'zh', composeScript: 'Hant' });
+  assert.equal((await openSettings({ sync: page.sync })).fields.targetLanguage.value, 'zh-Hant');
+  assert.equal(JSON.parse(await page.file('0.15.0')).settings.targetLanguage, 'zh-Hant');
+});
+
 test('a list that is too long is named before anything is saved', async () => {
   const { fields, writes, save } = await openSettings();
   fields.enabled.checked = false;

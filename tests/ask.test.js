@@ -68,6 +68,38 @@ test('clicking a message that an online service is busy with waits for that answ
   await first;
 });
 
+test('a click on a line that another tab waits for changes nothing there, and costs nothing more', async () => {
+  const world = createWorld({ sync: { priority1: 'official', priority2: 'none', skippedLanguages: 'fr' }, local: { googleApiKey: 'k'.repeat(30) } });
+  const background = startBackground(world, ({ text }) => ({ delay: 3000, json: { data: { translations: [text].flat().map((line) => ({ translatedText: 'EN ' + line, detectedSourceLanguage: 'fr' })) } } }));
+  const text = 'salut toi';
+  const first = background.translate(text, 1, { id: 1 }), second = background.translate(text, 2, { id: 1 });
+  await world.run(1000);
+  await background.send({ type: 'cancel_row', id: 1 }, { tab: { id: 1 } });
+  const click = ask(background, text, { id: 2 });
+  await world.run(100);
+  const third = background.translate(text, 3, { id: 1 });
+  assert.equal((await settle(world, click)).translation, 'EN ' + text);
+  assert.equal((await first).skipped, 'cancelled');
+  for (const other of [second, third]) assert.equal((await other).translation, '');
+  // Both answers are kept, each for its own kind of request.
+  assert.equal((await settle(world, background.translate(text, 4))).translation, '');
+  assert.equal((await settle(world, ask(background, text))).translation, 'EN ' + text);
+  assert.equal(background.requests.length, 1);
+  assert.equal(world.local.usage.officialDailyChars, text.length);
+  assert.equal(world.local.today.translated, 1);
+});
+
+test('a click moves a waiting line to the front instead of asking for it twice', async () => {
+  const world = createWorld({ sync: { priority1: 'local', priority2: 'none' } });
+  const background = startBackground(world, () => ({ delay: 1000 }));
+  const lines = ['안녕 하나', '안녕 둘', '안녕 셋', '안녕 넷'].map((text) => background.translate(text, 1, { source: 'ko' }));
+  await world.run(100);
+  const click = background.translate('안녕 넷', 2, { source: 'ko', asked: true });
+  await settle(world, click);
+  await Promise.all(lines);
+  assert.deepEqual(background.requests.map(({ text }) => text), ['안녕 하나', '안녕 넷', '안녕 둘', '안녕 셋']);
+});
+
 test('a clicked message that says the same in the reader’s language shows nothing', async () => {
   const world = createWorld();
   const background = startBackground(world, ({ text }) => ({ json: [[text.replace('gonna', 'going to'), 'en']] }));
