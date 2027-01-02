@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.15.0] - Unreleased
+## [0.15.0] - 2027-01-02
 
 ### Added
 
@@ -22,8 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When nothing can translate until you change something, the warning in chat stays until you close it. **Check settings** in it opens the settings of the engine with the problem.
 - After you download or prepare a language, one click puts that engine first.
 - The chat dictionary has room for about six times as many entries.
-
-## [0.14.2] - Unreleased
+- The toolbar menu fits in every language, also with **Translate what I type** on. Click an engine in it to open its settings.
+- The correction box closes when you click elsewhere, unless you’ve typed something in it.
+- Offline packs translate more of a busy chat on slower computers.
+- Someone who installs GGTranslate in another language starts with an empty chat dictionary, because the example entries are in English.
+- GGTranslate now needs Chrome 105 or later, or a browser based on it. Chrome 105 came out in August 2022.
+- The guide explains that Google Cloud needs billing turned on, and that recent translations are forgotten after about half a minute without chat.
 
 ### Fixed
 
@@ -61,15 +65,6 @@ In settings:
 - Saying that something is too long to save now names the setting.
 - The DeepL text and guide explain where to get the helper. The new helper also passes on the message’s language.
 - **Escape** no longer closes the whole settings tab.
-
-### Changed
-
-- The toolbar menu fits in every language, also with **Translate what I type** on. Click an engine in it to open its settings.
-- The correction box closes when you click elsewhere, unless you’ve typed something in it.
-- Offline packs translate more of a busy chat on slower computers.
-- Someone who installs GGTranslate in another language starts with an empty chat dictionary, because the example entries are in English.
-- GGTranslate now needs Chrome 105 or later, or a browser based on it. Chrome 105 came out in August 2022.
-- The guide explains that Google Cloud needs billing turned on, and that recent translations are forgotten after about half a minute without chat.
 
 ## [0.14.1] - 2026-12-31
 

@@ -10,7 +10,7 @@ DeepL [doesn’t accept requests straight from a browser](https://developers.dee
 
 The Chrome Web Store copy of GGTranslate doesn’t include the helper. Download the ZIP from the [latest release](https://github.com/jayjay181818/GGTranslate/releases/latest) and extract it. The helper is `deepl-helper.cjs` in its `tools` folder. You don’t need to load that copy into your browser.
 
-If you already use the helper, replace it with the one from version 0.14.2 or later. Older ones don’t pass on which language DeepL found, so messages in **Languages I read** could still be translated.
+If you already use the helper, replace it with the one from version 0.15.0 or later. Older ones don’t pass on which language DeepL found, so messages in **Languages I read** could still be translated.
 
 ## Start the helper
 
